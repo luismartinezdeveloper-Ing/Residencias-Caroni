@@ -22,6 +22,7 @@ interface ExperienceHeaderProps {
   selectedUnit: UnitData;
   onSelectUnit: (unit: UnitData) => void;
   onOpen3DModal: () => void;
+  onPrefetch3D?: () => void;
   isVideoEnded?: boolean;
 }
 
@@ -29,6 +30,7 @@ export const ExperienceHeader: React.FC<ExperienceHeaderProps> = ({
   activeSection,
   onNavigate,
   onOpen3DModal,
+  onPrefetch3D,
   isVideoEnded = false,
 }) => {
   const intl = useIntl();
@@ -183,6 +185,8 @@ export const ExperienceHeader: React.FC<ExperienceHeaderProps> = ({
               {/* Botón Maqueta 3D integrado al mismo estilo de la cápsula */}
               <button
                 onClick={onOpen3DModal}
+                onMouseEnter={onPrefetch3D}
+                onFocus={onPrefetch3D}
                 className="font-meta text-[10px] sm:text-[11px] px-3.5 py-1.5 transition-all flex items-center space-x-1.5 cursor-pointer rounded-full text-[#75603F] hover:text-[#1B1813] hover:bg-[#8C7452]/10 font-semibold tracking-wider active:scale-95"
                 title={intl.formatMessage({ id: 'header.nav.model3d.title' })}
               >
@@ -215,6 +219,8 @@ export const ExperienceHeader: React.FC<ExperienceHeaderProps> = ({
             {/* Maqueta 3D en versión móvil */}
             <button
               onClick={onOpen3DModal}
+              onTouchStart={onPrefetch3D}
+              onFocus={onPrefetch3D}
               className="relative font-meta text-[10px] px-3 py-1.5 whitespace-nowrap transition-all duration-200 shrink-0 flex items-center space-x-1 rounded-full cursor-pointer min-h-[32px] bg-[#FAF8F5] text-[#75603F] border border-[#8C7452]/40 hover:text-[#1B1813] font-semibold tracking-wider"
             >
               <Sparkles className="w-2.5 h-2.5 text-[#8C7452]" />

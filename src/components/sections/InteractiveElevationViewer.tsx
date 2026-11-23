@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useIntl } from 'react-intl';
 import { UnitData } from '../../types/brand';
-import { OptimizedPicture } from '../ui/OptimizedPicture';
+import { OptimizedPicture, getModernImageSources } from '../ui/OptimizedPicture';
 
 /**
  * Explorador Monográfico de Planos & Estratigrafía 2K — Rail Flotante Apple Glass
@@ -236,6 +236,26 @@ export const InteractiveElevationViewer: React.FC<InteractiveElevationViewerProp
 
   const currentCategoryConfig = ARCHITECTURAL_CATEGORIES.find((c) => c.id === activeCategory)!;
   const currentVariant = currentCategoryConfig.variants[activeVariantIndex] || currentCategoryConfig.variants[0];
+
+  // Precargar silenciosamente la siguiente lámina de la categoría activa para conmutación instantánea
+  useEffect(() => {
+    if (!isSectionNearViewport || typeof window === 'undefined' || typeof Image === 'undefined') {
+      return;
+    }
+    const nav = navigator as Navigator & { connection?: { saveData?: boolean } };
+    if (nav?.connection?.saveData) return;
+
+    const variants = currentCategoryConfig.variants;
+    if (variants.length <= 1) return;
+    const nextVariant = variants[(activeVariantIndex + 1) % variants.length];
+    if (!nextVariant) return;
+
+    const nextSources = getModernImageSources(nextVariant.image);
+    const preloadImg = new Image();
+    preloadImg.decoding = 'async';
+    preloadImg.src = nextSources.hasModernVariants ? nextSources.webp : nextSources.fallback;
+  }, [isSectionNearViewport, activeCategory, activeVariantIndex, currentCategoryConfig.variants]);
+
   const currentTag = intl.formatMessage({
     id: `elevation.var.${currentVariant.id}.tag`,
     defaultMessage: currentVariant.tag,

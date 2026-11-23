@@ -41,9 +41,37 @@ function MainAppContent() {
   const [is3DModalOpen, setIs3DModalOpen] = useState<boolean>(false);
   const [isLeadGateOpen, setIsLeadGateOpen] = useState<boolean>(false);
   const [isVoiceAdvisorOpen, setIsVoiceAdvisorOpen] = useState<boolean>(false);
-  const [modalInitialViewMode, setModalInitialViewMode] = useState<'assembled' | 'exploded' | 'floorplan'>('assembled');
+  const [modalInitialViewMode, setModalInitialViewMode] = useState<'assembled' | 'exploded' | 'floorplan' | 'maps3d'>('assembled');
   const [isVideoEnded, setIsVideoEnded] = useState<boolean>(false);
+  const [gmpQuotaExceeded, setGmpQuotaExceeded] = useState<boolean>(false);
   const lastTrackedSectionRef = useRef<NavSection>('obra');
+  const hasPrefetched3DRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    const handleQuotaExceeded = () => setGmpQuotaExceeded(true);
+    window.addEventListener('gmp-quota-exceeded', handleQuotaExceeded);
+    return () => window.removeEventListener('gmp-quota-exceeded', handleQuotaExceeded);
+  }, []);
+
+  // Precarga especulativa del chunk 3D + archivo binario GLB (4.5 MB) en segundo plano
+  // al pasar el cursor por "Maqueta 3D" o abrir la puerta de acceso, respetando modo ahorro de datos.
+  const handlePrefetch3D = () => {
+    if (hasPrefetched3DRef.current || typeof window === 'undefined') return;
+    if (typeof navigator !== 'undefined') {
+      if (/jsdom/i.test(navigator.userAgent || '')) return;
+      const conn = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+      if (conn?.saveData || (conn?.effectiveType && /^(slow-2g|2g)$/i.test(conn.effectiveType))) {
+        return;
+      }
+    }
+    hasPrefetched3DRef.current = true;
+    void import('./components/modals/Architectural3DModal').catch(() => {});
+    void import('./components/modals/3d/Progressive3DAssetPipeline')
+      .then((m) => m.prefetchArchitecturalModelBuffer())
+      .catch(() => {
+        hasPrefetched3DRef.current = false;
+      });
+  };
 
   useEffect(() => {
     trackConversionEvent('page_view', {
@@ -69,13 +97,15 @@ function MainAppContent() {
 
   // Lead Gate / 3D Access Funnel Trigger
   const handleOpen3DOrGate = (mode?: string | unknown) => {
-    const validModes: Array<'assembled' | 'exploded' | 'floorplan'> = [
+    handlePrefetch3D();
+    const validModes: Array<'assembled' | 'exploded' | 'floorplan' | 'maps3d'> = [
       'assembled',
       'exploded',
       'floorplan',
+      'maps3d',
     ];
     const safeMode = typeof mode === 'string' && (validModes as string[]).includes(mode)
-      ? (mode as 'assembled' | 'exploded' | 'floorplan')
+      ? (mode as 'assembled' | 'exploded' | 'floorplan' | 'maps3d')
       : 'assembled';
 
     setModalInitialViewMode(safeMode);
@@ -141,8 +171,37 @@ function MainAppContent() {
 
   return (
     <div className="min-h-screen flex flex-col bg-[#EFEBE0] text-[#1B1813] font-sans antialiased selection:bg-[#8C7452] selection:text-[#EFEBE0]">
-      {/* 00. Cinematic Intro Loader (Institutional Gala Curtain) */}
-      <CinematicIntroLoader minDurationMs={1500} />
+      {/* Google Maps Platform Quota Notice (Sticky Top Bar — Case A Demo/GHP Key) */}
+      {gmpQuotaExceeded && (
+        <div
+          role="status"
+          className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm flex items-center justify-center gap-3"
+        >
+          <span>
+            Google Maps Platform quota reached. If you are the app owner, visit{' '}
+            <a
+              href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline font-semibold text-amber-950 hover:text-amber-800"
+            >
+              maps developer site
+            </a>{' '}
+            for instructions to update your account.
+          </span>
+          <button
+            type="button"
+            onClick={() => setGmpQuotaExceeded(false)}
+            aria-label="Cerrar aviso de cuota de Google Maps"
+            className="text-amber-900/70 hover:text-amber-950 font-bold px-1.5 cursor-pointer"
+          >
+            ✕
+          </button>
+        </div>
+      )}
+
+      {/* 00. Cinematic Intro Loader (Institutional Gala Curtain — Optimized for LCP) */}
+      <CinematicIntroLoader minDurationMs={650} />
 
       {/* Confidentiality & Accreditation Modal */}
       <ConfidentialityModal />
@@ -177,6 +236,7 @@ function MainAppContent() {
         selectedUnit={selectedUnit}
         onSelectUnit={setSelectedUnit}
         onOpen3DModal={handleOpen3DOrGate}
+        onPrefetch3D={handlePrefetch3D}
         isVideoEnded={isVideoEnded}
       />
 

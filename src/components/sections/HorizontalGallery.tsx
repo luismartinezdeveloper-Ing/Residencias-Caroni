@@ -251,12 +251,12 @@ const AppleCircularLoupeImage: React.FC<AppleCircularLoupeImageProps> = ({
       onTouchEnd={handleTouchEnd}
       className="relative w-full h-[44vh] sm:h-[50vh] md:h-[66vh] rounded-2xl overflow-hidden border border-[#1B1813]/10 shadow-[0_15px_35px_rgba(27,24,19,0.08)] bg-[#EFEBE0] group cursor-crosshair select-none"
     >
-      {/* Imagen Arquitectónica Optimizada (IntersectionObserver + AVIF/WebP) */}
+      {/* Imagen Arquitectónica Optimizada (IntersectionObserver + AVIF/WebP + Prefetch Horizontal) */}
       <OptimizedPicture
         src={src}
         alt={alt}
         priority={priority}
-        rootMargin="300px 0px"
+        rootMargin="300px 700px"
         wrapperClassName="relative w-full h-full"
         className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.01]"
       />
@@ -484,7 +484,7 @@ export const HorizontalGallery = () => {
                           { title: translatedTitle }
                         )}
                         loupeHint={intl.formatMessage({ id: 'gallery.loupeHint' })}
-                        priority={index === 0}
+                        priority={index === activeSlideIndex || index === activeSlideIndex + 1}
                       />
                     </div>
                   </div>

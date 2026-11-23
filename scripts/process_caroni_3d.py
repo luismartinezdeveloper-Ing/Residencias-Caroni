@@ -9,7 +9,7 @@ print("=== STARTING RESIDENCIAS CARONI BLENDER PIPELINE ===")
 bpy.ops.wm.read_factory_settings(use_empty=True)
 
 # 2. Import instanced GLB
-glb_input = r"public\models\caroni_instanced.glb"
+glb_input = r"assets-source\models\caroni_instanced.glb"
 print(f"Importing {glb_input}...")
 bpy.ops.import_scene.gltf(filepath=glb_input)
 
@@ -256,7 +256,7 @@ for o in bpy.data.objects:
         o.parent = unit_groups['PH_Norte'] if x < 0 else unit_groups['PH_Sur']
 
 # 8. Save Blender .blend master file
-blend_out = os.path.abspath(r"public\models\residencias_caroni_master.blend")
+blend_out = os.path.abspath(r"assets-source\models\residencias_caroni_master.blend")
 print(f"Saving Blender master file: {blend_out}")
 bpy.ops.wm.save_as_mainfile(filepath=blend_out)
 

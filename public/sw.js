@@ -1,5 +1,5 @@
 /* Residencias Caroní - Service Worker for Offline Consultation */
-const CACHE_NAME = 'caroni-pwa-v7';
+const CACHE_NAME = 'caroni-pwa-v12';
 const PRECACHE_ASSETS = [
   '/',
   '/index.html',
@@ -131,15 +131,21 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 5. Google Fonts & External Static Resources
-  if (url.hostname.includes('fonts.googleapis.com') || url.hostname.includes('fonts.gstatic.com')) {
+  // 5. Immutable 3D Models, WASM Decoders & Google Fonts: Cache-First
+  if (
+    url.pathname.startsWith('/models/') ||
+    url.pathname.startsWith('/decoders/') ||
+    url.hostname.includes('fonts.googleapis.com') ||
+    url.hostname.includes('fonts.gstatic.com')
+  ) {
     event.respondWith(
       caches.match(request).then((cachedResponse) => {
         if (cachedResponse) {
           return cachedResponse;
         }
         return fetch(request).then((networkResponse) => {
-          if (networkResponse && networkResponse.status === 200) {
+          const contentType = (networkResponse?.headers?.get('content-type') || '').toLowerCase();
+          if (networkResponse && networkResponse.status === 200 && !contentType.includes('text/html')) {
             const copy = networkResponse.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
           }

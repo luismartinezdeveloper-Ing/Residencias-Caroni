@@ -38,6 +38,124 @@ export interface Progressive3DPipelineInstance {
 const KTX2_BINARY_CONTAINER_CACHE = new Map<string, Uint8Array>();
 
 /**
+ * Caché en memoria del binario GLB para reaperturas instantáneas (0 ms de red)
+ * y precarga especulativa (hover/focus) antes de abrir la maqueta 3D.
+ */
+const GLB_BINARY_CACHE = new Map<string, ArrayBuffer>();
+const GLB_INFLIGHT_REQUESTS = new Map<string, Promise<ArrayBuffer>>();
+
+export const DEFAULT_ARCHITECTURAL_GLB_URL = '/models/residencias_caroni_pbr.glb';
+
+/**
+ * Valida la firma binaria glTF 2.0 ('glTF' + versión 2 + tamaño consistente)
+ * para descartar respuestas HTML (p. ej. redirecciones de proxy/autenticación) antes de cachear.
+ */
+export function isValidGlbBinaryBuffer(buffer: ArrayBuffer): boolean {
+  if (!buffer || buffer.byteLength < 20) return false;
+  const view = new DataView(buffer);
+  // 'glTF' en little-endian = 0x46546C67
+  const magic = view.getUint32(0, true);
+  const version = view.getUint32(4, true);
+  const declaredLength = view.getUint32(8, true);
+  return magic === 0x46546c67 && version === 2 && declaredLength > 0 && declaredLength <= buffer.byteLength;
+}
+
+async function fetchValidatedGlbBuffer(
+  url: string,
+  cacheMode: RequestCache,
+  onProgress?: (ratio: number) => void
+): Promise<ArrayBuffer> {
+  const response = await fetch(url, {
+    credentials: 'same-origin',
+    cache: cacheMode,
+  });
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status} al descargar modelo 3D (${url})`);
+  }
+
+  const contentType = (response.headers.get('content-type') || '').toLowerCase();
+  if (contentType.includes('text/html')) {
+    throw new Error(`Respuesta HTML inesperada al descargar modelo 3D (${url})`);
+  }
+
+  const contentLengthHeader = response.headers.get('content-length');
+  const totalBytes = contentLengthHeader ? Number(contentLengthHeader) : 0;
+
+  let buffer: ArrayBuffer;
+  if (response.body && totalBytes > 0 && typeof onProgress === 'function') {
+    const reader = response.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let loadedBytes = 0;
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value) {
+        chunks.push(value);
+        loadedBytes += value.byteLength;
+        onProgress(Math.min(0.99, loadedBytes / totalBytes));
+      }
+    }
+
+    const merged = new Uint8Array(loadedBytes);
+    let offset = 0;
+    for (const chunk of chunks) {
+      merged.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    buffer = merged.buffer;
+  } else {
+    buffer = await response.arrayBuffer();
+  }
+
+  if (!isValidGlbBinaryBuffer(buffer)) {
+    throw new Error(`El recurso descargado no es un binario glTF 2.0 válido (${url})`);
+  }
+
+  return buffer;
+}
+
+/**
+ * Precarga en segundo plano el archivo binario GLB del edificio para que al pulsar
+ * "Maqueta 3D" el modelo se parsee directamente desde RAM sin espera de red.
+ */
+export function prefetchArchitecturalModelBuffer(
+  url: string = DEFAULT_ARCHITECTURAL_GLB_URL,
+  onProgress?: (ratio: number) => void
+): Promise<ArrayBuffer> {
+  const cached = GLB_BINARY_CACHE.get(url);
+  if (cached && isValidGlbBinaryBuffer(cached)) {
+    onProgress?.(1);
+    return Promise.resolve(cached);
+  }
+
+  const inflight = GLB_INFLIGHT_REQUESTS.get(url);
+  if (inflight) {
+    return inflight;
+  }
+
+  const requestPromise = (async () => {
+    let buffer: ArrayBuffer;
+    try {
+      buffer = await fetchValidatedGlbBuffer(url, 'default', onProgress);
+    } catch {
+      // Reintentar una vez evitando cachés intermedios corruptos
+      buffer = await fetchValidatedGlbBuffer(url, 'no-store', onProgress);
+    }
+    GLB_BINARY_CACHE.set(url, buffer);
+    onProgress?.(1);
+    return buffer;
+  })();
+
+  GLB_INFLIGHT_REQUESTS.set(url, requestPromise);
+  requestPromise.finally(() => {
+    GLB_INFLIGHT_REQUESTS.delete(url);
+  });
+
+  return requestPromise;
+}
+
+/**
  * Cede el control al hilo principal del navegador entre etapas pesadas de construcción 3D
  * para evitar Long Tasks (>50ms) y mantener la respuesta táctil fluida en dispositivos móviles.
  */
@@ -196,6 +314,9 @@ export function createProgressive3DAssetPipeline(
     // Fallback si el contexto WebGL es simulado
   }
 
+  // Activar caché global de recursos de Three.js
+  THREE.Cache.enabled = true;
+
   // 3. Configurar GLTFLoader enlazado a DRACOLoader + KTX2Loader
   const gltfLoader = new GLTFLoader();
   gltfLoader.setDRACOLoader(dracoLoader);
@@ -204,8 +325,24 @@ export function createProgressive3DAssetPipeline(
   const gpuCompressionFormat = detectHardwareTextureFormatLabel(renderer);
   const ktx2Exporter = new KTX2Exporter();
 
-  const loadCompressedGLTF = (url: string, onProgress?: (ratio: number) => void): Promise<GLTF> => {
-    return new Promise((resolve, reject) => {
+  const loadCompressedGLTF = async (
+    url: string,
+    onProgress?: (ratio: number) => void
+  ): Promise<GLTF> => {
+    // Usar el caché binario en RAM (o streaming fetch con progreso real) + gltfLoader.parse()
+    if (typeof fetch === 'function') {
+      try {
+        const buffer = await prefetchArchitecturalModelBuffer(url, onProgress);
+        // .slice(0) evita transferir/desadjuntar el ArrayBuffer maestro almacenado en caché
+        return await new Promise<GLTF>((resolve, reject) => {
+          gltfLoader.parse(buffer.slice(0), '', resolve, reject);
+        });
+      } catch {
+        // Fallback estándar a gltfLoader.load si fetch streaming no está disponible
+      }
+    }
+
+    return await new Promise<GLTF>((resolve, reject) => {
       gltfLoader.load(
         url,
         (gltf) => resolve(gltf),

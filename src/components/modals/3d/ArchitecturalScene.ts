@@ -5744,36 +5744,60 @@ export function buildCompleteBuildingScene(
   // ==========================================================================
   // 8. SISTEMA DE ILUMINACIÓN ARQUITECTÓNICA GLOBAL Y SOMBRAS DINÁMICAS (MAÑANA / HORA DORADA / NOCHE)
   // ==========================================================================
+  const { lightsGroup, updateLightingMode, transitionStep } =
+    createArchitecturalLightingRig(materials);
+
+  return {
+    buildingRoot,
+    unitMeshesMap,
+    levelGroups,
+    unitAnchors,
+    lightsGroup,
+    updateLightingMode,
+    transitionStep,
+  };
+}
+
+/**
+ * Crea de forma ligera el sistema de iluminación solar (Mañana / Hora Dorada / Noche)
+ * y sombras dinámicas sin construir la geometría procedural del edificio.
+ * Permite al cargador GLB inicializar la iluminación en <1ms sin desperdiciar CPU/RAM.
+ */
+export function createArchitecturalLightingRig(materials?: SceneMaterials | null): {
+  lightsGroup: THREE.Group;
+  updateLightingMode: (mode: SolarTimeMode, immediate?: boolean) => void;
+  transitionStep: (mode: SolarTimeMode, deltaFactor?: number) => boolean;
+} {
   const lightsGroup = new THREE.Group();
 
-  const ambientLight = new THREE.AmbientLight(0xFFFBF2, 0.45);
+  const ambientLight = new THREE.AmbientLight(0xFFFBF4, 0.36);
   lightsGroup.add(ambientLight);
 
-  const hemiLight = new THREE.HemisphereLight(0xD8E8F8, 0x8C7B65, 0.40);
-  hemiLight.position.set(0, 45, 0);
+  const hemiLight = new THREE.HemisphereLight(0xB4D8FA, 0x8F8474, 0.66);
+  hemiLight.position.set(0, 48, 0);
   lightsGroup.add(hemiLight);
 
-  const sunLight = new THREE.DirectionalLight(0xFFFDF8, 1.45);
-  sunLight.position.set(34, 48, 38);
+  const sunLight = new THREE.DirectionalLight(0xFFF9EE, 2.15);
+  sunLight.position.set(38, 52, 42);
   sunLight.target.position.set(0, 9.5, 0);
   lightsGroup.add(sunLight.target);
   sunLight.castShadow = true;
   sunLight.shadow.mapSize.width = 2048;
   sunLight.shadow.mapSize.height = 2048;
   sunLight.shadow.camera.near = 6;
-  sunLight.shadow.camera.far = 155;
-  const d = 32;
+  sunLight.shadow.camera.far = 165;
+  const d = 34;
   sunLight.shadow.camera.left = -d;
   sunLight.shadow.camera.right = d;
   sunLight.shadow.camera.top = d;
   sunLight.shadow.camera.bottom = -d;
-  sunLight.shadow.bias = -0.0004;
-  sunLight.shadow.normalBias = 0.018;
+  sunLight.shadow.bias = -0.00035;
+  sunLight.shadow.normalBias = 0.02;
   sunLight.shadow.radius = 2.0;
   lightsGroup.add(sunLight);
 
-  const fillLight = new THREE.DirectionalLight(0xD8E4F0, 0.40);
-  fillLight.position.set(-32, 24, 28);
+  const fillLight = new THREE.DirectionalLight(0xC6DEF6, 0.48);
+  fillLight.position.set(-34, 26, 30);
   lightsGroup.add(fillLight);
 
   // Luz rasante cálida de Hora Dorada (Atardecer en el oeste del valle de Caracas)
@@ -5798,31 +5822,31 @@ export function buildCompleteBuildingScene(
   const prevSunPos = new THREE.Vector3().copy(sunLight.position);
 
   // Constantes pre-alojadas fuera del bucle para Cero Garbage Collection (GC) por frame
-  const sunPosMorning = new THREE.Vector3(34, 48, 38);
+  const sunPosMorning = new THREE.Vector3(38, 52, 42);
   const sunPosGolden = new THREE.Vector3(-48, 16.5, 34);
   const sunPosNight = new THREE.Vector3(18, 42, -28);
 
-  const fillPosMorning = new THREE.Vector3(-32, 24, 28);
+  const fillPosMorning = new THREE.Vector3(-34, 26, 30);
   const fillPosGolden = new THREE.Vector3(36, 26, 24);
   const fillPosNight = new THREE.Vector3(-28, 22, 24);
 
-  const colSunMorning = new THREE.Color(0xFFFDF8);
+  const colSunMorning = new THREE.Color(0xFFF9EE);
   const colSunGolden = new THREE.Color(0xFF9238);
   const colSunNight = new THREE.Color(0x5B78B2);
   const colSunsetGrazing = new THREE.Color(0xFF6E24);
 
-  const colAmbMorning = new THREE.Color(0xFFFBF2);
+  const colAmbMorning = new THREE.Color(0xFFFBF4);
   const colAmbGolden = new THREE.Color(0xF6CCA2);
   const colAmbNight = new THREE.Color(0x1E283B);
 
-  const colHemiSkyMorning = new THREE.Color(0xD8E8F8);
-  const colHemiGndMorning = new THREE.Color(0x8C7B65);
+  const colHemiSkyMorning = new THREE.Color(0xB4D8FA);
+  const colHemiGndMorning = new THREE.Color(0x8F8474);
   const colHemiSkyGolden = new THREE.Color(0xFF9E52);
   const colHemiGndGolden = new THREE.Color(0x4E3222);
   const colHemiSkyNight = new THREE.Color(0x1C2B48);
   const colHemiGndNight = new THREE.Color(0x14100C);
 
-  const colFillMorning = new THREE.Color(0xD8E4F0);
+  const colFillMorning = new THREE.Color(0xC6DEF6);
   const colFillGolden = new THREE.Color(0x788CC4);
   const colFillNight = new THREE.Color(0x3A5078);
 
@@ -5834,7 +5858,9 @@ export function buildCompleteBuildingScene(
   };
 
   const transitionStep = (mode: SolarTimeMode = targetSolarMode, deltaFactor: number = 0.08): boolean => {
-    transitionGlassMaterials(materials, mode, deltaFactor);
+    if (materials) {
+      transitionGlassMaterials(materials, mode, deltaFactor);
+    }
 
     prevSunPos.copy(sunLight.position);
     const t = Math.max(0.01, Math.min(1.0, deltaFactor));
@@ -5842,67 +5868,67 @@ export function buildCompleteBuildingScene(
     if (mode === 'morning') {
       sunLight.position.lerp(sunPosMorning, t);
       sunLight.color.lerp(colSunMorning, t);
-      sunLight.intensity = THREE.MathUtils.lerp(sunLight.intensity, 1.45, t);
+      sunLight.intensity = THREE.MathUtils.lerp(sunLight.intensity, 2.15, t);
       sunLight.shadow.radius = THREE.MathUtils.lerp(sunLight.shadow.radius, 1.8, t);
 
       sunsetGrazingLight.intensity = THREE.MathUtils.lerp(sunsetGrazingLight.intensity, 0.0, t);
 
       ambientLight.color.lerp(colAmbMorning, t);
-      ambientLight.intensity = THREE.MathUtils.lerp(ambientLight.intensity, 0.45, t);
+      ambientLight.intensity = THREE.MathUtils.lerp(ambientLight.intensity, 0.36, t);
 
       hemiLight.color.lerp(colHemiSkyMorning, t);
       hemiLight.groundColor.lerp(colHemiGndMorning, t);
-      hemiLight.intensity = THREE.MathUtils.lerp(hemiLight.intensity, 0.40, t);
+      hemiLight.intensity = THREE.MathUtils.lerp(hemiLight.intensity, 0.66, t);
 
       fillLight.position.lerp(fillPosMorning, t);
       fillLight.color.lerp(colFillMorning, t);
-      fillLight.intensity = THREE.MathUtils.lerp(fillLight.intensity, 0.40, t);
+      fillLight.intensity = THREE.MathUtils.lerp(fillLight.intensity, 0.48, t);
 
       warmFacadeGlow.intensity = THREE.MathUtils.lerp(warmFacadeGlow.intensity, 0.0, t);
       poolUnderwaterLight.intensity = THREE.MathUtils.lerp(poolUnderwaterLight.intensity, 0.0, t);
     } else if (mode === 'golden') {
       sunLight.position.lerp(sunPosGolden, t);
       sunLight.color.lerp(colSunGolden, t);
-      sunLight.intensity = THREE.MathUtils.lerp(sunLight.intensity, 1.65, t);
+      sunLight.intensity = THREE.MathUtils.lerp(sunLight.intensity, 1.95, t);
       sunLight.shadow.radius = THREE.MathUtils.lerp(sunLight.shadow.radius, 2.6, t);
 
       sunsetGrazingLight.color.lerp(colSunsetGrazing, t);
-      sunsetGrazingLight.intensity = THREE.MathUtils.lerp(sunsetGrazingLight.intensity, 0.75, t);
+      sunsetGrazingLight.intensity = THREE.MathUtils.lerp(sunsetGrazingLight.intensity, 0.85, t);
 
       ambientLight.color.lerp(colAmbGolden, t);
-      ambientLight.intensity = THREE.MathUtils.lerp(ambientLight.intensity, 0.35, t);
+      ambientLight.intensity = THREE.MathUtils.lerp(ambientLight.intensity, 0.34, t);
 
       hemiLight.color.lerp(colHemiSkyGolden, t);
       hemiLight.groundColor.lerp(colHemiGndGolden, t);
-      hemiLight.intensity = THREE.MathUtils.lerp(hemiLight.intensity, 0.35, t);
+      hemiLight.intensity = THREE.MathUtils.lerp(hemiLight.intensity, 0.42, t);
 
       fillLight.position.lerp(fillPosGolden, t);
       fillLight.color.lerp(colFillGolden, t);
-      fillLight.intensity = THREE.MathUtils.lerp(fillLight.intensity, 0.35, t);
+      fillLight.intensity = THREE.MathUtils.lerp(fillLight.intensity, 0.38, t);
 
-      warmFacadeGlow.intensity = THREE.MathUtils.lerp(warmFacadeGlow.intensity, 2.85, t);
-      poolUnderwaterLight.intensity = THREE.MathUtils.lerp(poolUnderwaterLight.intensity, 2.25, t);
+      warmFacadeGlow.intensity = THREE.MathUtils.lerp(warmFacadeGlow.intensity, 3.1, t);
+      poolUnderwaterLight.intensity = THREE.MathUtils.lerp(poolUnderwaterLight.intensity, 2.4, t);
     } else {
       sunLight.position.lerp(sunPosNight, t);
       sunLight.color.lerp(colSunNight, t);
-      sunLight.intensity = THREE.MathUtils.lerp(sunLight.intensity, 0.55, t);
+      sunLight.intensity = THREE.MathUtils.lerp(sunLight.intensity, 0.62, t);
       sunLight.shadow.radius = THREE.MathUtils.lerp(sunLight.shadow.radius, 2.6, t);
 
       sunsetGrazingLight.intensity = THREE.MathUtils.lerp(sunsetGrazingLight.intensity, 0.0, t);
 
       ambientLight.color.lerp(colAmbNight, t);
-      ambientLight.intensity = THREE.MathUtils.lerp(ambientLight.intensity, 0.62, t);
+      ambientLight.intensity = THREE.MathUtils.lerp(ambientLight.intensity, 0.56, t);
 
       hemiLight.color.lerp(colHemiSkyNight, t);
       hemiLight.groundColor.lerp(colHemiGndNight, t);
-      hemiLight.intensity = THREE.MathUtils.lerp(hemiLight.intensity, 0.55, t);
+      hemiLight.intensity = THREE.MathUtils.lerp(hemiLight.intensity, 0.52, t);
 
       fillLight.position.lerp(fillPosNight, t);
       fillLight.color.lerp(colFillNight, t);
-      fillLight.intensity = THREE.MathUtils.lerp(fillLight.intensity, 0.45, t);
+      fillLight.intensity = THREE.MathUtils.lerp(fillLight.intensity, 0.46, t);
 
-      warmFacadeGlow.intensity = THREE.MathUtils.lerp(warmFacadeGlow.intensity, 5.2, t);
-      poolUnderwaterLight.intensity = THREE.MathUtils.lerp(poolUnderwaterLight.intensity, 4.8, t);
+      warmFacadeGlow.intensity = THREE.MathUtils.lerp(warmFacadeGlow.intensity, 5.6, t);
+      poolUnderwaterLight.intensity = THREE.MathUtils.lerp(poolUnderwaterLight.intensity, 5.0, t);
     }
 
     const sunMovedDistSq = prevSunPos.distanceToSquared(sunLight.position);
@@ -5917,10 +5943,6 @@ export function buildCompleteBuildingScene(
   };
 
   return {
-    buildingRoot,
-    unitMeshesMap,
-    levelGroups,
-    unitAnchors,
     lightsGroup,
     updateLightingMode,
     transitionStep,

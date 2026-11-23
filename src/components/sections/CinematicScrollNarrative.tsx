@@ -20,7 +20,7 @@ import {
 
 const MASTER_FILM_SRC = getMediaAssetUrl('/videos/residencias_caroni_master_film.mp4?v=residencias_caroni_hero_v8');
 const MOBILE_ADAPTIVE_FILM_SRC = getMediaAssetUrl('/videos/residencias_caroni_master_film_mobile.mp4?v=residencias_caroni_hero_v8');
-const MASTER_FILM_POSTER = getMediaAssetUrl('/videos/residencias_caroni_4k_poster.jpg?v=sr_4k_v1');
+const MASTER_FILM_POSTER = getMediaAssetUrl('/videos/residencias_caroni_master_film_poster.webp');
 
 interface NetworkInformationLike {
   saveData?: boolean;
@@ -63,8 +63,15 @@ export const CinematicScrollNarrative: React.FC<CinematicScrollNarrativeProps> =
   onVideoPlay,
 }) => {
   const intl = useIntl();
+  const sectionRef = useRef<HTMLElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
-  const [isPlaying, setIsPlaying] = useState<boolean>(true);
+  const userPausedRef = useRef<boolean>(false);
+  const isHeroInViewRef = useRef<boolean>(true);
+  const prefersReducedMotion =
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const [isPlaying, setIsPlaying] = useState<boolean>(!prefersReducedMotion);
   const [isAudioActive, setIsAudioActive] = useState<boolean>(false);
   const [isUhdEnhanced, setIsUhdEnhanced] = useState<boolean>(true);
   const [isMobileDevice, setIsMobileDevice] = useState<boolean>(false);
@@ -177,16 +184,56 @@ export const CinematicScrollNarrative: React.FC<CinematicScrollNarrativeProps> =
     }
   };
 
-  // Precarga preventiva y auto-recuperación silenciosa en escritorio y móviles (iOS/Android)
+  // Pausar automáticamente el video cuando el hero sale del viewport para liberar decodificación GPU/CPU
+  // al explorar la Galería, Planos o la Maqueta 3D, y reanudarlo suavemente al volver.
+  useEffect(() => {
+    const target = sectionRef.current;
+    if (!target || typeof IntersectionObserver === 'undefined') return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const vid = videoRef.current;
+        if (!vid) return;
+        for (const entry of entries) {
+          const visible = entry.isIntersecting && entry.intersectionRatio > 0.1;
+          isHeroInViewRef.current = visible;
+          if (!visible) {
+            if (!vid.paused) {
+              vid.pause();
+            }
+          } else if (!userPausedRef.current && !prefersReducedMotion && !vid.ended) {
+            vid.play().then(() => setIsPlaying(true)).catch(() => {});
+          }
+        }
+      },
+      { threshold: [0, 0.12] }
+    );
+
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [prefersReducedMotion]);
+
+  // Precarga preventiva y auto-recuperación silenciosa sin destruir el nodo <video> al actualizar la fuente
   useEffect(() => {
     const vid = videoRef.current;
     if (!vid) return;
 
     vid.defaultMuted = true;
-    vid.muted = true;
+    if (!isAudioActive) {
+      vid.muted = true;
+    }
+
+    const previousTime = vid.currentTime || 0;
 
     const attemptPlay = () => {
-      if (!vid) return;
+      if (!vid || userPausedRef.current || prefersReducedMotion || !isHeroInViewRef.current) return;
+      if (previousTime > 0.5 && vid.currentTime < 0.5) {
+        try {
+          vid.currentTime = previousTime;
+        } catch {
+          // Ignorar si aún no está listo para seek
+        }
+      }
       vid.play().then(() => {
         setIsPlaying(true);
         onVideoPlay?.();
@@ -196,7 +243,7 @@ export const CinematicScrollNarrative: React.FC<CinematicScrollNarrativeProps> =
     };
 
     const handleStallOrError = () => {
-      if (!vid) return;
+      if (!vid || userPausedRef.current || !isHeroInViewRef.current) return;
       if (vid.paused && !vid.ended) {
         setTimeout(() => {
           vid.play().then(() => setIsPlaying(true)).catch(() => {});
@@ -205,7 +252,7 @@ export const CinematicScrollNarrative: React.FC<CinematicScrollNarrativeProps> =
     };
 
     const handleFirstInteraction = () => {
-      if (vid && vid.paused && !vid.ended) {
+      if (vid && vid.paused && !vid.ended && !userPausedRef.current && !prefersReducedMotion && isHeroInViewRef.current) {
         vid.play().then(() => {
           setIsPlaying(true);
           onVideoPlay?.();
@@ -230,7 +277,7 @@ export const CinematicScrollNarrative: React.FC<CinematicScrollNarrativeProps> =
       window.removeEventListener('touchstart', handleFirstInteraction);
       window.removeEventListener('scroll', handleFirstInteraction);
     };
-  }, [activeVideoSrc]);
+  }, [activeVideoSrc, prefersReducedMotion]);
 
   // Audio Toggle: activa el audio nativo del video o la atmósfera ambiental
   const toggleAudio = () => {
@@ -320,15 +367,18 @@ export const CinematicScrollNarrative: React.FC<CinematicScrollNarrativeProps> =
     const vid = videoRef.current;
     if (vid) {
       if (vid.ended) {
+        userPausedRef.current = false;
         vid.currentTime = 0;
         vid.play().catch(() => {});
         setIsPlaying(true);
         onVideoPlay?.();
       } else if (vid.paused) {
+        userPausedRef.current = false;
         vid.play().catch(() => {});
         setIsPlaying(true);
         onVideoPlay?.();
       } else {
+        userPausedRef.current = true;
         vid.pause();
         setIsPlaying(false);
       }
@@ -345,7 +395,7 @@ export const CinematicScrollNarrative: React.FC<CinematicScrollNarrativeProps> =
     : '';
 
   return (
-    <section id="obra" className="relative w-full bg-[#070706] text-[#FAF8F5]">
+    <section ref={sectionRef} id="obra" className="relative w-full bg-[#070706] text-[#FAF8F5]">
       {/* Encabezado principal solo para lectores de pantalla y buscadores: no altera el diseño */}
       <h1 className="sr-only">{intl.formatMessage({ id: 'hero.srOnlyTitle' })}</h1>
 
@@ -369,11 +419,10 @@ export const CinematicScrollNarrative: React.FC<CinematicScrollNarrativeProps> =
       <div className="relative w-full aspect-video bg-[#070706] overflow-hidden select-none">
         {/* Master Film adaptativo (540p faststart para redes lentas/móvil · 1080p/4K para fibra/escritorio) */}
         <video
-          key={activeVideoSrc}
           ref={videoRef}
           src={activeVideoSrc}
           poster={activePosterSrc}
-          autoPlay
+          autoPlay={!prefersReducedMotion}
           loop
           muted={!isAudioActive}
           playsInline

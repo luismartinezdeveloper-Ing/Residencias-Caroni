@@ -75,17 +75,25 @@ const OUTPUT_4K_POSTER_PATH = path.join(
   'videos',
   'residencias_caroni_4k_poster.jpg'
 );
+const OUTPUT_4K_POSTER_WEBP_PATH = path.join(
+  process.cwd(),
+  'public',
+  'videos',
+  'residencias_caroni_4k_poster.webp'
+);
 
 let currentStatus: VideoUpscaleJobStatus = {
-  state: fs.existsSync(OUTPUT_4K_POSTER_PATH) ? 'ready' : 'idle',
-  progress: fs.existsSync(OUTPUT_4K_POSTER_PATH) ? 100 : 0,
+  state: fs.existsSync(OUTPUT_4K_POSTER_WEBP_PATH) || fs.existsSync(OUTPUT_4K_POSTER_PATH) ? 'ready' : 'idle',
+  progress: fs.existsSync(OUTPUT_4K_POSTER_WEBP_PATH) || fs.existsSync(OUTPUT_4K_POSTER_PATH) ? 100 : 0,
   calibration: { ...DEFAULT_CALIBRATION },
   videoUrl: fs.existsSync(OUTPUT_4K_VIDEO_PATH)
     ? '/videos/residencias_caroni_4k_sr.mp4?v=sr_4k_v1'
     : '/videos/residencias_caroni_master_film.mp4?v=residencias_caroni_hero_v8',
-  posterUrl: fs.existsSync(OUTPUT_4K_POSTER_PATH)
+  posterUrl: fs.existsSync(OUTPUT_4K_POSTER_WEBP_PATH)
+    ? '/videos/residencias_caroni_4k_poster.webp?v=sr_4k_v2'
+    : fs.existsSync(OUTPUT_4K_POSTER_PATH)
     ? '/videos/residencias_caroni_4k_poster.jpg?v=sr_4k_v1'
-    : '/videos/residencias_caroni_master_film_poster.jpg?v=residencias_caroni_hero_v8',
+    : '/videos/residencias_caroni_master_film_poster.webp?v=residencias_caroni_hero_v8',
   is4kFileReady: fs.existsSync(OUTPUT_4K_VIDEO_PATH),
   updatedAt: new Date().toISOString(),
 };
@@ -269,28 +277,55 @@ export async function triggerServerSuperResolution(options?: {
         `eq=contrast=${calibration.contrast}:saturation=${calibration.saturation}`,
       ].join(',');
 
-      // 1. Generar póster 4K UHD (3840x2160) de forma atómica
-      if (fs.existsSync(SOURCE_VIDEO_PATH)) {
+      // 1. Generar póster 4K UHD (JPG + WebP ligero para LCP) de forma atómica si no existen
+      if (fs.existsSync(SOURCE_VIDEO_PATH) && (!fs.existsSync(OUTPUT_4K_POSTER_WEBP_PATH) || !fs.existsSync(OUTPUT_4K_POSTER_PATH))) {
         const tempPosterPath = `${OUTPUT_4K_POSTER_PATH}.tmp.jpg`;
+        const tempWebpPath = `${OUTPUT_4K_POSTER_WEBP_PATH}.tmp.webp`;
         try {
-          await execFileAsync(
-            'ffmpeg',
-            [
-              '-y',
-              '-i',
-              SOURCE_VIDEO_PATH,
-              '-vf',
-              vfFilterChain,
-              '-vframes',
-              '1',
-              '-q:v',
-              '1',
-              tempPosterPath,
-            ],
-            { timeout: 15000 }
-          );
-          if (fs.existsSync(tempPosterPath)) {
-            await fs.promises.rename(tempPosterPath, OUTPUT_4K_POSTER_PATH);
+          if (!fs.existsSync(OUTPUT_4K_POSTER_PATH)) {
+            await execFileAsync(
+              'ffmpeg',
+              [
+                '-y',
+                '-i',
+                SOURCE_VIDEO_PATH,
+                '-vf',
+                vfFilterChain,
+                '-vframes',
+                '1',
+                '-q:v',
+                '2',
+                tempPosterPath,
+              ],
+              { timeout: 15000 }
+            );
+            if (fs.existsSync(tempPosterPath)) {
+              await fs.promises.rename(tempPosterPath, OUTPUT_4K_POSTER_PATH);
+            }
+          }
+
+          if (!fs.existsSync(OUTPUT_4K_POSTER_WEBP_PATH) && fs.existsSync(OUTPUT_4K_POSTER_PATH)) {
+            await execFileAsync(
+              'ffmpeg',
+              [
+                '-y',
+                '-i',
+                OUTPUT_4K_POSTER_PATH,
+                '-vf',
+                'scale=2560:1440:flags=lanczos',
+                '-c:v',
+                'libwebp',
+                '-quality',
+                '80',
+                '-compression_level',
+                '6',
+                tempWebpPath,
+              ],
+              { timeout: 15000 }
+            );
+            if (fs.existsSync(tempWebpPath)) {
+              await fs.promises.rename(tempWebpPath, OUTPUT_4K_POSTER_WEBP_PATH);
+            }
           }
         } catch (posterErr) {
           console.warn('[VIDEO-SR] Aviso al generar póster 4K con ffmpeg:', posterErr);
@@ -344,6 +379,7 @@ export async function triggerServerSuperResolution(options?: {
       }
 
       const has4kVideo = fs.existsSync(OUTPUT_4K_VIDEO_PATH);
+      const has4kPosterWebp = fs.existsSync(OUTPUT_4K_POSTER_WEBP_PATH);
       const has4kPoster = fs.existsSync(OUTPUT_4K_POSTER_PATH);
 
       currentStatus = {
@@ -351,11 +387,13 @@ export async function triggerServerSuperResolution(options?: {
         progress: 100,
         calibration,
         videoUrl: has4kVideo
-          ? `/videos/residencias_caroni_4k_sr.mp4?v=sr_4k_${Date.now()}`
-          : `/videos/residencias_caroni_master_film.mp4?v=sr_calibrated_${Date.now()}`,
-        posterUrl: has4kPoster
-          ? `/videos/residencias_caroni_4k_poster.jpg?v=sr_4k_${Date.now()}`
-          : `/videos/residencias_caroni_master_film_poster.jpg?v=residencias_caroni_hero_v8`,
+          ? '/videos/residencias_caroni_4k_sr.mp4?v=sr_4k_v1'
+          : '/videos/residencias_caroni_master_film.mp4?v=residencias_caroni_hero_v8',
+        posterUrl: has4kPosterWebp
+          ? '/videos/residencias_caroni_4k_poster.webp?v=sr_4k_v2'
+          : has4kPoster
+          ? '/videos/residencias_caroni_4k_poster.jpg?v=sr_4k_v1'
+          : '/videos/residencias_caroni_master_film_poster.webp?v=residencias_caroni_hero_v8',
         is4kFileReady: has4kVideo,
         updatedAt: new Date().toISOString(),
       };

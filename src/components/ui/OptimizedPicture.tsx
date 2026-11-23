@@ -59,6 +59,7 @@ export interface OptimizedPictureProps {
 
 /**
  * OptimizedPicture — Carga Diferida con IntersectionObserver + Formatos AVIF/WebP (<picture>)
+ * Incluye fetchPriority, detección instantánea de imágenes ya cacheadas y respaldo visual sin imágenes rotas.
  * Residencias Caroní · Ingeniería de Software: Ing. Luis Martinez
  */
 export const OptimizedPicture: React.FC<OptimizedPictureProps> = ({
@@ -83,11 +84,15 @@ export const OptimizedPicture: React.FC<OptimizedPictureProps> = ({
     () => priority || typeof IntersectionObserver === 'undefined'
   );
   const [isLoaded, setIsLoaded] = useState<boolean>(false);
+  const [useFallbackOnly, setUseFallbackOnly] = useState<boolean>(false);
+  const [hasFailed, setHasFailed] = useState<boolean>(false);
 
   const sources = getModernImageSources(src);
 
   useEffect(() => {
     setIsLoaded(false);
+    setUseFallbackOnly(false);
+    setHasFailed(false);
   }, [src]);
 
   useEffect(() => {
@@ -131,6 +136,9 @@ export const OptimizedPicture: React.FC<OptimizedPictureProps> = ({
   }, [priority, rootMargin, isInView]);
 
   const assignImgRef = (node: HTMLImageElement | null) => {
+    if (node && node.complete && node.naturalWidth > 0) {
+      setIsLoaded(true);
+    }
     if (!imgRef) return;
     if (typeof imgRef === 'function') {
       imgRef(node);
@@ -141,12 +149,33 @@ export const OptimizedPicture: React.FC<OptimizedPictureProps> = ({
 
   const handleImageLoad: React.ReactEventHandler<HTMLImageElement> = (e) => {
     setIsLoaded(true);
+    setHasFailed(false);
     onLoad?.(e);
   };
 
-  const pictureElement = (
+  const handleImageError: React.ReactEventHandler<HTMLImageElement> = () => {
+    if (sources.hasModernVariants && !useFallbackOnly) {
+      setUseFallbackOnly(true);
+      return;
+    }
+    setHasFailed(true);
+    setIsLoaded(true);
+  };
+
+  const pictureElement = hasFailed ? (
+    <div
+      role="img"
+      aria-label={alt}
+      className="absolute inset-0 w-full h-full flex flex-col items-center justify-center bg-[#EFEBE0] text-[#75603F] p-6 text-center"
+    >
+      <span className="font-mono text-[10px] tracking-[0.22em] uppercase text-[#8C7452]">
+        RESIDENCIAS CARONÍ · ALTAMIRA
+      </span>
+      <span className="font-display text-sm text-[#1B1813]/80 mt-1.5 max-w-xs">{alt}</span>
+    </div>
+  ) : (
     <picture className={pictureClassName}>
-      {sources.hasModernVariants && (
+      {sources.hasModernVariants && !useFallbackOnly && (
         <>
           <source type="image/avif" srcSet={sources.avif} />
           <source type="image/webp" srcSet={sources.webp} />
@@ -158,13 +187,16 @@ export const OptimizedPicture: React.FC<OptimizedPictureProps> = ({
         alt={alt}
         loading={priority ? 'eager' : 'lazy'}
         decoding="async"
+        fetchPriority={priority ? 'high' : 'auto'}
+        referrerPolicy="no-referrer"
         draggable={draggable}
         onLoad={handleImageLoad}
+        onError={handleImageError}
         onMouseMove={onMouseMove}
         onMouseEnter={onMouseEnter}
         onMouseLeave={onMouseLeave}
         style={style}
-        className={`${className} transition-opacity duration-500 ${
+        className={`${className} transition-opacity duration-400 ${
           isLoaded || priority || disableWrapper ? 'opacity-100' : 'opacity-0'
         }`}
       />
@@ -177,7 +209,7 @@ export const OptimizedPicture: React.FC<OptimizedPictureProps> = ({
 
   return (
     <div ref={observerTargetRef} className={wrapperClassName}>
-      {!isLoaded && !priority && (
+      {!isLoaded && !priority && !hasFailed && (
         <div
           aria-hidden="true"
           className="absolute inset-0 bg-gradient-to-br from-[#EFEBE0] via-[#E5DFD0] to-[#EFEBE0] animate-pulse pointer-events-none"

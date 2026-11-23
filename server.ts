@@ -13,6 +13,7 @@ import { createHealthRouter } from "./server/routes/healthRoutes";
 import { ttsRouter } from "./server/routes/ttsRoutes";
 import { videoUpscaleRouter } from "./server/routes/videoUpscaleRoutes";
 import { analyticsRouter } from "./server/routes/analyticsRoutes";
+import { mapsRouter } from "./server/routes/mapsRoutes";
 import { triggerServerSuperResolution } from "./server/services/videoUpscaleService";
 import { setupLiveVoiceWebSocket } from "./server/websocket/liveVoiceHandler";
 
@@ -37,7 +38,7 @@ async function startServer() {
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     res.setHeader(
       'Content-Security-Policy',
-      "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; media-src 'self' blob: data: https:; connect-src 'self' ws: wss: https:; frame-ancestors 'self' https://*.google.com https://*.run.app;"
+      "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob: https://maps.googleapis.com https://maps.gstatic.com; worker-src 'self' blob: https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://maps.googleapis.com https://maps.gstatic.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; media-src 'self' blob: data: https:; connect-src 'self' blob: data: ws: wss: https:; frame-ancestors 'self' https://*.google.com https://*.run.app;"
     );
 
     if (process.env.NODE_ENV === 'production' || req.secure || req.headers['x-forwarded-proto'] === 'https') {
@@ -66,15 +67,68 @@ async function startServer() {
     return next(err);
   });
 
-  // Static serving for high-performance video streaming with HTTP 206 partial ranges
-  app.use('/videos', (req, res, next) => {
-    res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
-    res.setHeader('Pragma', 'no-cache');
-    res.setHeader('Expires', '0');
-    next();
-  }, express.static(path.join(process.cwd(), 'public', 'videos'), {
-    acceptRanges: true,
-  }));
+  const publicDir = path.join(process.cwd(), 'public');
+
+  // Static serving for high-performance video streaming with HTTP 206 partial ranges + HTTP caching
+  app.use(
+    '/videos',
+    express.static(path.join(publicDir, 'videos'), {
+      acceptRanges: true,
+      etag: true,
+      lastModified: true,
+      setHeaders: (res, filePath) => {
+        if (/\.(webp|jpe?g|avif)$/i.test(filePath)) {
+          res.setHeader('Cache-Control', 'public, max-age=2592000, stale-while-revalidate=86400');
+        } else {
+          res.setHeader('Cache-Control', 'public, max-age=604800, stale-while-revalidate=86400');
+        }
+      },
+    })
+  );
+
+  // Static serving for 3D GLB models and DRACO/Basis WASM decoders with immutable caching & MIME types
+  app.use(
+    '/models',
+    express.static(path.join(publicDir, 'models'), {
+      etag: true,
+      setHeaders: (res, filePath) => {
+        if (filePath.endsWith('.glb')) {
+          res.setHeader('Content-Type', 'model/gltf-binary');
+        }
+        res.setHeader('Access-Control-Allow-Origin', '*');
+        res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+        res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
+      },
+    })
+  );
+
+  app.use(
+    '/decoders',
+    express.static(path.join(publicDir, 'decoders'), {
+      etag: true,
+      setHeaders: (res, filePath) => {
+        if (filePath.endsWith('.wasm')) {
+          res.setHeader('Content-Type', 'application/wasm');
+        }
+        res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      },
+    })
+  );
+
+  // Static serving for AVIF/WebP/JPEG architectural photography and 2K blueprints
+  const mediaStaticOptions = {
+    etag: true,
+    setHeaders: (res: express.Response, filePath: string) => {
+      if (filePath.endsWith('.avif')) {
+        res.setHeader('Content-Type', 'image/avif');
+      } else if (filePath.endsWith('.webp')) {
+        res.setHeader('Content-Type', 'image/webp');
+      }
+      res.setHeader('Cache-Control', 'public, max-age=2592000, stale-while-revalidate=86400');
+    },
+  };
+  app.use('/imagen', express.static(path.join(publicDir, 'imagen'), mediaStaticOptions));
+  app.use('/planos', express.static(path.join(publicDir, 'planos'), mediaStaticOptions));
 
   // Lead transactional repository & background synchronization worker
   const leadRepository = new JsonFileLeadRepository();
@@ -88,6 +142,7 @@ async function startServer() {
   app.use(ttsRouter);
   app.use(videoUpscaleRouter);
   app.use(analyticsRouter);
+  app.use(mapsRouter);
 
   // Gemini Multimodal Live API WebSocket Server
   const liveVoice = setupLiveVoiceWebSocket(server);
@@ -101,8 +156,25 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distPath = path.join(process.cwd(), 'dist');
-    app.use(express.static(distPath));
+    app.use(
+      '/assets',
+      express.static(path.join(distPath, 'assets'), {
+        maxAge: '1y',
+        immutable: true,
+      })
+    );
+    app.use(
+      express.static(distPath, {
+        etag: true,
+        setHeaders: (res, filePath) => {
+          if (filePath.endsWith('index.html') || filePath.endsWith('sw.js')) {
+            res.setHeader('Cache-Control', 'no-cache');
+          }
+        },
+      })
+    );
     app.get('*all', (req, res) => {
+      res.setHeader('Cache-Control', 'no-cache');
       res.sendFile(path.join(distPath, 'index.html'));
     });
   }

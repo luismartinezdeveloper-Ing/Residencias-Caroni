@@ -1,10 +1,37 @@
-import React, { useEffect, useRef, useState, useMemo } from 'react';
+import React, { useCallback, useEffect, useRef, useState, Suspense, lazy } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import * as THREE from './3d/three';
-import { Maximize2, Minimize2, Sun, Moon, Sparkles, Layers, Compass, RotateCw, ShieldCheck, MessageSquare, CheckCircle, Mic } from 'lucide-react';
+import {
+  Maximize2,
+  Minimize2,
+  Sun,
+  Moon,
+  Sparkles,
+  Layers,
+  Compass,
+  RotateCw,
+  MessageSquare,
+  Globe,
+  Hand,
+  Move3d,
+  BookmarkCheck,
+  Check,
+  ArrowUp,
+  ArrowDown,
+  Crosshair,
+} from 'lucide-react';
 import { UnitData } from '../../types/brand';
 import { AIChatbot } from './AIChatbot';
+import { SilentErrorBoundary } from '../ui/SilentErrorBoundary';
 import { useModalA11y } from '../../hooks/useModalA11y';
+import {
+  useMaps3DGeodeticConfig,
+  type StudioSphericalState,
+} from '../../hooks/useMaps3DGeodeticConfig';
+
+const GoogleMaps3DSiteView = lazy(() =>
+  import('./3d/GoogleMaps3DSiteView').then((m) => ({ default: m.GoogleMaps3DSiteView }))
+);
 
 import { UNITS_DATA, BRAND_INFO, MILESTONES_DATA } from '../../data/brandData';
 import { CaroniIsotype, ArchitecturalElevation, FloorPlanSchema } from '../ui/ArchitecturalDrawings';
@@ -14,8 +41,6 @@ import { VoiceControlHUD } from '../ui/VoiceControlHUD';
 import { trackConversionEvent } from '../../services/analyticsService';
 import { captureHandledException, captureTelemetryMessage } from '../../services/errorMonitoring';
 import {
-  createArchitecturalMaterials,
-  buildCompleteBuildingScene,
   createArchitecturalEnvironmentMap,
   SceneMaterials,
   UnitMeshRegistry,
@@ -36,7 +61,93 @@ interface Architectural3DModalProps {
   onClose: () => void;
   selectedUnit: UnitData;
   onSelectUnit: (unit: UnitData) => void;
-  initialViewMode?: 'assembled' | 'exploded' | 'floorplan';
+  initialViewMode?: 'assembled' | 'exploded' | 'floorplan' | 'maps3d';
+}
+
+const STUDIO_WORKSPACE_STORAGE_KEY = 'residencias_caroni_3d_workspace_v1';
+
+interface SavedStudioWorkspace {
+  viewMode: 'assembled' | 'exploded' | 'floorplan' | 'maps3d';
+  cameraView: 'iso' | 'north' | 'south' | 'east' | 'west' | 'top';
+  solarTimeMode: SolarTimeMode;
+  activeFloorFilter: 'ALL' | 'PB' | 'P2' | 'P3' | 'MIRADOR';
+  selectedUnitId?: string;
+  camera: {
+    rotationX: number;
+    rotationY: number;
+    zoom: number;
+    panX: number;
+    panZ: number;
+    lookAtY: number;
+  };
+  savedAt: string;
+}
+
+const VALID_VIEW_MODES: ReadonlyArray<'assembled' | 'exploded' | 'floorplan' | 'maps3d'> = [
+  'assembled',
+  'exploded',
+  'floorplan',
+  'maps3d',
+];
+const VALID_CAMERA_VIEWS: ReadonlyArray<'iso' | 'north' | 'south' | 'east' | 'west' | 'top'> = [
+  'iso',
+  'north',
+  'south',
+  'east',
+  'west',
+  'top',
+];
+const VALID_FLOOR_FILTERS: ReadonlyArray<'ALL' | 'PB' | 'P2' | 'P3' | 'MIRADOR'> = [
+  'ALL',
+  'PB',
+  'P2',
+  'P3',
+  'MIRADOR',
+];
+const VALID_SOLAR_MODES: ReadonlyArray<SolarTimeMode> = ['morning', 'golden', 'night'];
+
+function loadSavedStudioWorkspace(): SavedStudioWorkspace | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(STUDIO_WORKSPACE_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<SavedStudioWorkspace>;
+    if (!parsed || typeof parsed !== 'object' || !parsed.camera) return null;
+    const cam = parsed.camera;
+    if (
+      typeof cam.rotationX !== 'number' ||
+      typeof cam.rotationY !== 'number' ||
+      typeof cam.zoom !== 'number'
+    ) {
+      return null;
+    }
+    return {
+      viewMode: VALID_VIEW_MODES.includes(parsed.viewMode as 'assembled')
+        ? (parsed.viewMode as SavedStudioWorkspace['viewMode'])
+        : 'assembled',
+      cameraView: VALID_CAMERA_VIEWS.includes(parsed.cameraView as 'iso')
+        ? (parsed.cameraView as SavedStudioWorkspace['cameraView'])
+        : 'iso',
+      solarTimeMode: VALID_SOLAR_MODES.includes(parsed.solarTimeMode as SolarTimeMode)
+        ? (parsed.solarTimeMode as SolarTimeMode)
+        : 'morning',
+      activeFloorFilter: VALID_FLOOR_FILTERS.includes(parsed.activeFloorFilter as 'ALL')
+        ? (parsed.activeFloorFilter as SavedStudioWorkspace['activeFloorFilter'])
+        : 'ALL',
+      selectedUnitId: typeof parsed.selectedUnitId === 'string' ? parsed.selectedUnitId : undefined,
+      camera: {
+        rotationX: Math.max(-0.08, Math.min(1.54, cam.rotationX)),
+        rotationY: Number.isFinite(cam.rotationY) ? cam.rotationY : -0.34,
+        zoom: Math.max(20, Math.min(195, cam.zoom)),
+        panX: typeof cam.panX === 'number' && Number.isFinite(cam.panX) ? Math.max(-42, Math.min(42, cam.panX)) : 0,
+        panZ: typeof cam.panZ === 'number' && Number.isFinite(cam.panZ) ? Math.max(-42, Math.min(42, cam.panZ)) : 0,
+        lookAtY: typeof cam.lookAtY === 'number' && Number.isFinite(cam.lookAtY) ? Math.max(0, Math.min(32, cam.lookAtY)) : 14.5,
+      },
+      savedAt: typeof parsed.savedAt === 'string' ? parsed.savedAt : new Date().toISOString(),
+    };
+  } catch {
+    return null;
+  }
 }
 
 export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
@@ -51,23 +162,83 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
   // Foco atrapado, devolución del foco y scroll bloqueado (Escape ya lo gestiona el efecto principal)
   const dialogRef = useModalA11y<HTMLDivElement>(isOpen, onClose, { escape: false });
 
-  const VALID_VIEW_MODES = ['assembled', 'exploded', 'floorplan'];
-  const sanitizedInitial = typeof initialViewMode === 'string' && VALID_VIEW_MODES.includes(initialViewMode)
-    ? (initialViewMode as 'assembled' | 'exploded' | 'floorplan')
-    : 'assembled';
+  const initialSavedRef = useRef<SavedStudioWorkspace | null>(loadSavedStudioWorkspace());
+  const sanitizedInitial =
+    typeof initialViewMode === 'string' &&
+    VALID_VIEW_MODES.includes(initialViewMode as 'assembled')
+      ? (initialViewMode as 'assembled' | 'exploded' | 'floorplan' | 'maps3d')
+      : 'assembled';
 
-  // States
-  const [viewMode, setViewMode] = useState<'assembled' | 'exploded' | 'floorplan' | 'pricing'>(sanitizedInitial);
+  // Si el usuario dejó guardada una vista previa, restaurarla salvo que se solicite una pestaña específica distinta al valor por defecto
+  const [viewMode, setViewMode] = useState<'assembled' | 'exploded' | 'floorplan' | 'maps3d' | 'pricing'>(() => {
+    if (sanitizedInitial !== 'assembled') return sanitizedInitial;
+    return initialSavedRef.current?.viewMode ?? sanitizedInitial;
+  });
 
   useEffect(() => {
-    if (isOpen && typeof initialViewMode === 'string' && VALID_VIEW_MODES.includes(initialViewMode)) {
-      setViewMode(initialViewMode);
+    if (!isOpen) return;
+    const saved = loadSavedStudioWorkspace();
+    if (sanitizedInitial !== 'assembled') {
+      setViewMode(sanitizedInitial);
+    } else if (saved?.viewMode) {
+      setViewMode(saved.viewMode);
     }
-  }, [isOpen, initialViewMode]);
+    if (saved) {
+      controlsStateRef.current.rotationX = saved.camera.rotationX;
+      controlsStateRef.current.targetRotationX = saved.camera.rotationX;
+      controlsStateRef.current.rotationY = saved.camera.rotationY;
+      controlsStateRef.current.targetRotationY = saved.camera.rotationY;
+      controlsStateRef.current.zoom = saved.camera.zoom;
+      controlsStateRef.current.targetZoom = saved.camera.zoom;
+      controlsStateRef.current.panX = saved.camera.panX;
+      controlsStateRef.current.targetPanX = saved.camera.panX;
+      controlsStateRef.current.panZ = saved.camera.panZ;
+      controlsStateRef.current.targetPanZ = saved.camera.panZ;
+      controlsStateRef.current.currentLookAtY = saved.camera.lookAtY;
+      controlsStateRef.current.targetLookAtY = saved.camera.lookAtY;
+      setCameraView(saved.cameraView);
+      setSolarTimeMode(saved.solarTimeMode);
+      setActiveFloorFilter(saved.activeFloorFilter);
+      if (saved.selectedUnitId && saved.selectedUnitId !== selectedUnit.id) {
+        const restoredUnit = UNITS_DATA.find((u) => u.id === saved.selectedUnitId);
+        if (restoredUnit) onSelectUnitRef.current(restoredUnit);
+      }
+      setLastSavedLabel(
+        new Date(saved.savedAt).toLocaleTimeString('es-VE', {
+          hour: '2-digit',
+          minute: '2-digit',
+        })
+      );
+      requestRender();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, sanitizedInitial]);
   const [isRotating, setIsRotating] = useState<boolean>(false);
-  const [activeFloorFilter, setActiveFloorFilter] = useState<'ALL' | 'PB' | 'P2' | 'P3' | 'MIRADOR'>('ALL');
-  const [cameraView, setCameraView] = useState<'iso' | 'north' | 'south' | 'east' | 'west' | 'top'>('iso');
-  const [solarTimeMode, setSolarTimeMode] = useState<SolarTimeMode>('morning');
+  const [activeFloorFilter, setActiveFloorFilter] = useState<'ALL' | 'PB' | 'P2' | 'P3' | 'MIRADOR'>(
+    () => initialSavedRef.current?.activeFloorFilter ?? 'ALL'
+  );
+  const [cameraView, setCameraView] = useState<'iso' | 'north' | 'south' | 'east' | 'west' | 'top'>(
+    () => initialSavedRef.current?.cameraView ?? 'iso'
+  );
+  const [solarTimeMode, setSolarTimeMode] = useState<SolarTimeMode>(
+    () => initialSavedRef.current?.solarTimeMode ?? 'morning'
+  );
+  const [interactionTool, setInteractionTool] = useState<'orbit' | 'pan'>('orbit');
+  const interactionToolRef = useRef<'orbit' | 'pan'>('orbit');
+  useEffect(() => {
+    interactionToolRef.current = interactionTool;
+  }, [interactionTool]);
+  const [saveToastVisible, setSaveToastVisible] = useState<boolean>(false);
+  const [lastSavedLabel, setLastSavedLabel] = useState<string | null>(() =>
+    initialSavedRef.current?.savedAt
+      ? new Date(initialSavedRef.current.savedAt).toLocaleTimeString('es-VE', {
+          hour: '2-digit',
+          minute: '2-digit',
+        })
+      : null
+  );
+  const saveTimerRef = useRef<number | null>(null);
+  const saveToastTimerRef = useRef<number | null>(null);
   const [hoveredUnitId, setHoveredUnitId] = useState<string | null>(null);
   const [hoverTooltip, setHoverTooltip] = useState<{
     unit: UnitData;
@@ -119,13 +290,31 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
   };
   const viewModeRef = useRef(viewMode);
   const lastTrackedUnitIdRef = useRef<string>(selectedUnit.id);
+  const [studioCameraSnapshot, setStudioCameraSnapshot] = useState<StudioSphericalState | undefined>(
+    undefined
+  );
+
   useEffect(() => {
     viewModeRef.current = viewMode;
+    if (viewMode === 'maps3d') {
+      setStudioCameraSnapshot({
+        rotationX: controlsStateRef.current.rotationX,
+        rotationY: controlsStateRef.current.rotationY,
+        zoom: controlsStateRef.current.zoom,
+      });
+    }
     requestRender();
     if (isOpen) {
       trackConversionEvent('model_3d_view_mode', { mode: viewMode, unitId: selectedUnit.id });
     }
   }, [viewMode, isOpen, selectedUnit.id]);
+
+  // Hook de configuración geodésica: calcula heading y tilt del mapa base sincronizando los ejes del GLB con el Norte Geográfico
+  const maps3dGeodeticConfig = useMaps3DGeodeticConfig({
+    cameraView,
+    studioRotation: studioCameraSnapshot,
+    selectedUnitOrientation: selectedUnit.orientation,
+  });
 
   useEffect(() => {
     if (isOpen && selectedUnit?.id && lastTrackedUnitIdRef.current !== selectedUnit.id) {
@@ -174,27 +363,115 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
   const buildingRootRef = useRef<THREE.Group | null>(null);
   const altamiraContextGroupRef = useRef<THREE.Group | null>(null);
 
-  // Interaction controls state
-  const DEFAULT_ZOOM = 90; // Decreased initial zoom (larger distance)
-  const MAX_ZOOM = 130;
-  const MIN_ZOOM = 30;
+  // Interaction controls state (calibrado para la huella real de 52.54m × 31.7m × 46.19m apoyada en Y=0)
+  const DEFAULT_ZOOM = 108;
+  const MAX_ZOOM = 195;
+  const MIN_ZOOM = 20;
+  const MAX_PAN = 42;
   const controlsStateRef = useRef({
     isDragging: false,
+    dragMode: 'orbit' as 'orbit' | 'pan',
     prevMouseX: 0,
     prevMouseY: 0,
-    rotationX: 0.35, // Starts slightly elevated for dramatic cinematic glide-in
-    rotationY: -0.85, // Starts with a slight yaw offset
-    targetRotationX: 0.20, // Calibrated target isometric angle framing El Ávila
-    targetRotationY: -0.34,
-    zoom: 110, // Starts further back for smooth camera descent
-    targetZoom: 92,
-    targetLookAtY: 11.5,
-    currentLookAtY: 11.5,
+    rotationX: initialSavedRef.current?.camera.rotationX ?? 0.32,
+    rotationY: initialSavedRef.current?.camera.rotationY ?? -0.74,
+    targetRotationX: initialSavedRef.current?.camera.rotationX ?? 0.2,
+    targetRotationY: initialSavedRef.current?.camera.rotationY ?? -0.34,
+    zoom: initialSavedRef.current?.camera.zoom ?? 128,
+    targetZoom: initialSavedRef.current?.camera.zoom ?? DEFAULT_ZOOM,
+    panX: initialSavedRef.current?.camera.panX ?? 0,
+    targetPanX: initialSavedRef.current?.camera.panX ?? 0,
+    panZ: initialSavedRef.current?.camera.panZ ?? 0,
+    targetPanZ: initialSavedRef.current?.camera.panZ ?? 0,
+    targetLookAtY: initialSavedRef.current?.camera.lookAtY ?? 14.5,
+    currentLookAtY: initialSavedRef.current?.camera.lookAtY ?? 14.5,
     currentExplosion: 0,
     targetExplosion: 0,
     initialPinchDist: 0,
     initialPinchZoom: DEFAULT_ZOOM,
+    prevTouchMidX: 0,
+    prevTouchMidY: 0,
   });
+
+  // Guardar exactamente el punto actual (cámara, pan, estrato, modo solar y pestaña) en localStorage
+  const cameraViewRef = useRef(cameraView);
+  const activeFloorFilterRef = useRef(activeFloorFilter);
+  const selectedUnitIdRef = useRef(selectedUnit.id);
+  useEffect(() => {
+    cameraViewRef.current = cameraView;
+  }, [cameraView]);
+  useEffect(() => {
+    activeFloorFilterRef.current = activeFloorFilter;
+  }, [activeFloorFilter]);
+  useEffect(() => {
+    selectedUnitIdRef.current = selectedUnit.id;
+  }, [selectedUnit.id]);
+
+  const persistWorkspaceNow = useCallback((showFeedback = false) => {
+    if (typeof window === 'undefined') return;
+    const ctrl = controlsStateRef.current;
+    const modeToSave: SavedStudioWorkspace['viewMode'] =
+      viewModeRef.current === 'pricing' ? 'assembled' : viewModeRef.current;
+    const nowIso = new Date().toISOString();
+    const payload: SavedStudioWorkspace = {
+      viewMode: modeToSave,
+      cameraView: cameraViewRef.current,
+      solarTimeMode: solarModeRef.current,
+      activeFloorFilter: activeFloorFilterRef.current,
+      selectedUnitId: selectedUnitIdRef.current,
+      camera: {
+        rotationX: Number(ctrl.targetRotationX.toFixed(4)),
+        rotationY: Number(ctrl.targetRotationY.toFixed(4)),
+        zoom: Number(ctrl.targetZoom.toFixed(2)),
+        panX: Number(ctrl.targetPanX.toFixed(2)),
+        panZ: Number(ctrl.targetPanZ.toFixed(2)),
+        lookAtY: Number(ctrl.targetLookAtY.toFixed(2)),
+      },
+      savedAt: nowIso,
+    };
+    try {
+      window.localStorage.setItem(STUDIO_WORKSPACE_STORAGE_KEY, JSON.stringify(payload));
+      setLastSavedLabel(
+        new Date(nowIso).toLocaleTimeString('es-VE', {
+          hour: '2-digit',
+          minute: '2-digit',
+        })
+      );
+      if (showFeedback) {
+        setSaveToastVisible(true);
+        if (saveToastTimerRef.current) window.clearTimeout(saveToastTimerRef.current);
+        saveToastTimerRef.current = window.setTimeout(() => setSaveToastVisible(false), 2200);
+      }
+    } catch {
+      // Ignorar entornos con almacenamiento bloqueado
+    }
+  }, []);
+
+  const scheduleWorkspaceSave = useCallback(() => {
+    if (typeof window === 'undefined') return;
+    if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = window.setTimeout(() => {
+      persistWorkspaceNow(false);
+    }, 420);
+  }, [persistWorkspaceNow]);
+
+  // Guardar automáticamente al cambiar pestaña, vista, iluminación, estrato o al cerrar la página
+  useEffect(() => {
+    if (!isOpen) return;
+    scheduleWorkspaceSave();
+  }, [isOpen, viewMode, cameraView, solarTimeMode, activeFloorFilter, selectedUnit.id, scheduleWorkspaceSave]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleBeforeUnload = () => persistWorkspaceNow(false);
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => {
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+      if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
+      if (saveToastTimerRef.current) window.clearTimeout(saveToastTimerRef.current);
+      persistWorkspaceNow(false);
+    };
+  }, [isOpen, persistWorkspaceNow]);
 
   // Decoupled mouse coordinates ref for high-framerate raycasting in RAF
   const mouseCoordsRef = useRef<{ clientX: number; clientY: number; dirty: boolean }>({
@@ -222,17 +499,17 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
     }
     if (sceneRef.current) {
       if (solarTimeMode === 'morning') {
-        const bgCol = new THREE.Color('#141311');
+        const bgCol = new THREE.Color('#9AC2E6');
         sceneRef.current.background = bgCol;
-        sceneRef.current.fog = new THREE.FogExp2(bgCol.getHex(), 0.0038);
+        sceneRef.current.fog = new THREE.FogExp2(bgCol.getHex(), 0.0011);
       } else if (solarTimeMode === 'golden') {
-        const bgCol = new THREE.Color('#1A140F');
+        const bgCol = new THREE.Color('#342117');
         sceneRef.current.background = bgCol;
-        sceneRef.current.fog = new THREE.FogExp2(bgCol.getHex(), 0.0040);
+        sceneRef.current.fog = new THREE.FogExp2(bgCol.getHex(), 0.0022);
       } else {
-        const bgCol = new THREE.Color('#0A0A0E');
+        const bgCol = new THREE.Color('#0B0E16');
         sceneRef.current.background = bgCol;
-        sceneRef.current.fog = new THREE.FogExp2(bgCol.getHex(), 0.0042);
+        sceneRef.current.fog = new THREE.FogExp2(bgCol.getHex(), 0.0026);
       }
     }
     if (rendererRef.current) {
@@ -350,13 +627,16 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
     scene = new THREE.Scene();
     const initialBgHex =
       solarModeRef.current === 'morning'
-        ? '#141311'
+        ? '#9AC2E6'
         : solarModeRef.current === 'golden'
-        ? '#1A140F'
-        : '#0A0A0E';
+        ? '#342117'
+        : '#0B0E16';
     const initialBgCol = new THREE.Color(initialBgHex);
     scene.background = initialBgCol;
-    scene.fog = new THREE.FogExp2(initialBgCol.getHex(), 0.0038);
+    scene.fog = new THREE.FogExp2(
+      initialBgCol.getHex(),
+      solarModeRef.current === 'morning' ? 0.0011 : solarModeRef.current === 'golden' ? 0.0022 : 0.0026
+    );
     sceneRef.current = scene;
 
     // 2. CAMERA (Calibrated wide architectural FOV with extended frustum depth for El Ávila)
@@ -372,6 +652,7 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
         if (!gl) return true;
         const dbg = gl.getExtension('WEBGL_debug_renderer_info');
         const rendererInfo = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) : '';
+        gl.getExtension('WEBGL_lose_context')?.loseContext();
         return /SwiftShader|llvmpipe|Software|Basic Render Driver/i.test(rendererInfo);
       } catch {
         return true;
@@ -402,11 +683,11 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
       renderer.setSize(width, height);
       renderer.setPixelRatio(optimalPixelRatio);
       renderer.shadowMap.enabled = !isSoftwareGl;
-      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.shadowMap.type = THREE.PCFShadowMap;
       renderer.shadowMap.autoUpdate = false;
       renderer.shadowMap.needsUpdate = !isSoftwareGl;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 0.95;
+      renderer.toneMappingExposure = 1.06;
       rendererRef.current = renderer;
 
       while (container.firstChild) {
@@ -451,7 +732,7 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
       const cached = getOrCreateEnvMap(mode);
       if (cached) {
         scene.environment = cached;
-        scene.environmentIntensity = mode === 'morning' ? 0.70 : mode === 'golden' ? 0.85 : 0.45;
+        scene.environmentIntensity = mode === 'morning' ? 0.95 : mode === 'golden' ? 1.05 : 0.55;
       }
     };
     updateEnvMapRef.current = updateEnvMap;
@@ -523,17 +804,14 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
       await yieldToMainThread();
       if (isDisposed || !scene || !camera || !renderer) return;
 
-      // ETAPA 2 (45%): Materiales PBR y núcleo volumétrico del edificio (First Interactive Frame)
+      // ETAPA 2 (25% -> 68%): Descarga en caché/streaming y montaje directo del modelo GLB real
       setProgressiveStage((prev) => ({
         ...prev,
         stageIndex: 2,
-        progressPercent: 45,
-        stageLabel: 'Decodificando Volumetría Principal (DRACO)',
-        technicalDetail: 'Montando 8 residencias, estructura portante y fachadas...',
+        progressPercent: 28,
+        stageLabel: 'Cargando Volumetría Maestra (GLB)',
+        technicalDetail: 'Descargando geometría arquitectónica y calibrando 10 materiales PBR...',
       }));
-
-      const materials = createArchitecturalMaterials(maxAnisotropy);
-      materialsRef.current = materials;
 
       const {
         buildingRoot,
@@ -543,7 +821,24 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
         lightsGroup,
         updateLightingMode,
         transitionStep,
-      } = await loadArchitecturalBuilding(assetPipeline, materials);
+        isRealGLBModel,
+        fallbackMaterials,
+      } = await loadArchitecturalBuilding(assetPipeline, {
+        isLowPower: isSoftwareGl || isMobileDevice,
+        maxAnisotropy,
+        onProgress: (ratio) => {
+          if (isDisposed) return;
+          const pct = Math.min(68, 28 + Math.round(ratio * 40));
+          setProgressiveStage((prev) => ({
+            ...prev,
+            progressPercent: pct,
+            technicalDetail: `Descargando modelo maestro 3D: ${Math.round(ratio * 100)}%`,
+          }));
+        },
+      });
+
+      if (isDisposed || !scene || !camera || !renderer) return;
+      materialsRef.current = fallbackMaterials ?? null;
 
       buildingRoot.renderOrder = 10;
       buildingRoot.traverse((child) => {
@@ -553,9 +848,9 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
             child.material &&
             (child.material as THREE.Material).transparent
           ) {
-            child.renderOrder = 12;
+            child.renderOrder = Math.max(child.renderOrder || 0, 12);
           } else {
-            child.renderOrder = 10;
+            child.renderOrder = Math.max(child.renderOrder || 0, 10);
           }
         }
       });
@@ -600,20 +895,20 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
       scene.add(connLinesGroup);
       connectionLinesGroupRef.current = connLinesGroup;
 
-      // Habilitar interacción inmediata con el edificio mientras el contexto y la compresión KTX2 continúan en segundo plano
+      // Habilitar interacción inmediata con el edificio mientras el entorno de El Ávila termina de montarse
       needsRenderRef.current = true;
       setIsSceneReady(true);
 
       await yieldToMainThread();
       if (isDisposed || !scene || !camera || !renderer) return;
 
-      // ETAPA 3 (72%): Carga progresiva en segundo plano del mapa urbano de Altamira y cordillera de El Ávila
+      // ETAPA 3 (75%): Carga progresiva en segundo plano del mapa urbano de Altamira y cordillera de El Ávila
       setProgressiveStage((prev) => ({
         ...prev,
         stageIndex: 3,
-        progressPercent: 72,
+        progressPercent: 76,
         stageLabel: 'Cargando Topografía de El Ávila y Contexto Urbano',
-        technicalDetail: 'Integrando malla topográfica de 19,521 vértices sin bloqueo...',
+        technicalDetail: 'Integrando malla topográfica y contexto de Altamira sin bloqueo...',
         isBuildingInteractive: true,
       }));
 
@@ -642,28 +937,33 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
       await yieldToMainThread();
       if (isDisposed || !scene || !camera || !renderer) return;
 
-      // ETAPA 4 (90%): Compresión progresiva de texturas a contenedores KTX 2.0 (KTX2Exporter + KTX2Loader)
-      setProgressiveStage((prev) => ({
-        ...prev,
-        stageIndex: 4,
-        progressPercent: 86,
-        stageLabel: `Comprimiendo Texturas (${assetPipeline.gpuCompressionFormat})`,
-        technicalDetail: 'Transcodificando texturas PBR en lotes no bloqueantes...',
-        isBuildingInteractive: true,
-      }));
+      // ETAPA 4: Solo ejecutar compresión KTX2 sobre texturas procedurales cuando se usa el fallback procedural.
+      // Cuando el modelo maestro GLB real está activo, los 10 materiales PBR ya están optimizados y agrupados.
+      let ktx2Summary = '10 materiales PBR compartidos · Geometría GLB optimizada';
+      if (!isRealGLBModel && fallbackMaterials) {
+        setProgressiveStage((prev) => ({
+          ...prev,
+          stageIndex: 4,
+          progressPercent: 86,
+          stageLabel: `Comprimiendo Texturas (${assetPipeline.gpuCompressionFormat})`,
+          technicalDetail: 'Transcodificando texturas PBR en lotes no bloqueantes...',
+          isBuildingInteractive: true,
+        }));
 
-      const ktx2Result = await assetPipeline.transcodeMaterialsToKTX2(
-        materials,
-        (completed, total) => {
-          if (isDisposed) return;
-          const pct = Math.min(96, 82 + Math.round((completed / Math.max(1, total)) * 14));
-          setProgressiveStage((prev) => ({
-            ...prev,
-            progressPercent: pct,
-            technicalDetail: `Texturas KTX2 optimizadas: ${completed}/${total} (-${prev.vramReductionPercent}% VRAM)`,
-          }));
-        }
-      );
+        const ktx2Result = await assetPipeline.transcodeMaterialsToKTX2(
+          fallbackMaterials,
+          (completed, total) => {
+            if (isDisposed) return;
+            const pct = Math.min(96, 82 + Math.round((completed / Math.max(1, total)) * 14));
+            setProgressiveStage((prev) => ({
+              ...prev,
+              progressPercent: pct,
+              technicalDetail: `Texturas KTX2 optimizadas: ${completed}/${total} (-${prev.vramReductionPercent}% VRAM)`,
+            }));
+          }
+        );
+        ktx2Summary = `${ktx2Result.transcodedCount} texturas KTX2 · -${ktx2Result.vramReductionPercent}% VRAM`;
+      }
 
       if (isDisposed || !scene || !camera || !renderer) return;
       needsRenderRef.current = true;
@@ -688,8 +988,10 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
             ...prev,
             stageIndex: 5,
             progressPercent: 100,
-            stageLabel: 'Maqueta 3D Optimizada (DRACO + KTX2)',
-            technicalDetail: `${ktx2Result.transcodedCount} texturas KTX2 · -${ktx2Result.vramReductionPercent}% VRAM`,
+            stageLabel: isRealGLBModel
+              ? 'Maqueta 3D Maestra Lista (GLB + PBR)'
+              : 'Maqueta 3D Optimizada (DRACO + KTX2)',
+            technicalDetail: ktx2Summary,
             isBuildingInteractive: true,
           }));
         });
@@ -700,7 +1002,7 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
 
     void runProgressiveLoad();
 
-    const getRaycastHit = (clientX: number, clientY: number) => {
+    const getRaycastResult = (clientX: number, clientY: number) => {
       if (
         !mountRef.current ||
         !camera ||
@@ -716,27 +1018,69 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
       raycaster.setFromCamera(mouse, camera);
       const intersects = raycaster.intersectObjects(allSelectableMeshes, false);
       if (intersects.length > 0) {
-        const hitMesh = intersects[0].object as THREE.Mesh;
-        const uId = (hitMesh as any).userData?.unitId;
-        return uId || null;
+        const firstHit = intersects[0];
+        const hitMesh = firstHit.object as THREE.Mesh;
+        const uId = (hitMesh as unknown as { userData?: { unitId?: string } }).userData?.unitId || null;
+        return { unitId: uId, point: firstHit.point };
       }
       return null;
+    };
+
+    const getRaycastHit = (clientX: number, clientY: number) => {
+      const res = getRaycastResult(clientX, clientY);
+      return res ? res.unitId : null;
+    };
+
+    // Desplaza el pivote de cámara (panXZ) relativo al ángulo de visión actual para inspeccionar el plano 3D
+    const applyScreenPan = (deltaX: number, deltaY: number) => {
+      const ctrl = controlsStateRef.current;
+      const panScale = Math.max(0.035, ctrl.zoom * 0.00145);
+      const yaw = ctrl.rotationY;
+      // Vector derecha de cámara en XZ: (cos(yaw), -sin(yaw)); adelante en XZ: (-sin(yaw), -cos(yaw))
+      const rightX = Math.cos(yaw);
+      const rightZ = -Math.sin(yaw);
+      const forwardX = -Math.sin(yaw);
+      const forwardZ = -Math.cos(yaw);
+
+      const moveRight = -deltaX * panScale;
+      const moveForward = deltaY * panScale;
+
+      ctrl.targetPanX = Math.max(
+        -MAX_PAN,
+        Math.min(MAX_PAN, ctrl.targetPanX + rightX * moveRight + forwardX * moveForward)
+      );
+      ctrl.targetPanZ = Math.max(
+        -MAX_PAN,
+        Math.min(MAX_PAN, ctrl.targetPanZ + rightZ * moveRight + forwardZ * moveForward)
+      );
+      requestRender();
     };
 
     // EVENT HANDLERS
     let clickStartX = 0;
     let clickStartY = 0;
 
+    const onContextMenu = (e: MouseEvent) => {
+      e.preventDefault();
+    };
+
     const onMouseDown = (e: MouseEvent) => {
       if ((e.target as HTMLElement)?.closest('button') || (e.target as HTMLElement)?.closest('.hotspot-badge')) return;
+      const shouldPan =
+        e.button === 2 ||
+        e.button === 1 ||
+        e.shiftKey ||
+        interactionToolRef.current === 'pan';
+
       controlsStateRef.current.isDragging = true;
+      controlsStateRef.current.dragMode = shouldPan ? 'pan' : 'orbit';
       controlsStateRef.current.prevMouseX = e.clientX;
       controlsStateRef.current.prevMouseY = e.clientY;
       clickStartX = e.clientX;
       clickStartY = e.clientY;
       setIsRotating(false);
       if (mountRef.current) {
-        mountRef.current.style.cursor = 'grabbing';
+        mountRef.current.style.cursor = shouldPan ? 'move' : 'grabbing';
       }
     };
 
@@ -745,11 +1089,16 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
         const deltaX = e.clientX - controlsStateRef.current.prevMouseX;
         const deltaY = e.clientY - controlsStateRef.current.prevMouseY;
 
-        controlsStateRef.current.targetRotationY += deltaX * 0.007;
-        controlsStateRef.current.targetRotationX = Math.max(
-          -0.08,
-          Math.min(1.35, controlsStateRef.current.targetRotationX + deltaY * 0.007)
-        );
+        if (controlsStateRef.current.dragMode === 'pan') {
+          applyScreenPan(deltaX, deltaY);
+        } else {
+          controlsStateRef.current.targetRotationY -= deltaX * 0.0065;
+          controlsStateRef.current.targetRotationX = Math.max(
+            -0.08,
+            Math.min(1.54, controlsStateRef.current.targetRotationX + deltaY * 0.0065)
+          );
+          requestRender();
+        }
 
         controlsStateRef.current.prevMouseX = e.clientX;
         controlsStateRef.current.prevMouseY = e.clientY;
@@ -762,12 +1111,19 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
     };
 
     const onMouseUp = (e: MouseEvent) => {
+      const wasDragging = controlsStateRef.current.isDragging;
       controlsStateRef.current.isDragging = false;
       if (mountRef.current) {
-        mountRef.current.style.cursor = hoveredUnitIdRef.current ? 'pointer' : 'grab';
+        mountRef.current.style.cursor =
+          interactionToolRef.current === 'pan'
+            ? 'move'
+            : hoveredUnitIdRef.current
+            ? 'pointer'
+            : 'grab';
       }
+      if (!wasDragging) return;
       const dist = Math.hypot(e.clientX - clickStartX, e.clientY - clickStartY);
-      if (dist < 5) {
+      if (dist < 5 && e.button === 0) {
         const hitUnitId = getRaycastHit(e.clientX, e.clientY);
         if (hitUnitId) {
           const found = UNITS_DATA.find((u) => u.id === hitUnitId);
@@ -776,24 +1132,48 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
             focusCameraOnUnit(found);
           }
         }
+      } else {
+        scheduleWorkspaceSave();
       }
+    };
+
+    // Doble clic sobre cualquier parte del edificio enfoca suavemente el pivote en ese punto
+    const onDoubleClick = (e: MouseEvent) => {
+      if ((e.target as HTMLElement)?.closest('button') || (e.target as HTMLElement)?.closest('.hotspot-badge')) return;
+      const hit = getRaycastResult(e.clientX, e.clientY);
+      if (!hit) return;
+      setIsRotating(false);
+      controlsStateRef.current.targetPanX = Math.max(-MAX_PAN, Math.min(MAX_PAN, hit.point.x));
+      controlsStateRef.current.targetPanZ = Math.max(-MAX_PAN, Math.min(MAX_PAN, hit.point.z));
+      controlsStateRef.current.targetLookAtY = Math.max(0, Math.min(32, hit.point.y));
+      controlsStateRef.current.targetZoom = Math.max(
+        MIN_ZOOM,
+        Math.min(controlsStateRef.current.targetZoom, 58)
+      );
+      requestRender();
+      scheduleWorkspaceSave();
     };
 
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
       e.stopPropagation();
+      const zoomStep = e.deltaY * (controlsStateRef.current.targetZoom * 0.00075 + 0.015);
       controlsStateRef.current.targetZoom = Math.max(
         MIN_ZOOM,
-        Math.min(MAX_ZOOM, controlsStateRef.current.targetZoom + e.deltaY * 0.04)
+        Math.min(MAX_ZOOM, controlsStateRef.current.targetZoom + zoomStep)
       );
+      requestRender();
+      scheduleWorkspaceSave();
     };
 
+    container.addEventListener('contextmenu', onContextMenu);
     container.addEventListener('mousedown', onMouseDown);
+    container.addEventListener('dblclick', onDoubleClick);
     window.addEventListener('mousemove', onMouseMove);
     window.addEventListener('mouseup', onMouseUp);
     container.addEventListener('wheel', onWheel, { passive: false });
 
-    // Touch support with Pinch-to-Zoom
+    // Touch support with Pinch-to-Zoom + Two-Finger Pan
     const getTouchDistance = (t1: Touch, t2: Touch) => {
       const dx = t1.clientX - t2.clientX;
       const dy = t1.clientY - t2.clientY;
@@ -804,6 +1184,7 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
       if ((e.target as HTMLElement)?.closest('button') || (e.target as HTMLElement)?.closest('.hotspot-badge')) return;
       if (e.touches.length === 1) {
         controlsStateRef.current.isDragging = true;
+        controlsStateRef.current.dragMode = interactionToolRef.current === 'pan' ? 'pan' : 'orbit';
         controlsStateRef.current.prevMouseX = e.touches[0].clientX;
         controlsStateRef.current.prevMouseY = e.touches[0].clientY;
         setIsRotating(false);
@@ -811,6 +1192,8 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
         controlsStateRef.current.isDragging = false;
         controlsStateRef.current.initialPinchDist = getTouchDistance(e.touches[0], e.touches[1]);
         controlsStateRef.current.initialPinchZoom = controlsStateRef.current.targetZoom;
+        controlsStateRef.current.prevTouchMidX = (e.touches[0].clientX + e.touches[1].clientX) * 0.5;
+        controlsStateRef.current.prevTouchMidY = (e.touches[0].clientY + e.touches[1].clientY) * 0.5;
       }
     };
 
@@ -819,11 +1202,16 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
         const deltaX = e.touches[0].clientX - controlsStateRef.current.prevMouseX;
         const deltaY = e.touches[0].clientY - controlsStateRef.current.prevMouseY;
 
-        controlsStateRef.current.targetRotationY += deltaX * 0.007;
-        controlsStateRef.current.targetRotationX = Math.max(
-          -0.08,
-          Math.min(1.35, controlsStateRef.current.targetRotationX + deltaY * 0.007)
-        );
+        if (controlsStateRef.current.dragMode === 'pan') {
+          applyScreenPan(deltaX, deltaY);
+        } else {
+          controlsStateRef.current.targetRotationY -= deltaX * 0.0068;
+          controlsStateRef.current.targetRotationX = Math.max(
+            -0.08,
+            Math.min(1.54, controlsStateRef.current.targetRotationX + deltaY * 0.0068)
+          );
+          requestRender();
+        }
 
         controlsStateRef.current.prevMouseX = e.touches[0].clientX;
         controlsStateRef.current.prevMouseY = e.touches[0].clientY;
@@ -832,6 +1220,15 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
         const factor = controlsStateRef.current.initialPinchDist / Math.max(currentDist, 10);
         const newZoom = controlsStateRef.current.initialPinchZoom * factor;
         controlsStateRef.current.targetZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, newZoom));
+
+        const midX = (e.touches[0].clientX + e.touches[1].clientX) * 0.5;
+        const midY = (e.touches[0].clientY + e.touches[1].clientY) * 0.5;
+        applyScreenPan(
+          midX - controlsStateRef.current.prevTouchMidX,
+          midY - controlsStateRef.current.prevTouchMidY
+        );
+        controlsStateRef.current.prevTouchMidX = midX;
+        controlsStateRef.current.prevTouchMidY = midY;
       }
     };
 
@@ -839,8 +1236,10 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
       if (e.touches.length === 0) {
         controlsStateRef.current.isDragging = false;
         controlsStateRef.current.initialPinchDist = 0;
+        scheduleWorkspaceSave();
       } else if (e.touches.length === 1) {
         controlsStateRef.current.isDragging = true;
+        controlsStateRef.current.dragMode = interactionToolRef.current === 'pan' ? 'pan' : 'orbit';
         controlsStateRef.current.prevMouseX = e.touches[0].clientX;
         controlsStateRef.current.prevMouseY = e.touches[0].clientY;
         controlsStateRef.current.initialPinchDist = 0;
@@ -903,8 +1302,8 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
     const animate = () => {
       animationFrameRef.current = requestAnimationFrame(animate);
 
-      // En la vista de planta 2D el canvas está oculto: no hay nada que dibujar
-      if (viewModeRef.current === 'floorplan') {
+      // En planta 2D o Google Maps 3D el canvas Three.js está oculto: no gastar GPU
+      if (viewModeRef.current === 'floorplan' || viewModeRef.current === 'maps3d') {
         renderedPrevFrame = false;
         return;
       }
@@ -966,19 +1365,22 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
       let isExposureTransitioning = false;
       if (renderer) {
         const targetExposure =
-          solarModeRef.current === 'golden' ? 1.05 : solarModeRef.current === 'night' ? 0.88 : 0.95;
+          solarModeRef.current === 'golden' ? 1.12 : solarModeRef.current === 'night' ? 0.95 : 1.06;
         const exposureDelta = targetExposure - renderer.toneMappingExposure;
         renderer.toneMappingExposure += exposureDelta * 0.08;
         isExposureTransitioning = Math.abs(exposureDelta) > 0.002;
       }
 
-      // Movimiento de escena (rotación, traslación, zoom o despiece vertical)
+      // Movimiento de escena (rotación, pan XZ, altura pivote, zoom o despiece vertical)
       const isSceneMoving =
         controlsStateRef.current.isDragging ||
         isRotatingRef.current ||
         Math.abs(controlsStateRef.current.targetRotationX - controlsStateRef.current.rotationX) > 0.0005 ||
         Math.abs(controlsStateRef.current.targetRotationY - controlsStateRef.current.rotationY) > 0.0005 ||
         Math.abs(controlsStateRef.current.targetZoom - controlsStateRef.current.zoom) > 0.005 ||
+        Math.abs(controlsStateRef.current.targetPanX - controlsStateRef.current.panX) > 0.005 ||
+        Math.abs(controlsStateRef.current.targetPanZ - controlsStateRef.current.panZ) > 0.005 ||
+        Math.abs(controlsStateRef.current.targetLookAtY - controlsStateRef.current.currentLookAtY) > 0.005 ||
         Math.abs(controlsStateRef.current.targetExplosion - controlsStateRef.current.currentExplosion) > 0.001;
 
       // El mapa de sombras solo depende del sol y de la geometría, no de la cámara:
@@ -991,17 +1393,50 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
         }
       }
 
-      // Smooth damping
-      controlsStateRef.current.rotationX +=
-        (controlsStateRef.current.targetRotationX - controlsStateRef.current.rotationX) * 0.09;
-      controlsStateRef.current.rotationY +=
-        (controlsStateRef.current.targetRotationY - controlsStateRef.current.rotationY) * 0.09;
-      controlsStateRef.current.zoom +=
-        (controlsStateRef.current.targetZoom - controlsStateRef.current.zoom) * 0.09;
-      controlsStateRef.current.currentLookAtY +=
-        (controlsStateRef.current.targetLookAtY - controlsStateRef.current.currentLookAtY) * 0.08;
-      controlsStateRef.current.currentExplosion +=
-        (controlsStateRef.current.targetExplosion - controlsStateRef.current.currentExplosion) * 0.09;
+      // Amortiguación exponencial independiente del framerate (suave a 60Hz y 120Hz)
+      const dtSec = Math.min(0.05, Math.max(0.001, deltaTime / 1000));
+      controlsStateRef.current.rotationX = THREE.MathUtils.damp(
+        controlsStateRef.current.rotationX,
+        controlsStateRef.current.targetRotationX,
+        7.5,
+        dtSec
+      );
+      controlsStateRef.current.rotationY = THREE.MathUtils.damp(
+        controlsStateRef.current.rotationY,
+        controlsStateRef.current.targetRotationY,
+        7.5,
+        dtSec
+      );
+      controlsStateRef.current.zoom = THREE.MathUtils.damp(
+        controlsStateRef.current.zoom,
+        controlsStateRef.current.targetZoom,
+        8.0,
+        dtSec
+      );
+      controlsStateRef.current.panX = THREE.MathUtils.damp(
+        controlsStateRef.current.panX,
+        controlsStateRef.current.targetPanX,
+        8.5,
+        dtSec
+      );
+      controlsStateRef.current.panZ = THREE.MathUtils.damp(
+        controlsStateRef.current.panZ,
+        controlsStateRef.current.targetPanZ,
+        8.5,
+        dtSec
+      );
+      controlsStateRef.current.currentLookAtY = THREE.MathUtils.damp(
+        controlsStateRef.current.currentLookAtY,
+        controlsStateRef.current.targetLookAtY,
+        7.0,
+        dtSec
+      );
+      controlsStateRef.current.currentExplosion = THREE.MathUtils.damp(
+        controlsStateRef.current.currentExplosion,
+        controlsStateRef.current.targetExplosion,
+        6.5,
+        dtSec
+      );
 
       const exp = controlsStateRef.current.currentExplosion;
 
@@ -1026,12 +1461,14 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
       const rX = controlsStateRef.current.rotationX;
       const rY = controlsStateRef.current.rotationY;
       const zoom = controlsStateRef.current.zoom;
+      const panX = controlsStateRef.current.panX;
+      const panZ = controlsStateRef.current.panZ;
       const lookAtY = controlsStateRef.current.currentLookAtY + exp * 6;
 
-      camera.position.x = Math.sin(rY) * Math.cos(rX) * zoom;
+      camera.position.x = panX + Math.sin(rY) * Math.cos(rX) * zoom;
       camera.position.y = Math.sin(rX) * zoom + lookAtY;
-      camera.position.z = Math.cos(rY) * Math.cos(rX) * zoom;
-      camera.lookAt(0, lookAtY, 0);
+      camera.position.z = panZ + Math.cos(rY) * Math.cos(rX) * zoom;
+      camera.lookAt(panX, lookAtY, panZ);
 
       // Cálculo dinámico del plano lejano ('far') para prevenir cualquier recorte (clipping) del Ávila
       if (getAvilaFurthestDistanceRef.current && isSceneMoving) {
@@ -1107,7 +1544,58 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
     animate();
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onCloseRef.current();
+      if (e.key === 'Escape') {
+        persistWorkspaceNow(false);
+        onCloseRef.current();
+        return;
+      }
+      if (viewModeRef.current !== 'assembled' && viewModeRef.current !== 'exploded') return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+
+      const key = e.key.toLowerCase();
+      const panStep = e.shiftKey ? 55 : 22;
+      let handled = true;
+
+      if (key === 'w' || e.key === 'ArrowUp') {
+        applyScreenPan(0, panStep);
+      } else if (key === 's' || e.key === 'ArrowDown') {
+        applyScreenPan(0, -panStep);
+      } else if (key === 'a' || e.key === 'ArrowLeft') {
+        applyScreenPan(panStep, 0);
+      } else if (key === 'd' || e.key === 'ArrowRight') {
+        applyScreenPan(-panStep, 0);
+      } else if (key === 'q') {
+        setIsRotating(false);
+        controlsStateRef.current.targetRotationY -= 0.14;
+      } else if (key === 'e') {
+        setIsRotating(false);
+        controlsStateRef.current.targetRotationY += 0.14;
+      } else if (key === 'r') {
+        controlsStateRef.current.targetLookAtY = Math.min(32, controlsStateRef.current.targetLookAtY + 2.2);
+      } else if (key === 'f') {
+        controlsStateRef.current.targetLookAtY = Math.max(0, controlsStateRef.current.targetLookAtY - 2.2);
+      } else if (e.key === '+' || e.key === '=') {
+        controlsStateRef.current.targetZoom = Math.max(MIN_ZOOM, controlsStateRef.current.targetZoom - 8);
+      } else if (e.key === '-' || e.key === '_') {
+        controlsStateRef.current.targetZoom = Math.min(MAX_ZOOM, controlsStateRef.current.targetZoom + 8);
+      } else {
+        handled = false;
+      }
+
+      if (handled) {
+        e.preventDefault();
+        requestRender();
+        scheduleWorkspaceSave();
+      }
     };
     window.addEventListener('keydown', handleKeyDown);
 
@@ -1126,7 +1614,9 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
       }
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('resize', handleResize);
+      container.removeEventListener('contextmenu', onContextMenu);
       container.removeEventListener('mousedown', onMouseDown);
+      container.removeEventListener('dblclick', onDoubleClick);
       window.removeEventListener('mousemove', onMouseMove);
       window.removeEventListener('mouseup', onMouseUp);
       container.removeEventListener('wheel', onWheel);
@@ -1214,41 +1704,86 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
     });
   };
 
-  // Camera Presets
+  // Camera Presets (calibrados a la huella real de 52.54m × 31.7m × 46.19m sobre el terreno en pendiente)
   const setCameraPreset = (preset: 'iso' | 'north' | 'south' | 'east' | 'west' | 'top') => {
     setCameraView(preset);
     setIsRotating(false);
-    controlsStateRef.current.targetLookAtY = 10.5;
+    controlsStateRef.current.targetPanX = 0;
+    controlsStateRef.current.targetPanZ = 0;
+    controlsStateRef.current.targetLookAtY = 14.0;
 
     if (preset === 'iso') {
-      controlsStateRef.current.targetRotationX = 0.18;
-      controlsStateRef.current.targetRotationY = -0.38;
-      controlsStateRef.current.targetZoom = 94;
-      controlsStateRef.current.targetLookAtY = 11.5;
+      controlsStateRef.current.targetRotationX = 0.2;
+      controlsStateRef.current.targetRotationY = -0.34;
+      controlsStateRef.current.targetZoom = 108;
+      controlsStateRef.current.targetLookAtY = 14.5;
     } else if (preset === 'north') {
       // Vista dedicada "ÁVILA": Encuadre frontal-isométrico con la monumental cordillera de El Ávila coronando Residencias Caroní
       controlsStateRef.current.targetRotationX = 0.14;
-      controlsStateRef.current.targetRotationY = -0.30;
-      controlsStateRef.current.targetZoom = 95;
-      controlsStateRef.current.targetLookAtY = 12.0;
+      controlsStateRef.current.targetRotationY = -0.26;
+      controlsStateRef.current.targetZoom = 114;
+      controlsStateRef.current.targetLookAtY = 15.0;
     } else if (preset === 'south') {
-      controlsStateRef.current.targetRotationX = 0.08;
+      controlsStateRef.current.targetRotationX = 0.1;
       controlsStateRef.current.targetRotationY = 0;
-      controlsStateRef.current.targetZoom = DEFAULT_ZOOM - 2;
-      controlsStateRef.current.targetLookAtY = 11.0;
+      controlsStateRef.current.targetZoom = 102;
+      controlsStateRef.current.targetLookAtY = 13.5;
     } else if (preset === 'east') {
-      controlsStateRef.current.targetRotationX = 0.08;
-      controlsStateRef.current.targetRotationY = Math.PI * 0.36;
-      controlsStateRef.current.targetZoom = DEFAULT_ZOOM - 3;
+      controlsStateRef.current.targetRotationX = 0.14;
+      controlsStateRef.current.targetRotationY = Math.PI * 0.42;
+      controlsStateRef.current.targetZoom = 108;
     } else if (preset === 'west') {
-      controlsStateRef.current.targetRotationX = 0.08;
-      controlsStateRef.current.targetRotationY = -Math.PI * 0.36;
-      controlsStateRef.current.targetZoom = DEFAULT_ZOOM - 3;
+      controlsStateRef.current.targetRotationX = 0.14;
+      controlsStateRef.current.targetRotationY = -Math.PI * 0.42;
+      controlsStateRef.current.targetZoom = 108;
     } else if (preset === 'top') {
-      controlsStateRef.current.targetRotationX = 1.48;
+      // Inspección cenital de Planta 3D más cercana para leer distribución y terrazas
+      controlsStateRef.current.targetRotationX = 1.52;
       controlsStateRef.current.targetRotationY = 0;
-      controlsStateRef.current.targetZoom = DEFAULT_ZOOM - 8;
+      controlsStateRef.current.targetZoom = 76;
+      controlsStateRef.current.targetLookAtY =
+        activeFloorFilterRef.current === 'PB'
+          ? 4.5
+          : activeFloorFilterRef.current === 'P2'
+          ? 9.8
+          : activeFloorFilterRef.current === 'P3'
+          ? 14.2
+          : activeFloorFilterRef.current === 'MIRADOR'
+          ? 20.5
+          : 12.0;
     }
+    requestRender();
+    scheduleWorkspaceSave();
+  };
+
+  const handleSelectFloorFilter = (floorId: 'ALL' | 'PB' | 'P2' | 'P3' | 'MIRADOR') => {
+    setActiveFloorFilter(floorId);
+    const floorY: Record<'ALL' | 'PB' | 'P2' | 'P3' | 'MIRADOR', number> = {
+      ALL: 14.5,
+      PB: 4.5,
+      P2: 9.8,
+      P3: 14.2,
+      MIRADOR: 20.5,
+    };
+    controlsStateRef.current.targetLookAtY = floorY[floorId];
+    requestRender();
+    scheduleWorkspaceSave();
+  };
+
+  const handleShiftPivotHeight = (deltaY: number) => {
+    controlsStateRef.current.targetLookAtY = Math.max(
+      0,
+      Math.min(32, controlsStateRef.current.targetLookAtY + deltaY)
+    );
+    requestRender();
+    scheduleWorkspaceSave();
+  };
+
+  const handleCenterPivot = () => {
+    controlsStateRef.current.targetPanX = 0;
+    controlsStateRef.current.targetPanZ = 0;
+    requestRender();
+    scheduleWorkspaceSave();
   };
 
   const handleZoomChange = (delta: number) => {
@@ -1256,12 +1791,21 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
       MIN_ZOOM,
       Math.min(MAX_ZOOM, controlsStateRef.current.targetZoom + delta)
     );
+    requestRender();
+    scheduleWorkspaceSave();
   };
 
   const handleResetView = () => {
     setCameraPreset('iso');
     setViewMode('assembled');
     setActiveFloorFilter('ALL');
+    setInteractionTool('orbit');
+    try {
+      window.localStorage.removeItem(STUDIO_WORKSPACE_STORAGE_KEY);
+      setLastSavedLabel(null);
+    } catch {
+      // ignore
+    }
   };
 
   // Voice Navigation Controller initialization & command dispatching
@@ -1385,17 +1929,27 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
                   { id: 'assembled', label: '01 · MONOLÍTICO' },
                   { id: 'exploded', label: '02 · DESPIECE VERTICAL' },
                   { id: 'floorplan', label: '03 · PLANTA 2D' },
+                  {
+                    id: 'maps3d',
+                    label: '04 · TERRENO 3D (MAPS)',
+                    title: 'Capa topográfica real Google Maps Photorealistic 3D Tiles · Altamira (10.5077296, -66.8548157, 69) & El Ávila',
+                    isMaps: true,
+                  },
                 ].map((mode) => (
                   <button
                     key={mode.id}
                     onClick={() => setViewMode(mode.id as any)}
-                    className={`font-meta text-[10px] sm:text-[10px] px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-full whitespace-nowrap transition-all cursor-pointer min-h-[28px] flex items-center justify-center ${
+                    title={'title' in mode ? mode.title : undefined}
+                    className={`font-meta text-[10px] sm:text-[10px] px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-full whitespace-nowrap transition-all cursor-pointer min-h-[28px] flex items-center justify-center gap-1.5 ${
                       viewMode === mode.id
                         ? 'bg-[#C9A86A] text-[#0A0908] font-bold shadow-md'
                         : 'text-[#C9C4B5] hover:text-white hover:bg-white/5'
                     }`}
                   >
-                    {mode.label}
+                    {'isMaps' in mode && mode.isMaps && (
+                      <Globe className="w-3 h-3 shrink-0" />
+                    )}
+                    <span>{mode.label}</span>
                   </button>
                 ))}
               </div>
@@ -1564,6 +2118,36 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
                     </motion.div>
                   )}
 
+                  {viewMode === 'maps3d' && (
+                    <motion.div
+                      key="maps-3d-view"
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      exit={{ opacity: 0 }}
+                      transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+                      className="absolute inset-0 z-25 bg-[#0F0E0C]"
+                    >
+                      <SilentErrorBoundary>
+                        <Suspense
+                          fallback={
+                            <div className="w-full h-full flex flex-col items-center justify-center bg-[#14120E] text-[#FAF8F5] gap-3">
+                              <div className="w-9 h-9 rounded-full border-2 border-[#C9A86A]/25 border-t-[#C9A86A] animate-spin" />
+                              <span className="font-meta text-[10px] tracking-[0.2em] uppercase text-[#EFEBE0]">
+                                Inicializando Google Maps Photorealistic 3D
+                              </span>
+                            </div>
+                          }
+                        >
+                          <GoogleMaps3DSiteView
+                            geodeticConfig={maps3dGeodeticConfig}
+                            onSwitchToStudio3D={() => setViewMode('assembled')}
+                            onSwitchToFloorPlan={() => setViewMode('floorplan')}
+                          />
+                        </Suspense>
+                      </SilentErrorBoundary>
+                    </motion.div>
+                  )}
+
                 </AnimatePresence>
 
                 {/* 3D ENGINE */}
@@ -1687,7 +2271,7 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
                           ].map((f) => (
                             <button
                               key={f.id}
-                              onClick={() => setActiveFloorFilter(f.id as any)}
+                              onClick={() => handleSelectFloorFilter(f.id as 'ALL' | 'PB' | 'P2' | 'P3' | 'MIRADOR')}
                               className={`font-meta text-[10px] sm:text-[10px] px-2.5 py-1 rounded-full text-left transition-all cursor-pointer min-h-[25px] flex items-center justify-between ${
                                 activeFloorFilter === f.id
                                   ? 'bg-[#C9A86A] text-[#0A0908] font-bold shadow-xs'
@@ -1805,6 +2389,101 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
                       </div>
 
                     </div>
+                  </div>
+
+                  {/* Barra Flotante Inferior de Navegación Libre 3D, Planta 3D y Guardado de Posición */}
+                  <div
+                    className={`hidden md:flex absolute bottom-4 left-1/2 -translate-x-1/2 z-30 pointer-events-auto items-center gap-1.5 bg-[#14120E]/92 border border-[#C9A86A]/35 rounded-full px-2.5 py-1.5 shadow-[0_14px_38px_rgba(0,0,0,0.72)] text-[#FAF8F5] transition-all duration-300 ${
+                      viewMode === 'assembled' || viewMode === 'exploded'
+                        ? 'opacity-100 translate-y-0'
+                        : 'opacity-0 translate-y-4 pointer-events-none'
+                    }`}
+                  >
+                    <button
+                      onClick={() => setInteractionTool('orbit')}
+                      title="Modo Orbitar (Clic Izq. gira · Clic Der./Shift desplaza)"
+                      className={`font-meta text-[9px] px-2.5 py-1 rounded-full flex items-center gap-1 cursor-pointer transition-colors ${
+                        interactionTool === 'orbit'
+                          ? 'bg-[#C9A86A] text-[#0A0908] font-bold'
+                          : 'bg-black/45 border border-white/10 text-[#C9C4B5] hover:text-white'
+                      }`}
+                    >
+                      <Move3d className="w-3 h-3" />
+                      <span>ORBITAR</span>
+                    </button>
+                    <button
+                      onClick={() => setInteractionTool('pan')}
+                      title="Modo Desplazar Plano 3D (Arrastra para moverte sobre el edificio)"
+                      className={`font-meta text-[9px] px-2.5 py-1 rounded-full flex items-center gap-1 cursor-pointer transition-colors ${
+                        interactionTool === 'pan'
+                          ? 'bg-[#C9A86A] text-[#0A0908] font-bold'
+                          : 'bg-black/45 border border-white/10 text-[#C9C4B5] hover:text-white'
+                      }`}
+                    >
+                      <Hand className="w-3 h-3" />
+                      <span>MOVER PLANO</span>
+                    </button>
+
+                    <span className="w-px h-4 bg-[#C9A86A]/25 mx-0.5" />
+
+                    <button
+                      onClick={() => handleShiftPivotHeight(3.2)}
+                      title="Subir altura de enfoque (Tecla R)"
+                      aria-label="Subir enfoque de piso"
+                      className="p-1 rounded-full bg-black/45 border border-white/10 hover:border-[#C9A86A]/55 text-[#EFEBE0] cursor-pointer transition-colors"
+                    >
+                      <ArrowUp className="w-3 h-3 text-[#C9A86A]" />
+                    </button>
+                    <button
+                      onClick={() => handleShiftPivotHeight(-3.2)}
+                      title="Bajar altura de enfoque (Tecla F)"
+                      aria-label="Bajar enfoque de piso"
+                      className="p-1 rounded-full bg-black/45 border border-white/10 hover:border-[#C9A86A]/55 text-[#EFEBE0] cursor-pointer transition-colors"
+                    >
+                      <ArrowDown className="w-3 h-3 text-[#C9A86A]" />
+                    </button>
+                    <button
+                      onClick={() => setCameraPreset('top')}
+                      title="Vista Cenital de Planta 3D para explorar distribución interior"
+                      className={`font-meta text-[9px] px-2.5 py-1 rounded-full cursor-pointer transition-colors ${
+                        cameraView === 'top'
+                          ? 'bg-[#C9A86A] text-[#0A0908] font-bold'
+                          : 'bg-black/45 border border-white/10 hover:border-[#C9A86A]/55 text-[#EFEBE0]'
+                      }`}
+                    >
+                      PLANTA 3D
+                    </button>
+                    <button
+                      onClick={handleCenterPivot}
+                      title="Recentrarse en el eje del edificio (Doble clic en cualquier piso enfoca ahí)"
+                      className="p-1 rounded-full bg-black/45 border border-white/10 hover:border-[#C9A86A]/55 text-[#EFEBE0] cursor-pointer transition-colors"
+                    >
+                      <Crosshair className="w-3 h-3 text-[#C9A86A]" />
+                    </button>
+
+                    <span className="w-px h-4 bg-[#C9A86A]/25 mx-0.5" />
+
+                    <button
+                      onClick={() => persistWorkspaceNow(true)}
+                      title="Guardar exactamente esta cámara, estrato e iluminación para continuar aquí al volver"
+                      className={`font-meta text-[9px] px-2.5 py-1 rounded-full flex items-center gap-1 cursor-pointer transition-colors ${
+                        saveToastVisible
+                          ? 'bg-emerald-600 text-white font-bold'
+                          : 'bg-[#C9A86A]/20 border border-[#C9A86A]/55 text-[#FAF8F5] hover:bg-[#C9A86A]/35'
+                      }`}
+                    >
+                      {saveToastVisible ? (
+                        <>
+                          <Check className="w-3 h-3" />
+                          <span>GUARDADO{lastSavedLabel ? ` · ${lastSavedLabel}` : ''}</span>
+                        </>
+                      ) : (
+                        <>
+                          <BookmarkCheck className="w-3 h-3 text-[#C9A86A]" />
+                          <span>GUARDAR AQUÍ</span>
+                        </>
+                      )}
+                    </button>
                   </div>
                   
                   {/* Floating AI Advisor Button */}

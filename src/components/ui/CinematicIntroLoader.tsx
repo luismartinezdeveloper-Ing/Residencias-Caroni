@@ -7,20 +7,47 @@ interface CinematicIntroLoaderProps {
   minDurationMs?: number;
 }
 
+const INTRO_SESSION_KEY = 'caroni_intro_revealed_v1';
+
+function shouldSkipIntro(): boolean {
+  if (typeof window === 'undefined') return true;
+  try {
+    if (
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      return true;
+    }
+    return window.sessionStorage.getItem(INTRO_SESSION_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
 export const CinematicIntroLoader: React.FC<CinematicIntroLoaderProps> = ({
   onComplete,
-  minDurationMs = 1400,
+  minDurationMs = 650,
 }) => {
-  const [isVisible, setIsVisible] = useState(true);
+  const [isVisible, setIsVisible] = useState<boolean>(() => !shouldSkipIntro());
 
   useEffect(() => {
+    if (!isVisible) {
+      onComplete?.();
+      return;
+    }
+
     const timer = setTimeout(() => {
       setIsVisible(false);
-      if (onComplete) onComplete();
+      try {
+        window.sessionStorage.setItem(INTRO_SESSION_KEY, '1');
+      } catch {
+        // Ignore private browsing storage restriction
+      }
+      onComplete?.();
     }, minDurationMs);
 
     return () => clearTimeout(timer);
-  }, [minDurationMs, onComplete]);
+  }, [isVisible, minDurationMs, onComplete]);
 
   return (
     <AnimatePresence>
@@ -33,14 +60,19 @@ export const CinematicIntroLoader: React.FC<CinematicIntroLoaderProps> = ({
             opacity: 0,
             y: '-100%',
             transition: {
-              duration: 0.85,
-              ease: [0.16, 1, 0.3, 1], // Apple cubic bezier
+              duration: 0.55,
+              ease: [0.16, 1, 0.3, 1],
             },
           }}
           className="fixed inset-0 z-[999999] bg-[#070706] text-[#FAF8F5] flex flex-col items-center justify-center select-none overflow-hidden"
           onClick={() => {
             setIsVisible(false);
-            if (onComplete) onComplete();
+            try {
+              window.sessionStorage.setItem(INTRO_SESSION_KEY, '1');
+            } catch {
+              // Ignore
+            }
+            onComplete?.();
           }}
         >
           {/* Subtle Golden Glow in Background */}
@@ -48,9 +80,9 @@ export const CinematicIntroLoader: React.FC<CinematicIntroLoaderProps> = ({
 
           {/* Central Monogram & Branding */}
           <motion.div
-            initial={{ opacity: 0, scale: 0.92, y: 12 }}
+            initial={{ opacity: 0, scale: 0.94, y: 10 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
+            transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
             className="flex flex-col items-center text-center relative z-10 px-6"
           >
             {/* Isotype with Glowing Outline */}
@@ -62,9 +94,9 @@ export const CinematicIntroLoader: React.FC<CinematicIntroLoaderProps> = ({
             </div>
 
             {/* Project Title */}
-            <h1 className="font-display text-2xl sm:text-3xl md:text-4xl text-[#FAF9F6] font-normal tracking-wide leading-tight mb-2">
+            <div className="font-display text-2xl sm:text-3xl md:text-4xl text-[#FAF9F6] font-normal tracking-wide leading-tight mb-2">
               RESIDENCIAS CARONÍ
-            </h1>
+            </div>
 
             {/* Location & Architecture Label */}
             <div className="flex items-center space-x-2 text-[10px] sm:text-[11px] font-mono tracking-[0.25em] text-[#C9A86A] uppercase font-semibold">
@@ -78,13 +110,13 @@ export const CinematicIntroLoader: React.FC<CinematicIntroLoaderProps> = ({
               <motion.div
                 initial={{ width: '0%' }}
                 animate={{ width: '100%' }}
-                transition={{ duration: 1.2, ease: 'easeInOut' }}
+                transition={{ duration: Math.max(0.4, minDurationMs / 1000), ease: 'easeInOut' }}
                 className="h-full bg-gradient-to-r from-[#8C7452] via-[#C9A86A] to-[#FAF8F5]"
               />
             </div>
           </motion.div>
 
-          {/* Bottom Telemetry Note */}
+          {/* Bottom Editorial Note */}
           <div className="absolute bottom-8 font-meta text-[10px] tracking-[0.3em] uppercase text-white/40">
             EXPERIENCIA CINEMÁTICA DE AUTOR
           </div>

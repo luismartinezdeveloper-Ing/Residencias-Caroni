@@ -4,7 +4,7 @@ import math
 print("=== RENDERING 1080p ARCHITECTURAL HERO SHOT ===")
 
 # Load master blend
-bpy.ops.wm.open_mainfile(filepath=r"public\models\residencias_caroni_master.blend")
+bpy.ops.wm.open_mainfile(filepath=r"assets-source\models\residencias_caroni_master.blend")
 
 # 1. Setup Camera for eye-level / slightly elevated 3/4 architectural perspective
 cam_data = bpy.data.cameras.new("HeroCamera")
