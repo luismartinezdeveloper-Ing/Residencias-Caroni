@@ -7,18 +7,18 @@ import {
   Sun,
   Moon,
   Sparkles,
-  Layers,
-  Compass,
   RotateCw,
   MessageSquare,
   Globe,
   Hand,
-  Move3d,
   BookmarkCheck,
   Check,
   ArrowUp,
   ArrowDown,
-  Crosshair,
+  Plus,
+  Minus,
+  Focus,
+  Mountain,
 } from 'lucide-react';
 import { UnitData } from '../../types/brand';
 import { AIChatbot } from './AIChatbot';
@@ -47,8 +47,21 @@ import {
   UnitAnchor,
   SolarTimeMode,
 } from './3d/ArchitecturalScene';
-import { createAltamiraUrbanMapAndAvilaBackdrop } from './3d/AltamiraContextMap';
+import { createAltamiraModelContext } from './3d/AltamiraModelContext';
 import { loadArchitecturalBuilding } from './3d/ArchitecturalModelLoader';
+import type { HqRenderer } from './3d/hqRender';
+
+/**
+ * Exposición por momento del día para AgX (más neutro que ACES: no vira los verdes a lima
+ * ni quema los blancos del concreto). Calibrada contra los renders oficiales.
+ */
+const EXPOSURE_BY_SOLAR_MODE = { morning: 1.18, golden: 1.24, night: 1.0 } as const;
+
+/**
+ * Altura de enfoque por estrato (m), a mitad de cada unidad según las losas reales del modelo:
+ * PB dúplex 4.4–12.4 · P2 12.4–16.4 · P3 16.4–20.4 · PH dúplex 20.4–28.4.
+ */
+const FLOOR_FOCUS_Y = { ALL: 14.5, PB: 8.4, P2: 14.4, P3: 18.4, MIRADOR: 24.4 } as const;
 import {
   createProgressive3DAssetPipeline,
   yieldToMainThread,
@@ -368,6 +381,8 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
   const MAX_ZOOM = 195;
   const MIN_ZOOM = 20;
   const MAX_PAN = 42;
+  // Brújula del riel: se actualiza desde el bucle de render, sin re-render de React
+  const compassRef = useRef<SVGSVGElement | null>(null);
   const controlsStateRef = useRef({
     isDragging: false,
     dragMode: 'orbit' as 'orbit' | 'pan',
@@ -686,9 +701,16 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
       renderer.shadowMap.type = THREE.PCFShadowMap;
       renderer.shadowMap.autoUpdate = false;
       renderer.shadowMap.needsUpdate = !isSoftwareGl;
-      renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.06;
+      renderer.toneMapping = THREE.AgXToneMapping;
+      renderer.toneMappingExposure = EXPOSURE_BY_SOLAR_MODE.morning;
+      // La refracción del vidrio ya es difusa: el pase de transmisión (que redibuja toda la escena)
+      // a media resolución cuesta un cuarto de los píxeles sin diferencia visible.
+      renderer.transmissionResolutionScale = 0.5;
       rendererRef.current = renderer;
+      // Diagnóstico de rendimiento (solo desarrollo): permite medir llamadas y costo por capa
+      if (import.meta.env.DEV) {
+        (window as unknown as { __caroniStudio?: unknown }).__caroniStudio = { renderer, scene, camera };
+      }
 
       while (container.firstChild) {
         container.removeChild(container.firstChild);
@@ -704,6 +726,26 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
       setHasWebGLError(true);
       setIsSceneReady(true);
       return;
+    }
+
+    // Calidad en reposo (oclusión ambiental GTAO): sólo escritorio con GPU real; ?hq la fuerza para QA.
+    // Se carga bajo demanda para no pesar en la apertura del modal.
+    let hq: HqRenderer | null = null;
+    let hqTornDown = false;
+    const wantsHq =
+      (!isSoftwareGl && isDesktopDevice) || new URLSearchParams(window.location.search).has('hq');
+    if (wantsHq && scene && camera) {
+      const hqRenderer = renderer;
+      const hqScene = scene;
+      const hqCamera = camera;
+      import('./3d/hqRender')
+        .then(({ createHqRenderer }) => {
+          if (hqTornDown) return;
+          hq = createHqRenderer(hqRenderer, hqScene, hqCamera, width, height);
+          if (import.meta.env.DEV) console.info('[Estudio 3D] render de calidad en reposo (GTAO) activo');
+          needsRenderRef.current = true;
+        })
+        .catch((err) => console.warn('Render de calidad no disponible:', err));
     }
 
     // 4. ENVIRONMENT MAP & IBL GENERATOR (Lazy on-demand PMREM caching so initial open only compiles active mode)
@@ -917,7 +959,7 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
         updateContextSolarMode,
         setAvilaDebugMode,
         getAvilaFurthestPointDistance,
-      } = createAltamiraUrbanMapAndAvilaBackdrop(maxAnisotropy);
+      } = createAltamiraModelContext();
       scene.add(altamiraContextGroup);
       altamiraContextGroupRef.current = altamiraContextGroup;
       updateContextSolarModeRef.current = updateContextSolarMode;
@@ -1273,6 +1315,7 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
       renderer.setPixelRatio(currentPixelRatio);
+      hq?.setSize(w, h);
       needsRenderRef.current = true;
     };
     window.addEventListener('resize', handleResize);
@@ -1364,8 +1407,7 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
 
       let isExposureTransitioning = false;
       if (renderer) {
-        const targetExposure =
-          solarModeRef.current === 'golden' ? 1.12 : solarModeRef.current === 'night' ? 0.95 : 1.06;
+        const targetExposure = EXPOSURE_BY_SOLAR_MODE[solarModeRef.current];
         const exposureDelta = targetExposure - renderer.toneMappingExposure;
         renderer.toneMappingExposure += exposureDelta * 0.08;
         isExposureTransitioning = Math.abs(exposureDelta) > 0.002;
@@ -1469,6 +1511,7 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
       camera.position.y = Math.sin(rX) * zoom + lookAtY;
       camera.position.z = panZ + Math.cos(rY) * Math.cos(rX) * zoom;
       camera.lookAt(panX, lookAtY, panZ);
+      if (compassRef.current) compassRef.current.style.transform = `rotate(${((rY * 180) / Math.PI).toFixed(1)}deg)`;
 
       // Cálculo dinámico del plano lejano ('far') para prevenir cualquier recorte (clipping) del Ávila
       if (getAvilaFurthestDistanceRef.current && isSceneMoving) {
@@ -1530,7 +1573,9 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
 
       try {
         if (renderer && scene && camera) {
-          renderer.render(scene, camera);
+          // En reposo, con la cadena de calidad lista: oclusión ambiental; en movimiento, directo
+          if (hq && !isActive && !isDegraded) hq.render();
+          else renderer.render(scene, camera);
         }
       } catch (renderError) {
         console.warn('Render frame skipped:', renderError);
@@ -1673,6 +1718,9 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
             }
           });
         }
+        hqTornDown = true;
+        hq?.dispose();
+        hq = null;
         try {
           renderer.dispose();
         } catch {
@@ -1719,10 +1767,12 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
       controlsStateRef.current.targetLookAtY = 14.5;
     } else if (preset === 'north') {
       // Vista dedicada "ÁVILA": Encuadre frontal-isométrico con la monumental cordillera de El Ávila coronando Residencias Caroní
-      controlsStateRef.current.targetRotationX = 0.14;
-      controlsStateRef.current.targetRotationY = -0.26;
-      controlsStateRef.current.targetZoom = 114;
-      controlsStateRef.current.targetLookAtY = 15.0;
+      // Cámara baja al sur, mirando levemente hacia arriba: la fila real del Ávila (~1.400 m sobre el sitio,
+      // a ~4 km) corona el edificio con margen de cielo.
+      controlsStateRef.current.targetRotationX = -0.06;
+      controlsStateRef.current.targetRotationY = -0.14;
+      controlsStateRef.current.targetZoom = 165;
+      controlsStateRef.current.targetLookAtY = 30.0;
     } else if (preset === 'south') {
       controlsStateRef.current.targetRotationX = 0.1;
       controlsStateRef.current.targetRotationY = 0;
@@ -1742,15 +1792,7 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
       controlsStateRef.current.targetRotationY = 0;
       controlsStateRef.current.targetZoom = 76;
       controlsStateRef.current.targetLookAtY =
-        activeFloorFilterRef.current === 'PB'
-          ? 4.5
-          : activeFloorFilterRef.current === 'P2'
-          ? 9.8
-          : activeFloorFilterRef.current === 'P3'
-          ? 14.2
-          : activeFloorFilterRef.current === 'MIRADOR'
-          ? 20.5
-          : 12.0;
+        activeFloorFilterRef.current === 'ALL' ? 12.0 : FLOOR_FOCUS_Y[activeFloorFilterRef.current];
     }
     requestRender();
     scheduleWorkspaceSave();
@@ -1758,14 +1800,7 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
 
   const handleSelectFloorFilter = (floorId: 'ALL' | 'PB' | 'P2' | 'P3' | 'MIRADOR') => {
     setActiveFloorFilter(floorId);
-    const floorY: Record<'ALL' | 'PB' | 'P2' | 'P3' | 'MIRADOR', number> = {
-      ALL: 14.5,
-      PB: 4.5,
-      P2: 9.8,
-      P3: 14.2,
-      MIRADOR: 20.5,
-    };
-    controlsStateRef.current.targetLookAtY = floorY[floorId];
+    controlsStateRef.current.targetLookAtY = FLOOR_FOCUS_Y[floorId];
     requestRender();
     scheduleWorkspaceSave();
   };
@@ -1779,12 +1814,6 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
     scheduleWorkspaceSave();
   };
 
-  const handleCenterPivot = () => {
-    controlsStateRef.current.targetPanX = 0;
-    controlsStateRef.current.targetPanZ = 0;
-    requestRender();
-    scheduleWorkspaceSave();
-  };
 
   const handleZoomChange = (delta: number) => {
     controlsStateRef.current.targetZoom = Math.max(
@@ -2190,6 +2219,10 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
                         ref={mountRef}
                         className="w-full h-full cursor-architectural-orbit relative overflow-hidden"
                       />
+                      {/* Crédito obligatorio de los datos del contexto (licencia ODbL de OpenStreetMap) */}
+                      <p className="absolute left-3 bottom-2 z-10 pointer-events-none select-none font-mono text-[10px] text-[#EFEBE0]/85 [text-shadow:0_1px_2px_rgba(0,0,0,0.65)]">
+                        Topografía: Google · Contexto: © OpenStreetMap contributors
+                      </p>
                       {!isSceneReady && (
                         <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#141311]/92 backdrop-blur-sm pointer-events-none transition-opacity duration-300 px-6 text-center">
                           <div className="w-9 h-9 rounded-full border-2 border-[#C9A86A]/25 border-t-[#C9A86A] animate-spin mb-3" />
@@ -2246,246 +2279,217 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
                     </div>
                   )}
 
-                  {/* Interactive Left Floating Rail Navbar (Apple Glass Style) */}
-                  <div className={`absolute left-3 sm:left-5 top-1/2 -translate-y-1/2 z-30 pointer-events-auto flex flex-col gap-3 max-h-[88vh] overflow-y-auto no-scrollbar transition-all duration-300 ${(viewMode === 'assembled' || viewMode === 'exploded') ? 'opacity-100 translate-x-0' : 'opacity-0 -translate-x-6 pointer-events-none'}`}>
-                    <div className="bg-[#14120E]/85 backdrop-blur-xl border border-[#C9A86A]/35 rounded-2xl p-2 sm:p-2.5 flex flex-col gap-3 shadow-[0_20px_50px_rgba(0,0,0,0.7)] w-[148px] sm:w-[165px]">
-                      
-                      {/* Section 1: Estratos en Corte */}
-                      <div className="flex flex-col gap-1.5">
-                        <div className="flex items-center justify-between px-1">
-                          <span className="font-meta text-[10px] sm:text-[10px] text-[#C9A86A] tracking-[0.15em] uppercase font-bold flex items-center gap-1">
-                            <Layers className="w-2.5 h-2.5 text-[#C9A86A]" />
-                            Estratos
-                          </span>
-                          <span className="font-mono text-[10px] text-[#FAF8F5]/60">
-                            {activeFloorFilter}
-                          </span>
-                        </div>
-                        <div className="flex flex-col gap-1">
-                          {[
-                            { id: 'ALL', label: 'TODOS' },
-                            { id: 'PB', label: 'PB DÚPLEX (2P)' },
-                            { id: 'P2', label: 'P2 TIPO (1P)' },
-                            { id: 'P3', label: 'P3 TIPO (1P)' },
-                            { id: 'MIRADOR', label: 'PH DÚPLEX (2P)' },
-                          ].map((f) => (
-                            <button
-                              key={f.id}
-                              onClick={() => handleSelectFloorFilter(f.id as 'ALL' | 'PB' | 'P2' | 'P3' | 'MIRADOR')}
-                              className={`font-meta text-[10px] sm:text-[10px] px-2.5 py-1 rounded-full text-left transition-all cursor-pointer min-h-[25px] flex items-center justify-between ${
-                                activeFloorFilter === f.id
-                                  ? 'bg-[#C9A86A] text-[#0A0908] font-bold shadow-xs'
-                                  : 'bg-black/30 text-[#C9C4B5] border border-white/5 hover:border-[#C9A86A]/40 hover:text-white'
-                              }`}
-                            >
-                              <span>{f.label}</span>
-                              {activeFloorFilter === f.id && <span className="w-1.5 h-1.5 rounded-full bg-[#0A0908]" />}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-
-                      {/* Thin Institutional Divider */}
-                      <div className="h-px bg-[#C9A86A]/20" />
-
-                      {/* Section 2: Perspectivas de Cámara */}
-                      <div className="flex flex-col gap-1.5">
-                        <span className="font-meta text-[10px] sm:text-[10px] text-[#C9A86A] tracking-[0.15em] uppercase font-bold px-1 flex items-center gap-1">
-                          <Compass className="w-2.5 h-2.5 text-[#C9A86A]" />
-                          Perspectiva
-                        </span>
-                        <div className="grid grid-cols-2 gap-1">
-                          {[
-                            { id: 'iso', label: 'ISOM.' },
-                            { id: 'south', label: 'FRONTAL' },
-                            { id: 'west', label: 'OESTE' },
-                            { id: 'east', label: 'ESTE' },
-                            { id: 'north', label: 'ÁVILA' },
-                            { id: 'top', label: 'PLANTA' },
-                          ].map((cam) => (
-                            <button
-                              key={cam.id}
-                              onClick={() => setCameraPreset(cam.id as any)}
-                              className={`font-meta text-[10px] sm:text-[10px] py-1 rounded-full text-center transition-all cursor-pointer min-h-[25px] flex items-center justify-center ${
-                                cameraView === cam.id
-                                  ? 'bg-[#C9A86A] text-[#0A0908] font-bold shadow-xs'
-                                  : 'bg-black/30 text-[#C9C4B5] border border-white/5 hover:border-[#C9A86A]/40 hover:text-white'
-                              }`}
-                            >
-                              {cam.label}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-
-                      {/* Thin Institutional Divider */}
-                      <div className="h-px bg-[#C9A86A]/20" />
-
-                      {/* Section: Diagnóstico Visual Ávila 3D — solo en desarrollo */}
-                      {import.meta.env.DEV && (
-                        <>
-                          <div className="flex flex-col gap-1">
-                            <button
-                              onClick={handleToggleAvilaDebug}
-                              className={`font-meta text-[10px] sm:text-[10px] px-2.5 py-1.5 rounded-full transition-all flex items-center justify-between cursor-pointer min-h-[28px] ${
-                                isAvilaDebug
-                                  ? 'bg-red-600 text-white font-bold ring-2 ring-red-400/80 shadow-md animate-pulse'
-                                  : 'bg-black/30 text-[#C9C4B5] border border-red-500/30 hover:border-red-500 hover:text-white'
-                              }`}
-                              title="Alternar material unlit básico rojo (MeshBasicMaterial) en la geometría del Ávila para diagnóstico visual"
-                            >
-                              <span className="flex items-center gap-1.5">
-                                <span className={`w-2 h-2 rounded-full ${isAvilaDebug ? 'bg-white' : 'bg-red-500'}`} />
-                                DEBUG ÁVILA
-                              </span>
-                              <span className="font-mono text-[10px] uppercase font-bold">
-                                {isAvilaDebug ? 'ROJO' : 'OFF'}
-                              </span>
-                            </button>
-                          </div>
-
-                          {/* Thin Institutional Divider */}
-                          <div className="h-px bg-[#C9A86A]/20" />
-                        </>
-                      )}
-
-                      {/* Section 4: Turntable 360° & Zoom Controls */}
-                      <div className="flex flex-col gap-1.5">
-                        <button
-                          onClick={() => setIsRotating(!isRotating)}
-                          className={`font-meta text-[10px] sm:text-[10px] px-2 py-1.5 rounded-full transition-all flex items-center justify-center space-x-1.5 cursor-pointer min-h-[28px] ${
-                            isRotating
-                              ? 'bg-[#C9A86A] text-[#0A0908] font-bold shadow-xs'
-                              : 'bg-black/30 text-[#C9C4B5] border border-white/5 hover:border-[#C9A86A]/40 hover:text-white'
-                          }`}
-                        >
-                          <RotateCw className={`w-3 h-3 ${isRotating ? 'animate-spin' : ''}`} />
-                          <span>{isRotating ? 'PAUSAR 360°' : 'ROTAR 360°'}</span>
-                        </button>
-
-                        <div className="grid grid-cols-3 gap-1 pt-0.5">
-                          <button
-                            onClick={() => handleZoomChange(10)}
-                            title="Alejar modelo"
-                            className="font-mono text-xs h-7 flex items-center justify-center rounded-full border border-white/5 bg-black/30 hover:bg-[#C9A86A] hover:text-[#0A0908] text-[#FAF8F5] transition-all cursor-pointer active:scale-95"
-                          >
-                            −
-                          </button>
-                          <button
-                            onClick={handleResetView}
-                            title="Reajustar encuadre"
-                            className="font-meta text-[10px] h-7 flex items-center justify-center rounded-full border border-white/5 bg-black/30 hover:border-[#C9A86A] hover:text-[#C9A86A] text-[#C9C4B5] transition-all cursor-pointer active:scale-95"
-                          >
-                            RESET
-                          </button>
-                          <button
-                            onClick={() => handleZoomChange(-10)}
-                            title="Acercar modelo"
-                            className="font-mono text-xs h-7 flex items-center justify-center rounded-full border border-white/5 bg-black/30 hover:bg-[#C9A86A] hover:text-[#0A0908] text-[#FAF8F5] transition-all cursor-pointer active:scale-95"
-                          >
-                            +
-                          </button>
-                        </div>
-                      </div>
-
-                    </div>
-                  </div>
-
-                  {/* Barra Flotante Inferior de Navegación Libre 3D, Planta 3D y Guardado de Posición */}
-                  <div
-                    className={`hidden md:flex absolute bottom-4 left-1/2 -translate-x-1/2 z-30 pointer-events-auto items-center gap-1.5 bg-[#14120E]/92 border border-[#C9A86A]/35 rounded-full px-2.5 py-1.5 shadow-[0_14px_38px_rgba(0,0,0,0.72)] text-[#FAF8F5] transition-all duration-300 ${
+                  {/* Estratos: navegación principal entre unidades (mismo lenguaje que Terreno 3D) */}
+                  <nav
+                    aria-label="Estratos del edificio"
+                    className={`absolute left-3 top-3 sm:left-5 sm:top-1/2 sm:-translate-y-1/2 z-30 pointer-events-auto transition-[opacity,translate] duration-300 ${
                       viewMode === 'assembled' || viewMode === 'exploded'
-                        ? 'opacity-100 translate-y-0'
-                        : 'opacity-0 translate-y-4 pointer-events-none'
+                        ? 'opacity-100 translate-x-0'
+                        : 'opacity-0 -translate-x-6 pointer-events-none'
+                    }`}
+                  >
+                    <div className="w-[136px] sm:w-[176px] rounded-2xl bg-[#14120E]/80 backdrop-blur-md border border-white/10 p-1.5 shadow-[0_12px_32px_rgba(0,0,0,0.5)]">
+                      <h3 className="px-2.5 pt-1.5 pb-2 text-[15px] text-[#FAF8F5] leading-none">Estratos</h3>
+                      <ul className="flex flex-col gap-0.5">
+                        {(
+                          [
+                            { id: 'ALL', label: 'Todo el edificio', detail: null },
+                            { id: 'PB', label: 'PB dúplex', detail: '2 plantas' },
+                            { id: 'P2', label: 'P2 tipo', detail: '1 planta' },
+                            { id: 'P3', label: 'P3 tipo', detail: '1 planta' },
+                            { id: 'MIRADOR', label: 'PH dúplex', detail: '2 plantas' },
+                          ] as const
+                        ).map((f) => {
+                          const isActive = activeFloorFilter === f.id;
+                          return (
+                            <li key={f.id}>
+                              <button
+                                onClick={() => handleSelectFloorFilter(f.id)}
+                                aria-pressed={isActive}
+                                className={`w-full h-9 px-2.5 rounded-xl flex items-center justify-between gap-2 text-left text-[13px] cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9A86A] ${
+                                  isActive
+                                    ? 'bg-[#FAF8F5] text-[#14120E] font-semibold'
+                                    : 'text-[#EFEBE0] hover:bg-white/10 hover:text-white'
+                                }`}
+                              >
+                                <span>{f.label}</span>
+                                {f.detail && (
+                                  <span className={`hidden sm:inline font-mono text-[10px] ${isActive ? 'text-[#14120E]/60' : 'text-[#C9C4B5]/70'}`}>
+                                    {f.detail}
+                                  </span>
+                                )}
+                              </button>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </div>
+                  </nav>
+
+                  {/* Riel de cámara: brújula, acercar/alejar, encuadre y modos de navegación */}
+                  <div
+                    className={`absolute right-3 sm:right-5 top-1/2 -translate-y-1/2 z-30 pointer-events-auto flex flex-col items-center gap-2.5 transition-[opacity,translate] duration-300 ${
+                      viewMode === 'assembled' || viewMode === 'exploded'
+                        ? 'opacity-100 translate-x-0'
+                        : 'opacity-0 translate-x-6 pointer-events-none'
                     }`}
                   >
                     <button
-                      onClick={() => setInteractionTool('orbit')}
-                      title="Modo Orbitar (Clic Izq. gira · Clic Der./Shift desplaza)"
-                      className={`font-meta text-[9px] px-2.5 py-1 rounded-full flex items-center gap-1 cursor-pointer transition-colors ${
-                        interactionTool === 'orbit'
-                          ? 'bg-[#C9A86A] text-[#0A0908] font-bold'
-                          : 'bg-black/45 border border-white/10 text-[#C9C4B5] hover:text-white'
-                      }`}
+                      onClick={() => {
+                        controlsStateRef.current.targetRotationY = 0;
+                        setIsRotating(false);
+                        requestRender();
+                        scheduleWorkspaceSave();
+                      }}
+                      aria-label="Orientar al norte, hacia El Ávila"
+                      title="Orientar al norte (El Ávila)"
+                      className="relative w-11 h-11 grid place-items-center rounded-full bg-[#14120E]/80 backdrop-blur-md border border-white/10 shadow-[0_8px_22px_rgba(0,0,0,0.45)] cursor-pointer hover:border-[#C9A86A]/60 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9A86A]"
                     >
-                      <Move3d className="w-3 h-3" />
-                      <span>ORBITAR</span>
-                    </button>
-                    <button
-                      onClick={() => setInteractionTool('pan')}
-                      title="Modo Desplazar Plano 3D (Arrastra para moverte sobre el edificio)"
-                      className={`font-meta text-[9px] px-2.5 py-1 rounded-full flex items-center gap-1 cursor-pointer transition-colors ${
-                        interactionTool === 'pan'
-                          ? 'bg-[#C9A86A] text-[#0A0908] font-bold'
-                          : 'bg-black/45 border border-white/10 text-[#C9C4B5] hover:text-white'
-                      }`}
-                    >
-                      <Hand className="w-3 h-3" />
-                      <span>MOVER PLANO</span>
+                      <svg ref={compassRef} viewBox="0 0 40 40" className="w-9 h-9" aria-hidden="true">
+                        <path d="M20 6 L24 20 L20 18 L16 20 Z" fill="#C9A86A" />
+                        <path d="M20 34 L24 20 L20 22 L16 20 Z" fill="#6B665B" />
+                        <text x="20" y="5.5" textAnchor="middle" fontSize="6" fontWeight="700" fill="#FAF8F5" fontFamily="Inter, sans-serif">
+                          N
+                        </text>
+                      </svg>
                     </button>
 
-                    <span className="w-px h-4 bg-[#C9A86A]/25 mx-0.5" />
+                    <div className="flex flex-col rounded-full bg-[#14120E]/80 backdrop-blur-md border border-white/10 p-1 shadow-[0_8px_22px_rgba(0,0,0,0.45)]">
+                      {[
+                        { label: 'Acercar', icon: Plus, onClick: () => handleZoomChange(-10) },
+                        { label: 'Alejar', icon: Minus, onClick: () => handleZoomChange(10) },
+                        { label: 'Volver al encuadre inicial', icon: Focus, onClick: () => setCameraPreset('iso') },
+                      ].map(({ label, icon: Icon, onClick }) => (
+                        <button
+                          key={label}
+                          onClick={onClick}
+                          aria-label={label}
+                          title={label}
+                          className="w-9 h-9 grid place-items-center rounded-full text-[#EFEBE0] hover:text-white hover:bg-white/10 cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9A86A]"
+                        >
+                          <Icon className="w-4 h-4" />
+                        </button>
+                      ))}
+                    </div>
 
-                    <button
-                      onClick={() => handleShiftPivotHeight(3.2)}
-                      title="Subir altura de enfoque (Tecla R)"
-                      aria-label="Subir enfoque de piso"
-                      className="p-1 rounded-full bg-black/45 border border-white/10 hover:border-[#C9A86A]/55 text-[#EFEBE0] cursor-pointer transition-colors"
-                    >
-                      <ArrowUp className="w-3 h-3 text-[#C9A86A]" />
-                    </button>
-                    <button
-                      onClick={() => handleShiftPivotHeight(-3.2)}
-                      title="Bajar altura de enfoque (Tecla F)"
-                      aria-label="Bajar enfoque de piso"
-                      className="p-1 rounded-full bg-black/45 border border-white/10 hover:border-[#C9A86A]/55 text-[#EFEBE0] cursor-pointer transition-colors"
-                    >
-                      <ArrowDown className="w-3 h-3 text-[#C9A86A]" />
-                    </button>
-                    <button
-                      onClick={() => setCameraPreset('top')}
-                      title="Vista Cenital de Planta 3D para explorar distribución interior"
-                      className={`font-meta text-[9px] px-2.5 py-1 rounded-full cursor-pointer transition-colors ${
-                        cameraView === 'top'
-                          ? 'bg-[#C9A86A] text-[#0A0908] font-bold'
-                          : 'bg-black/45 border border-white/10 hover:border-[#C9A86A]/55 text-[#EFEBE0]'
-                      }`}
-                    >
-                      PLANTA 3D
-                    </button>
-                    <button
-                      onClick={handleCenterPivot}
-                      title="Recentrarse en el eje del edificio (Doble clic en cualquier piso enfoca ahí)"
-                      className="p-1 rounded-full bg-black/45 border border-white/10 hover:border-[#C9A86A]/55 text-[#EFEBE0] cursor-pointer transition-colors"
-                    >
-                      <Crosshair className="w-3 h-3 text-[#C9A86A]" />
-                    </button>
+                    <div className="flex flex-col rounded-full bg-[#14120E]/80 backdrop-blur-md border border-white/10 p-1 shadow-[0_8px_22px_rgba(0,0,0,0.45)]">
+                      {[
+                        {
+                          label: isRotating ? 'Detener giro de 360°' : 'Girar 360° alrededor del edificio',
+                          icon: RotateCw,
+                          active: isRotating,
+                          spin: isRotating,
+                          onClick: () => setIsRotating(!isRotating),
+                        },
+                        {
+                          label: interactionTool === 'pan' ? 'Volver a girar alrededor del edificio' : 'Desplazar sobre el edificio',
+                          icon: Hand,
+                          active: interactionTool === 'pan',
+                          spin: false,
+                          onClick: () => setInteractionTool(interactionTool === 'pan' ? 'orbit' : 'pan'),
+                        },
+                        { label: 'Subir un piso (tecla R)', icon: ArrowUp, active: false, spin: false, onClick: () => handleShiftPivotHeight(3.2) },
+                        { label: 'Bajar un piso (tecla F)', icon: ArrowDown, active: false, spin: false, onClick: () => handleShiftPivotHeight(-3.2) },
+                      ].map(({ label, icon: Icon, active, spin, onClick }) => (
+                        <button
+                          key={label}
+                          onClick={onClick}
+                          aria-label={label}
+                          aria-pressed={active}
+                          title={label}
+                          className={`w-9 h-9 grid place-items-center rounded-full cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9A86A] ${
+                            active ? 'bg-[#C9A86A] text-[#0A0908]' : 'text-[#EFEBE0] hover:text-white hover:bg-white/10'
+                          }`}
+                        >
+                          <Icon className={`w-4 h-4 ${spin ? 'animate-spin [animation-duration:3s] motion-reduce:animate-none' : ''}`} />
+                        </button>
+                      ))}
+                    </div>
 
-                    <span className="w-px h-4 bg-[#C9A86A]/25 mx-0.5" />
-
-                    <button
-                      onClick={() => persistWorkspaceNow(true)}
-                      title="Guardar exactamente esta cámara, estrato e iluminación para continuar aquí al volver"
-                      className={`font-meta text-[9px] px-2.5 py-1 rounded-full flex items-center gap-1 cursor-pointer transition-colors ${
-                        saveToastVisible
-                          ? 'bg-emerald-600 text-white font-bold'
-                          : 'bg-[#C9A86A]/20 border border-[#C9A86A]/55 text-[#FAF8F5] hover:bg-[#C9A86A]/35'
-                      }`}
-                    >
-                      {saveToastVisible ? (
-                        <>
-                          <Check className="w-3 h-3" />
-                          <span>GUARDADO{lastSavedLabel ? ` · ${lastSavedLabel}` : ''}</span>
-                        </>
-                      ) : (
-                        <>
-                          <BookmarkCheck className="w-3 h-3 text-[#C9A86A]" />
-                          <span>GUARDAR AQUÍ</span>
-                        </>
-                      )}
-                    </button>
+                    {import.meta.env.DEV && (
+                      <div className="flex flex-col rounded-full bg-[#14120E]/80 backdrop-blur-md border border-dashed border-red-500/50 p-1">
+                        <button
+                          onClick={handleToggleAvilaDebug}
+                          aria-label="Resaltar la malla del Ávila (solo desarrollo)"
+                          aria-pressed={isAvilaDebug}
+                          title="Resaltar la malla del Ávila (solo desarrollo)"
+                          className={`w-9 h-9 grid place-items-center rounded-full cursor-pointer transition-colors ${
+                            isAvilaDebug ? 'bg-red-600 text-white' : 'text-red-400 hover:bg-white/10'
+                          }`}
+                        >
+                          <Mountain className="w-4 h-4" />
+                        </button>
+                      </div>
+                    )}
                   </div>
-                  
+
+                  {/* Barra de encuadres: deja libres el crédito de datos (abajo) y el botón del Asesor (derecha) */}
+                  <div
+                    className={`absolute left-3 right-[150px] sm:left-5 sm:right-[176px] bottom-8 z-30 pointer-events-none flex transition-[opacity,translate] duration-300 ${
+                      viewMode === 'assembled' || viewMode === 'exploded'
+                        ? 'opacity-100 translate-y-0'
+                        : 'opacity-0 translate-y-4'
+                    }`}
+                  >
+                    <nav
+                      aria-label="Encuadres de la maqueta"
+                      className={`maps3d-scenes flex items-center gap-2 min-w-0 overflow-x-auto no-scrollbar ${
+                        viewMode === 'assembled' || viewMode === 'exploded' ? 'pointer-events-auto' : 'pointer-events-none'
+                      }`}
+                    >
+                      {(
+                        [
+                          { id: 'iso', label: 'Isométrica' },
+                          { id: 'south', label: 'Frontal' },
+                          { id: 'north', label: 'El Ávila' },
+                          { id: 'west', label: 'Oeste' },
+                          { id: 'east', label: 'Este' },
+                          { id: 'top', label: 'Planta' },
+                        ] as const
+                      ).map((cam) => {
+                        const isActive = cameraView === cam.id && !isRotating;
+                        return (
+                          <button
+                            key={cam.id}
+                            onClick={() => setCameraPreset(cam.id)}
+                            aria-pressed={isActive}
+                            className={`shrink-0 h-10 px-4 rounded-full text-[13px] cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9A86A] ${
+                              isActive
+                                ? 'bg-[#FAF8F5] text-[#14120E] font-semibold'
+                                : 'bg-[#14120E]/75 backdrop-blur-md border border-white/15 text-[#EFEBE0] hover:text-white hover:border-white/35'
+                            }`}
+                          >
+                            {cam.label}
+                          </button>
+                        );
+                      })}
+
+                      <span className="shrink-0 w-px h-6 bg-white/15 mx-1" aria-hidden="true" />
+
+                      <button
+                        onClick={() => persistWorkspaceNow(true)}
+                        title="Guardar esta cámara, estrato e iluminación para continuar aquí al volver"
+                        className={`shrink-0 h-10 pl-3.5 pr-4 rounded-full text-[13px] flex items-center gap-2 cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9A86A] ${
+                          saveToastVisible
+                            ? 'bg-emerald-600 text-white font-semibold'
+                            : 'bg-[#14120E]/75 backdrop-blur-md border border-[#C9A86A]/50 text-[#EFEBE0] hover:text-white hover:border-[#C9A86A]'
+                        }`}
+                      >
+                        {saveToastVisible ? (
+                          <>
+                            <Check className="w-4 h-4" aria-hidden="true" />
+                            <span>Guardado{lastSavedLabel ? ` · ${lastSavedLabel}` : ''}</span>
+                          </>
+                        ) : (
+                          <>
+                            <BookmarkCheck className="w-4 h-4 text-[#C9A86A]" aria-hidden="true" />
+                            <span>Guardar aquí</span>
+                          </>
+                        )}
+                      </button>
+                    </nav>
+                  </div>
+
                   {/* Floating AI Advisor Button */}
                   <div className={`absolute bottom-4 right-4 z-40 pointer-events-auto transition-opacity duration-300 ${(viewMode !== 'assembled' && viewMode !== 'exploded') || isChatOpen ? "opacity-0 pointer-events-none" : "opacity-100"}`}>
                     <button

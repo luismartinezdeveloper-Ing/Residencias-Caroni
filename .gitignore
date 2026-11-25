@@ -10,3 +10,6 @@ coverage/
 # Leads locales (datos personales): nunca al repositorio
 data/leads_store.json
 data/*.tmp.*
+
+# Salidas regenerables de scripts/blender/caroni_build.py
+assets-source/build/

@@ -40,10 +40,8 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronUp,
-  Compass,
   Copy,
   Crosshair,
-  Eye,
   Focus,
   Globe,
   Hand,
@@ -51,9 +49,6 @@ import {
   MapPin,
   Minus,
   Mountain,
-  Orbit,
-  PanelLeftClose,
-  PanelLeftOpen,
   Play,
   Plus,
   RotateCcw,
@@ -198,7 +193,7 @@ const CINEMATIC_TOUR_STOPS: ReadonlyArray<CinematicTourStop> = [
     title: 'Emplazamiento Urbano en Altamira',
     subtitle: 'Baja densidad · 8 residencias',
     description:
-      'Inserción respetuosa sobre parcela de 933 m² entre 2da y 3ra Avenida, integrando topografía real y privacidad absoluta.',
+      'Inserción respetuosa entre 2da y 3ra Avenida, integrando topografía real y privacidad absoluta.',
     heading: normalizeDeg360(328 + GLB_TRUE_NORTH_CORRECTION_DEG),
     tilt: 56,
     range: 195,
@@ -215,8 +210,8 @@ const ARCHITECTURAL_HOTSPOTS: ReadonlyArray<ArchitecturalHotspot> = [
     subtitle: 'Nivel Calle · +0.0 m',
     description:
       'Llegada vehicular resguardada con rampa hacia sótano empotrado y lobby de doble altura en travertino.',
-    offsetNorthM: -13,
-    offsetEastM: 2,
+    offsetNorthM: -17.6,
+    offsetEastM: 2.7,
     altitudeAboveGround: 6,
     camera: {
       heading: normalizeDeg360(352 + GLB_TRUE_NORTH_CORRECTION_DEG),
@@ -229,40 +224,40 @@ const ARCHITECTURAL_HOTSPOTS: ReadonlyArray<ArchitecturalHotspot> = [
     id: 'terrazas-norte',
     label: 'Fachada Norte · El Ávila',
     shortLabel: 'Terrazas Norte',
-    subtitle: 'Niveles Residenciales · +11 m',
+    subtitle: 'Niveles Residenciales · +8 a +16 m',
     description:
       'Amplias terrazas continuas protegidas del asoleamiento directo con visual frontal ininterrumpida al macizo del Ávila.',
-    offsetNorthM: 10,
-    offsetEastM: -6,
-    altitudeAboveGround: 15,
+    offsetNorthM: 13.5,
+    offsetEastM: -8.1,
+    altitudeAboveGround: 20,
     camera: {
       heading: normalizeDeg360(24 + GLB_TRUE_NORTH_CORRECTION_DEG),
       tilt: 68,
       range: 112,
-      focusHeightAboveGround: 12,
+      focusHeightAboveGround: 16,
     },
   },
   {
     id: 'mirador-ph',
     label: 'Mirador Penthouse 360°',
     shortLabel: 'Mirador PH',
-    subtitle: 'Cubierta · +20.2 m',
+    subtitle: 'Cubierta · +27.3 m',
     description:
       'Terraza panorámica privada sobre las copas de Altamira con vista simultánea al Ávila al Norte y al valle al Sur.',
     offsetNorthM: 0,
-    offsetEastM: 4,
-    altitudeAboveGround: 24,
+    offsetEastM: 5.4,
+    altitudeAboveGround: 31,
     camera: {
       heading: normalizeDeg360(136 + GLB_TRUE_NORTH_CORRECTION_DEG),
       tilt: 60,
       range: 86,
-      focusHeightAboveGround: 19,
+      focusHeightAboveGround: 25,
     },
   },
 ];
 
 const METERS_PER_DEG_LAT = 111320;
-const CALIBRATION_STORAGE_KEY = 'residencias_caroni_maps3d_calibration_v6';
+const CALIBRATION_STORAGE_KEY = 'residencias_caroni_maps3d_calibration_v8';
 const MAPS_CAMERA_STORAGE_KEY = 'residencias_caroni_maps3d_camera_v4';
 const MAX_OFFSET_METERS = 150;
 const MIN_VALID_ALTAMIRA_MSL = 400;
@@ -337,8 +332,10 @@ function clampOffsetMeters(val: number): number {
  * en coordenadas locales glTF [X = Este, Z = Sur].
  * - Borde Sur alineado naturalmente a 76.9° (Transversal 8 de Altamira: 76.1°).
  * - Área poligonal a escala 1.0 = 1,705 m²; fachada norte torre = 32.3 m; sótano = Y[0..4.4 m].
- * - A escala calibrada 0.74× -> fachada norte = 23.9 m (norma 24 m), parcela = 933 m² (35.1×31.3 m),
- *   altura s/calle = 20.2 m y sótano empotrado a -3.3 m bajo rasante.
+ * - Escala por defecto 1:1 (Fase 2): coincide con el programa de ventas (planta tipo 867 m² = 2 × 415 m²)
+ *   y con 4.0 m de piso a piso; altura s/calle = 27.3 m y sótano empotrado a -4.4 m bajo rasante.
+ *   La escala 0.74× anterior provenía de un área de parcela de 933 m² no verificada (933 coincide con la
+ *   cota del terreno, ~934.6 m s.n.m.). Confirmar contra la ficha catastral.
  */
 const GLB_PARCEL_HULL_XZ: ReadonlyArray<readonly [number, number]> = [
   [-26.27, -3.53],
@@ -361,6 +358,10 @@ const GLB_PARCEL_AREA_AT_UNIT_SCALE = 1705;
 const GLB_TOWER_FACADE_AT_UNIT_SCALE = 32.3;
 const GLB_ABOVE_GROUND_HEIGHT_AT_UNIT_SCALE = 27.3; // Y=4.40 (LOSA 2) -> Y=31.70 (cubierta)
 const GLB_BASEMENT_DEPTH_AT_UNIT_SCALE = 4.4;
+// El césped del jardín está a +4.40 y la lámina de la piscina a +4.30 (10 cm bajo el borde):
+// enterrar el sótano exactamente 4.40 m deja el agua bajo la superficie fotorrealista de Google
+// y el césped en z-fighting con ella. Se eleva la maqueta 25 cm para que ambos queden a la vista.
+const MAPS_GROUND_CLEARANCE_M = 0.25;
 
 /**
  * En Google Maps 3D (Model3DElement), el eje vertical terrestre es +Z (ENU),
@@ -372,8 +373,8 @@ const DEFAULT_CALIBRATION: ParcelCalibrationState = {
   heading: normalizeDeg360(GLB_TRUE_NORTH_CORRECTION_DEG),
   tilt: 270,
   roll: 0,
-  altitudeOffset: -3.3,
-  scale: 0.74,
+  altitudeOffset: -(GLB_BASEMENT_DEPTH_AT_UNIT_SCALE - MAPS_GROUND_CLEARANCE_M),
+  scale: 1.0,
   offsetNorthMeters: 0,
   offsetEastMeters: 0,
   verticalScale: 1.6,
@@ -513,6 +514,50 @@ export const GoogleMaps3DSiteView: React.FC<GoogleMaps3DSiteViewProps> = ({
   const [isLoadingTopography, setIsLoadingTopography] = useState<boolean>(true);
   const [mapLoadError, setMapLoadError] = useState<string | null>(null);
 
+  // Herramientas internas de calibración: solo en desarrollo o abriendo la URL con ?calibrar
+  const canCalibrate = useMemo(
+    () =>
+      import.meta.env.DEV ||
+      (typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('calibrar')),
+    []
+  );
+  const isCoarsePointer = useMemo(
+    () => typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches,
+    []
+  );
+  // El terreno se considera listo al primer estado estable de los mosaicos (o tras un margen máximo)
+  const [isTerrainReady, setIsTerrainReady] = useState<boolean>(false);
+  const [showGestureHint, setShowGestureHint] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (isTerrainReady) return;
+    const fallback = window.setTimeout(() => setIsTerrainReady(true), 15000);
+    return () => window.clearTimeout(fallback);
+  }, [isTerrainReady]);
+
+  useEffect(() => {
+    if (!isTerrainReady) return;
+    let seen = false;
+    try {
+      seen = localStorage.getItem('caroni_maps3d_gesture_hint') === '1';
+    } catch {
+      // almacenamiento no disponible: se muestra la pista igualmente
+    }
+    if (seen) return;
+    setShowGestureHint(true);
+    const timer = window.setTimeout(() => setShowGestureHint(false), 7000);
+    return () => window.clearTimeout(timer);
+  }, [isTerrainReady]);
+
+  const dismissGestureHint = useCallback(() => {
+    setShowGestureHint(false);
+    try {
+      localStorage.setItem('caroni_maps3d_gesture_hint', '1');
+    } catch {
+      // sin almacenamiento: la pista volverá a mostrarse en la próxima visita
+    }
+  }, []);
+
   const initialSavedCameraRef = useRef<SavedMapsCameraState | null>(loadSavedMapsCamera());
 
   // Elevación real sobre el nivel del mar (MSL) de la parcela en Altamira (verificada por Google Elevation API: ~934.6 m)
@@ -566,7 +611,6 @@ export const GoogleMaps3DSiteView: React.FC<GoogleMaps3DSiteViewProps> = ({
   );
   const [isOrbiting, setIsOrbiting] = useState<boolean>(false);
   const [interactionMode, setInteractionMode] = useState<'orbit' | 'pan'>('orbit');
-  const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(true);
   const [isTourActive, setIsTourActive] = useState<boolean>(false);
   const [tourStepIndex, setTourStepIndex] = useState<number>(0);
   const [activeHotspotId, setActiveHotspotId] = useState<string | null>(null);
@@ -1058,7 +1102,8 @@ export const GoogleMaps3DSiteView: React.FC<GoogleMaps3DSiteViewProps> = ({
   // Actualizar escala y ajustar automáticamente el empotramiento del sótano proporcionalmente
   const handleScaleChange = useCallback((nextScale: number) => {
     const clamped = Math.max(0.45, Math.min(1.2, Math.round(nextScale * 100) / 100));
-    const syncedBasement = -Math.round(GLB_BASEMENT_DEPTH_AT_UNIT_SCALE * clamped * 10) / 10;
+    const syncedBasement =
+      -Math.round((GLB_BASEMENT_DEPTH_AT_UNIT_SCALE * clamped - MAPS_GROUND_CLEARANCE_M) * 100) / 100;
     setCalibration((prev) => ({
       ...prev,
       scale: clamped,
@@ -1382,8 +1427,8 @@ export const GoogleMaps3DSiteView: React.FC<GoogleMaps3DSiteViewProps> = ({
       METERS_PER_DEG_LAT * Math.max(0.2, Math.cos((modelPosition.lat * Math.PI) / 180));
 
     return ARCHITECTURAL_HOTSPOTS.map((spot) => {
-      const scaledEast = spot.offsetEastM * (calibration.scale / 0.74);
-      const scaledNorth = spot.offsetNorthM * (calibration.scale / 0.74);
+      const scaledEast = spot.offsetEastM * calibration.scale;
+      const scaledNorth = spot.offsetNorthM * calibration.scale;
       const rotEast = scaledEast * cosH + scaledNorth * sinH;
       const rotNorth = -scaledEast * sinH + scaledNorth * cosH;
 
@@ -1701,6 +1746,9 @@ export const GoogleMaps3DSiteView: React.FC<GoogleMaps3DSiteViewProps> = ({
           style={{ width: '100%', height: '100%' }}
           onClick={handleMapClick}
           onCameraChanged={handleCameraChanged}
+          onSteadyChange={(event) => {
+            if (event.detail?.isSteady) setIsTerrainReady(true);
+          }}
           onAnimationEnd={() => {
             setIsOrbiting(false);
             handleCameraChanged();
@@ -1784,20 +1832,61 @@ export const GoogleMaps3DSiteView: React.FC<GoogleMaps3DSiteViewProps> = ({
         </Map3D>
       </APIProvider>
 
+      {/* Viñeta cinematográfica: da contraste a la interfaz sin tapar el paisaje */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 h-40 z-[5] bg-gradient-to-b from-[#0F0E0C]/80 via-[#0F0E0C]/30 to-transparent"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-52 z-[5] bg-gradient-to-t from-[#0F0E0C]/90 via-[#0F0E0C]/35 to-transparent"
+      />
+
       {/* Capa Interactiva de Órbita 3D Directa: arrastrar gira 360° e inclina 0°-80° sin teclas auxiliares */}
       {interactionMode === 'orbit' && !isPickMode && !mapLoadError && (
         <div
           role="application"
-          aria-label="Control directo de órbita e inclinación 3D sobre Residencias Caroní. Arrastra para rotar e inclinar, usa la rueda para acercar o alejar."
-          onPointerDown={handleOrbitPointerDown}
+          aria-label="Vista 3D del terreno de Residencias Caroní. Arrastra para girar e inclinar; usa la rueda para acercar o alejar."
+          onPointerDown={(e) => {
+            if (showGestureHint) dismissGestureHint();
+            handleOrbitPointerDown(e);
+          }}
           onPointerMove={handleOrbitPointerMove}
           onPointerUp={handleOrbitPointerUp}
           onPointerCancel={handleOrbitPointerUp}
-          onWheel={handleOrbitWheel}
+          onWheel={(e) => {
+            if (showGestureHint) dismissGestureHint();
+            handleOrbitWheel(e);
+          }}
           className={`absolute inset-0 z-10 touch-none select-none ${
             isDraggingOrbit ? 'cursor-grabbing' : 'cursor-grab'
           }`}
         />
+      )}
+
+      {/* Carga del terreno: cubre el lienzo hasta que los mosaicos 3D se estabilizan */}
+      {!mapLoadError && (
+        <div
+          role="status"
+          aria-live="polite"
+          aria-hidden={isTerrainReady}
+          className={`absolute inset-0 z-[35] grid place-items-center bg-[#0F0E0C] transition-opacity duration-1000 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+            isTerrainReady ? 'opacity-0 pointer-events-none' : 'opacity-100'
+          }`}
+        >
+          <div className="flex flex-col items-center gap-3 px-6 text-center">
+            <Mountain className="w-7 h-7 text-[#C9A86A]" strokeWidth={1.25} aria-hidden="true" />
+            <p className="font-display text-2xl text-[#FAF8F5] text-balance">
+              Cargando el terreno de Altamira
+            </p>
+            <p className="max-w-xs text-[13px] leading-relaxed text-[#C9C4B5]">
+              Del Ávila a la Transversal 8, en mosaicos fotorrealistas 3D.
+            </p>
+            <div className="relative mt-2 h-px w-44 overflow-hidden bg-[#C9A86A]/20" aria-hidden="true">
+              <span className="terrain-load-bar absolute inset-y-0 left-0 w-1/3 bg-[#C9A86A]" />
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Banner guía activo cuando el usuario está seleccionando el centro exacto de la obra */}
@@ -1814,173 +1903,125 @@ export const GoogleMaps3DSiteView: React.FC<GoogleMaps3DSiteViewProps> = ({
         </div>
       )}
 
-      {/* Aviso no bloqueante si el API reportó error de carga */}
+      {/* Aviso si el visor no pudo iniciar */}
       {mapLoadError && (
-        <div className="absolute inset-0 z-40 flex flex-col items-center justify-center bg-[#14120E]/92 backdrop-blur-md px-6 text-center gap-4">
-          <Globe className="w-9 h-9 text-[#C9A86A]" />
-          <p className="text-xs text-[#EFEBE0] max-w-md leading-relaxed">{mapLoadError}</p>
+        <div className="absolute inset-0 z-40 flex flex-col items-center justify-center bg-[#14120E] px-6 text-center gap-4">
+          <Globe className="w-8 h-8 text-[#C9A86A]" strokeWidth={1.25} />
+          <p className="font-display text-xl text-[#FAF8F5]">El terreno 3D no está disponible</p>
+          <p className="text-[13px] text-[#C9C4B5] max-w-sm leading-relaxed">{mapLoadError}</p>
           <button
             onClick={onSwitchToStudio3D}
-            className="font-meta text-[10px] px-4 py-2 rounded-full bg-[#C9A86A] text-[#0A0908] font-bold cursor-pointer"
+            className="font-meta text-[10px] px-5 h-10 rounded-full bg-[#C9A86A] text-[#0A0908] font-bold cursor-pointer hover:bg-[#D8BA7E] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FAF8F5]"
           >
-            Volver a Estudio 3D
+            Ver la maqueta 3D
           </button>
         </div>
       )}
 
-      {/* Encabezado Geodésico Superior Izquierdo con Telemetría Real de Cámara 3D */}
-      <div className="absolute top-3 left-3 sm:top-4 sm:left-4 z-30 pointer-events-auto flex items-start gap-2 max-w-[calc(100%-24px)]">
-        <div className="bg-[#14120E]/88 backdrop-blur-xl border border-[#C9A86A]/30 rounded-2xl px-3.5 py-2.5 shadow-[0_14px_38px_rgba(0,0,0,0.65)] max-w-[340px] sm:max-w-md">
-          <div className="flex items-center justify-between gap-3">
-            <span className="font-meta text-[10px] tracking-[0.14em] uppercase text-[#C9A86A] font-semibold whitespace-nowrap">
-              Altamira 3D · Photorealistic Tiles
-            </span>
-            <div className="flex items-center gap-1.5 shrink-0">
-              <button
-                onClick={toggleCinematicTour}
-                className={`font-meta text-[9.5px] px-2.5 py-1 rounded-lg transition-colors flex items-center gap-1 cursor-pointer whitespace-nowrap ${
-                  isTourActive
-                    ? 'bg-[#C9A86A] text-[#0A0908] font-bold'
-                    : 'bg-white/10 text-[#FAF8F5] hover:bg-[#C9A86A]/25 border border-[#C9A86A]/35'
-                }`}
-              >
-                {isTourActive ? (
-                  <>
-                    <Square className="w-2.5 h-2.5 fill-current" />
-                    <span>Detener Tour</span>
-                  </>
-                ) : (
-                  <>
-                    <Play className="w-2.5 h-2.5 fill-current text-[#C9A86A]" />
-                    <span>Tour Aéreo</span>
-                  </>
-                )}
-              </button>
-              <button
-                onClick={() => setIsSidebarOpen((prev) => !prev)}
-                aria-label={isSidebarOpen ? 'Ocultar panel lateral' : 'Mostrar panel lateral'}
-                title={isSidebarOpen ? 'Ocultar panel de vistas' : 'Mostrar panel de vistas'}
-                className="p-1.5 rounded-lg bg-black/45 border border-white/10 hover:border-[#C9A86A]/50 text-[#C9C4B5] hover:text-[#FAF8F5] cursor-pointer transition-colors"
-              >
-                {isSidebarOpen ? (
-                  <PanelLeftClose className="w-3.5 h-3.5" />
-                ) : (
-                  <PanelLeftOpen className="w-3.5 h-3.5" />
-                )}
-              </button>
-            </div>
-          </div>
-
-          <p className="font-display text-xs sm:text-sm text-[#FAF8F5] mt-1 leading-snug">
-            {siteLocation.formattedAddress}
+      {/* Ubicación: texto sobre la viñeta, sin tarjeta, para que el paisaje mande */}
+      <div className="absolute top-4 left-4 sm:top-6 sm:left-6 z-30 pointer-events-none max-w-[calc(100%-88px)] sm:max-w-md [text-shadow:0_1px_14px_rgba(0,0,0,0.65)]">
+        <h3 className="font-display text-2xl sm:text-[2rem] leading-[1.05] text-[#FAF8F5]">
+          Residencias Caroní
+        </h3>
+        <p className="mt-1 text-[13px] sm:text-sm text-[#EFEBE0]">Transversal 8 · Altamira, Caracas</p>
+        <p className="mt-2 font-mono text-[11px] tabular-nums text-[#E6D6B3]">
+          {Math.round(parcelGroundMsl)} m s.n.m.
+          <span className="mx-1.5 text-[#C9A86A]/60" aria-hidden="true">·</span>
+          {realWorldMetrics.parcelAreaM2} m²
+          <span className="mx-1.5 text-[#C9A86A]/60" aria-hidden="true">·</span>
+          {realWorldMetrics.heightAboveStreetM} m de altura
+        </p>
+        {canCalibrate && (
+          <p className="mt-1 font-mono text-[10px] tabular-nums text-[#C9C4B5]/80">
+            Inclinación {liveCamera.tilt}° · Azimut {liveCamera.heading}° · {liveCamera.range} m
           </p>
-
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1 font-mono text-[10px] tabular-nums text-[#C9C4B5]/90">
-            <span>{Math.round(parcelGroundMsl)} m s.n.m.</span>
-            <span aria-hidden="true">·</span>
-            <span className="text-[#C9A86A]">
-              Inclinación {liveCamera.tilt}° · Azimut {liveCamera.heading}° · {liveCamera.range} m
-            </span>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5 font-mono text-[9px] tabular-nums text-[#C9C4B5]/70">
-            <span>
-              {realWorldMetrics.parcelAreaM2} m² · Fachada {realWorldMetrics.facadeWidthM} m · H{' '}
-              {realWorldMetrics.heightAboveStreetM} m
-            </span>
-            <span aria-hidden="true">·</span>
-            <span>
-              {interactionMode === 'orbit'
-                ? 'Arrastra para orbitar e inclinar 3D'
-                : 'Shift + arrastrar o clic der. para inclinar'}
-            </span>
-          </div>
-        </div>
+        )}
       </div>
 
-      {/* Tarjeta Editorial del Tour Aéreo Cinematográfico o Punto de Interés Activo */}
+      {/* Ficha editorial del recorrido aéreo o del punto de interés activo */}
       {(activeTourStop || activeHotspot) && !isCalibrationOpen && (
-        <div className="absolute top-3 right-3 sm:top-4 sm:right-4 z-30 pointer-events-auto w-[280px] sm:w-[310px] bg-[#14120E]/90 backdrop-blur-xl border border-[#C9A86A]/40 rounded-2xl p-3.5 shadow-[0_20px_50px_rgba(0,0,0,0.78)] text-[#FAF8F5]">
+        <div className="absolute z-30 pointer-events-auto left-3 right-[64px] bottom-[112px] sm:left-auto sm:bottom-auto sm:top-6 sm:right-[76px] sm:w-[320px] bg-[#14120E]/90 backdrop-blur-xl border border-white/10 rounded-2xl p-4 shadow-[0_18px_44px_rgba(0,0,0,0.6)] text-[#FAF8F5]">
           {activeTourStop ? (
             <>
-              <div className="flex items-center justify-between gap-2 text-[10px] font-mono tabular-nums text-[#C9A86A]">
-                <span>
-                  Tour Aéreo · {tourStepIndex + 1} / {CINEMATIC_TOUR_STOPS.length}
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-[11px] tabular-nums text-[#C9A86A]">
+                  {tourStepIndex + 1} / {CINEMATIC_TOUR_STOPS.length}
                 </span>
                 <button
                   onClick={stopCinematicTour}
-                  aria-label="Cerrar tour aéreo"
-                  className="p-1 rounded-lg text-[#C9C4B5] hover:text-white hover:bg-white/10 cursor-pointer"
+                  aria-label="Cerrar recorrido aéreo"
+                  className="w-8 h-8 -mr-1.5 -mt-1 grid place-items-center rounded-full text-[#C9C4B5] hover:text-white hover:bg-white/10 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9A86A]"
                 >
-                  <X className="w-3.5 h-3.5" />
+                  <X className="w-4 h-4" />
                 </button>
               </div>
-              <h4 className="font-display text-base text-[#FAF8F5] mt-1 leading-tight">
+              <h4 className="font-display text-xl text-[#FAF8F5] leading-tight text-balance">
                 {activeTourStop.title}
               </h4>
-              <div className="text-[11px] text-[#C9A86A]/90 mt-0.5">{activeTourStop.subtitle}</div>
-              <p className="text-[11.5px] text-[#C9C4B5] leading-relaxed mt-2">
+              <div className="text-xs text-[#E6D6B3] mt-0.5">{activeTourStop.subtitle}</div>
+              <p className="text-[13px] text-[#D9D4C7] leading-relaxed mt-2.5">
                 {activeTourStop.description}
               </p>
-              <div className="flex items-center justify-between gap-2 mt-3 pt-2.5 border-t border-white/10">
+              <div className="flex items-center justify-between gap-2 mt-4">
                 <button
                   onClick={() => flyToTourStep(tourStepIndex - 1, true)}
-                  className="font-meta text-[10px] px-2.5 py-1.5 rounded-lg bg-black/45 border border-white/10 hover:border-[#C9A86A]/50 text-[#FAF8F5] flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                  aria-label="Parada anterior"
+                  className="w-9 h-9 grid place-items-center rounded-full border border-white/15 hover:border-[#C9A86A]/60 text-[#FAF8F5] cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9A86A]"
                 >
-                  <ChevronLeft className="w-3 h-3 text-[#C9A86A]" />
-                  <span>Anterior</span>
+                  <ChevronLeft className="w-4 h-4" />
                 </button>
                 <div className="flex items-center gap-1.5">
                   {CINEMATIC_TOUR_STOPS.map((stop, idx) => (
                     <button
                       key={stop.id}
                       onClick={() => flyToTourStep(idx, true)}
-                      aria-label={`Ir a parada ${idx + 1}: ${stop.title}`}
-                      className={`h-1.5 rounded-full transition-all cursor-pointer ${
-                        idx === tourStepIndex ? 'w-5 bg-[#C9A86A]' : 'w-1.5 bg-white/25 hover:bg-white/50'
+                      aria-label={`Ir a la parada ${idx + 1}: ${stop.title}`}
+                      aria-current={idx === tourStepIndex ? 'step' : undefined}
+                      className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
+                        idx === tourStepIndex ? 'w-6 bg-[#C9A86A]' : 'w-1.5 bg-white/30 hover:bg-white/60'
                       }`}
                     />
                   ))}
                 </div>
                 <button
                   onClick={() => flyToTourStep(tourStepIndex + 1, true)}
-                  className="font-meta text-[10px] px-2.5 py-1.5 rounded-lg bg-[#C9A86A] text-[#0A0908] font-bold flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                  aria-label="Parada siguiente"
+                  className="w-9 h-9 grid place-items-center rounded-full bg-[#C9A86A] text-[#0A0908] hover:bg-[#D8BA7E] cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FAF8F5]"
                 >
-                  <span>Siguiente</span>
-                  <ChevronRight className="w-3 h-3" />
+                  <ChevronRight className="w-4 h-4" />
                 </button>
               </div>
             </>
           ) : activeHotspot ? (
             <>
-              <div className="flex items-center justify-between gap-2 text-[10px] font-mono text-[#C9A86A]">
-                <span>{activeHotspot.subtitle}</span>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs text-[#E6D6B3]">{activeHotspot.subtitle}</span>
                 <button
                   onClick={() => setActiveHotspotId(null)}
-                  aria-label="Cerrar ficha de punto de interés"
-                  className="p-1 rounded-lg text-[#C9C4B5] hover:text-white hover:bg-white/10 cursor-pointer"
+                  aria-label="Cerrar ficha"
+                  className="w-8 h-8 -mr-1.5 -mt-1 grid place-items-center rounded-full text-[#C9C4B5] hover:text-white hover:bg-white/10 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9A86A]"
                 >
-                  <X className="w-3.5 h-3.5" />
+                  <X className="w-4 h-4" />
                 </button>
               </div>
-              <h4 className="font-display text-base text-[#FAF8F5] mt-1 leading-tight">
+              <h4 className="font-display text-xl text-[#FAF8F5] leading-tight text-balance">
                 {activeHotspot.label}
               </h4>
-              <p className="text-[11.5px] text-[#C9C4B5] leading-relaxed mt-1.5">
+              <p className="text-[13px] text-[#D9D4C7] leading-relaxed mt-2">
                 {activeHotspot.description}
               </p>
-              <div className="grid grid-cols-2 gap-1.5 mt-3 pt-2.5 border-t border-white/10">
+              <div className="flex flex-wrap gap-2 mt-4">
                 <button
                   onClick={onSwitchToStudio3D}
-                  className="font-meta text-[10px] py-1.5 px-2.5 rounded-lg bg-[#C9A86A] text-[#0A0908] font-bold cursor-pointer whitespace-nowrap"
+                  className="font-meta text-[10px] h-9 px-4 rounded-full bg-[#C9A86A] text-[#0A0908] font-bold cursor-pointer hover:bg-[#D8BA7E] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FAF8F5]"
                 >
-                  Ver Maqueta 3D
+                  Ver maqueta 3D
                 </button>
                 <button
                   onClick={onSwitchToFloorPlan}
-                  className="font-meta text-[10px] py-1.5 px-2.5 rounded-lg bg-black/45 border border-white/15 hover:border-[#C9A86A]/50 text-[#FAF8F5] cursor-pointer whitespace-nowrap"
+                  className="font-meta text-[10px] h-9 px-4 rounded-full border border-white/20 hover:border-[#C9A86A]/60 text-[#FAF8F5] cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9A86A]"
                 >
-                  Ver Planta 2D
+                  Ver planta 2D
                 </button>
               </div>
             </>
@@ -1988,221 +2029,236 @@ export const GoogleMaps3DSiteView: React.FC<GoogleMaps3DSiteViewProps> = ({
         </div>
       )}
 
-      {/* Rail Izquierdo Colapsable de Encuadres 3D, Puntos de Interés y Capas */}
-      {isSidebarOpen && (
-        <div className="absolute left-3 sm:left-4 bottom-20 sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2 z-30 pointer-events-auto max-h-[64vh] sm:max-h-[74vh] overflow-y-auto no-scrollbar">
-          <div className="bg-[#14120E]/88 backdrop-blur-xl border border-[#C9A86A]/30 rounded-2xl p-2.5 flex flex-col gap-2.5 shadow-[0_20px_50px_rgba(0,0,0,0.7)] w-[184px] sm:w-[196px]">
-            <div className="flex flex-col gap-1">
-              <span className="font-meta text-[10px] text-[#C9A86A] tracking-[0.14em] uppercase font-semibold px-1 flex items-center gap-1">
-                <Compass className="w-3 h-3 text-[#C9A86A]" />
-                Encuadres 3D
-              </span>
-              {(
-                [
-                  { id: 'avila', label: 'Vista El Ávila 3D' },
-                  { id: 'street', label: 'Fachada Transv. 8' },
-                  { id: 'penthouse', label: 'Mirador Penthouse' },
-                  { id: 'aerial', label: 'Aérea Altamira' },
-                  { id: 'ridge', label: 'Corredor Ávila' },
-                  { id: 'top', label: 'Planta (Cenital)' },
-                ] as const
-              ).map((preset) => (
-                <button
-                  key={preset.id}
-                  onClick={() => flyToPreset(preset.id)}
-                  className={`font-meta text-[10.5px] px-2.5 py-1.5 rounded-lg text-left transition-colors cursor-pointer flex items-center justify-between whitespace-nowrap ${
-                    activePreset === preset.id && !isOrbiting && !activeHotspotId
-                      ? 'bg-[#C9A86A] text-[#0A0908] font-bold'
-                      : 'bg-black/35 text-[#C9C4B5] border border-white/5 hover:border-[#C9A86A]/45 hover:text-white'
-                  }`}
-                >
-                  <span className="truncate">{preset.label}</span>
-                </button>
-              ))}
-            </div>
+      {/* Riel de cámara: brújula, acercar/alejar, centrar y modos de navegación */}
+      <div className="absolute right-3 sm:right-5 top-1/2 -translate-y-1/2 z-30 pointer-events-auto flex flex-col items-center gap-2.5">
+        <button
+          onClick={() => adjustCamera3D({ absoluteHeading: 0 })}
+          aria-label={`Orientar al norte, hacia El Ávila (rumbo actual ${liveCamera.heading}°)`}
+          title="Orientar al norte (El Ávila)"
+          className="relative w-11 h-11 grid place-items-center rounded-full bg-[#14120E]/80 backdrop-blur-md border border-white/10 shadow-[0_8px_22px_rgba(0,0,0,0.45)] cursor-pointer hover:border-[#C9A86A]/60 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9A86A]"
+        >
+          <svg
+            viewBox="0 0 40 40"
+            className="w-9 h-9 transition-transform duration-300 ease-out"
+            style={{ transform: `rotate(${-liveCamera.heading}deg)` }}
+            aria-hidden="true"
+          >
+            <path d="M20 6 L24 20 L20 18 L16 20 Z" fill="#C9A86A" />
+            <path d="M20 34 L24 20 L20 22 L16 20 Z" fill="#6B665B" />
+            <text x="20" y="5.5" textAnchor="middle" fontSize="6" fontWeight="700" fill="#FAF8F5" fontFamily="Inter, sans-serif">
+              N
+            </text>
+          </svg>
+        </button>
 
-            <div className="h-px bg-[#C9A86A]/20" />
+        <div className="flex flex-col rounded-full bg-[#14120E]/80 backdrop-blur-md border border-white/10 p-1 shadow-[0_8px_22px_rgba(0,0,0,0.45)]">
+          {[
+            { label: 'Acercar', icon: Plus, onClick: () => adjustCamera3D({ rangeFactor: 0.78 }) },
+            { label: 'Alejar', icon: Minus, onClick: () => adjustCamera3D({ rangeFactor: 1.28 }) },
+            { label: 'Centrar en Residencias Caroní', icon: Focus, onClick: () => flyToPreset('avila') },
+          ].map(({ label, icon: Icon, onClick }) => (
+            <button
+              key={label}
+              onClick={onClick}
+              aria-label={label}
+              title={label}
+              className="w-9 h-9 grid place-items-center rounded-full text-[#EFEBE0] hover:text-white hover:bg-white/10 cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9A86A]"
+            >
+              <Icon className="w-4 h-4" />
+            </button>
+          ))}
+        </div>
 
-            {/* Puntos de Interés Arquitectónicos */}
-            <div className="flex flex-col gap-1">
-              <span className="font-meta text-[10px] text-[#C9A86A] tracking-[0.14em] uppercase font-semibold px-1 flex items-center gap-1">
-                <Eye className="w-3 h-3 text-[#C9A86A]" />
-                Puntos Clave
-              </span>
-              <div className="flex flex-col gap-1">
-                {ARCHITECTURAL_HOTSPOTS.map((spot) => (
-                  <button
-                    key={spot.id}
-                    onClick={() => flyToHotspot(spot)}
-                    className={`font-meta text-[10px] px-2.5 py-1.5 rounded-lg text-left transition-colors cursor-pointer flex items-center justify-between whitespace-nowrap ${
-                      activeHotspotId === spot.id
-                        ? 'bg-[#C9A86A]/25 text-[#FAF8F5] border border-[#C9A86A]'
-                        : 'bg-black/30 text-[#C9C4B5] border border-white/5 hover:border-[#C9A86A]/40 hover:text-white'
-                    }`}
-                  >
-                    <span className="truncate">{spot.shortLabel}</span>
-                    <ChevronRight className="w-3 h-3 text-[#C9A86A] shrink-0" />
-                  </button>
-                ))}
-              </div>
-            </div>
+        <div className="flex flex-col rounded-full bg-[#14120E]/80 backdrop-blur-md border border-white/10 p-1 shadow-[0_8px_22px_rgba(0,0,0,0.45)]">
+          {[
+            {
+              label: isOrbiting ? 'Detener giro de 360°' : 'Girar 360° alrededor del edificio',
+              icon: RotateCw,
+              active: isOrbiting,
+              spin: isOrbiting,
+              onClick: toggleOrbit360,
+            },
+            {
+              label:
+                interactionMode === 'pan'
+                  ? 'Volver a girar alrededor del edificio'
+                  : 'Explorar el vecindario libremente',
+              icon: Hand,
+              active: interactionMode === 'pan',
+              spin: false,
+              onClick: () => setInteractionMode((prev) => (prev === 'pan' ? 'orbit' : 'pan')),
+            },
+            {
+              label: mapMode === MapMode.HYBRID ? 'Ocultar nombres de calles' : 'Mostrar nombres de calles',
+              icon: Layers,
+              active: mapMode === MapMode.HYBRID,
+              spin: false,
+              onClick: () =>
+                setMapMode((prev) => (prev === MapMode.HYBRID ? MapMode.SATELLITE : MapMode.HYBRID)),
+            },
+          ].map(({ label, icon: Icon, active, spin, onClick }) => (
+            <button
+              key={label}
+              onClick={onClick}
+              aria-label={label}
+              aria-pressed={active}
+              title={label}
+              className={`w-9 h-9 grid place-items-center rounded-full cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9A86A] ${
+                active ? 'bg-[#C9A86A] text-[#0A0908]' : 'text-[#EFEBE0] hover:text-white hover:bg-white/10'
+              }`}
+            >
+              <Icon className={`w-4 h-4 ${spin ? 'animate-spin [animation-duration:3s] motion-reduce:animate-none' : ''}`} />
+            </button>
+          ))}
+        </div>
 
-            <div className="h-px bg-[#C9A86A]/20" />
-
-            {/* Control Directo de Escala Vertical Topográfica (Proximidad El Ávila) */}
-            <div className="flex flex-col gap-1.5">
-              <div className="flex items-center justify-between px-1">
-                <span className="font-meta text-[10px] text-[#C9A86A] tracking-[0.12em] uppercase font-semibold flex items-center gap-1">
-                  <Mountain className="w-3 h-3 text-[#C9A86A]" />
-                  Escala Vertical
-                </span>
-                <span className="font-mono text-[10px] tabular-nums text-[#FAF8F5] font-semibold">
-                  {calibration.verticalScale.toFixed(1)}×
-                </span>
-              </div>
-              <input
-                type="range"
-                aria-label="Escala vertical topográfica hacia El Ávila"
-                min={1.0}
-                max={3.0}
-                step={0.1}
-                value={calibration.verticalScale}
-                onChange={(e) =>
-                  setCalibration((prev) => ({ ...prev, verticalScale: Number(e.target.value) }))
-                }
-                className="w-full accent-[#C9A86A] cursor-pointer px-0.5"
-              />
-              <div className="grid grid-cols-3 gap-1">
-                {[
-                  { val: 1.0, label: '1.0×' },
-                  { val: 1.6, label: '1.6×' },
-                  { val: 2.5, label: '2.5×' },
-                ].map((opt) => (
-                  <button
-                    key={opt.val}
-                    onClick={() =>
-                      setCalibration((prev) => ({ ...prev, verticalScale: opt.val }))
-                    }
-                    className={`font-mono text-[9px] tabular-nums py-1 rounded-lg cursor-pointer transition-colors ${
-                      Math.abs(calibration.verticalScale - opt.val) < 0.05
-                        ? 'bg-[#C9A86A] text-[#0A0908] font-bold'
-                        : 'bg-black/35 text-[#C9C4B5] border border-white/5 hover:text-white'
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="h-px bg-[#C9A86A]/20" />
-
-            {/* Tipo de Capa Photorealistic 3D Tiles */}
-            <div className="flex flex-col gap-1">
-              <span className="font-meta text-[10px] text-[#C9A86A] tracking-[0.14em] uppercase font-semibold px-1 flex items-center gap-1">
-                <Layers className="w-3 h-3 text-[#C9A86A]" />
-                Capa Base 3D
-              </span>
-              <div className="grid grid-cols-2 gap-1">
-                <button
-                  onClick={() => setMapMode(MapMode.HYBRID)}
-                  className={`font-meta text-[10px] py-1 rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
-                    mapMode === MapMode.HYBRID
-                      ? 'bg-[#C9A86A] text-[#0A0908] font-bold'
-                      : 'bg-black/35 text-[#C9C4B5] border border-white/5 hover:text-white'
-                  }`}
-                >
-                  Híbrido
-                </button>
-                <button
-                  onClick={() => setMapMode(MapMode.SATELLITE)}
-                  className={`font-meta text-[10px] py-1 rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
-                    mapMode === MapMode.SATELLITE
-                      ? 'bg-[#C9A86A] text-[#0A0908] font-bold'
-                      : 'bg-black/35 text-[#C9C4B5] border border-white/5 hover:text-white'
-                  }`}
-                >
-                  Satélite
-                </button>
-              </div>
-            </div>
-
-            <div className="h-px bg-[#C9A86A]/20" />
-
-            {/* Vuelo Orbital 360° + Hito + Calibración en Obra */}
-            <div className="flex flex-col gap-1.5">
-              <button
-                onClick={toggleOrbit360}
-                className={`font-meta text-[10px] px-2.5 py-1.5 rounded-lg transition-colors flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap ${
-                  isOrbiting
-                    ? 'bg-[#C9A86A] text-[#0A0908] font-bold'
-                    : 'bg-black/35 text-[#C9C4B5] border border-white/5 hover:border-[#C9A86A]/45 hover:text-white'
-                }`}
-              >
-                <RotateCw className={`w-3 h-3 ${isOrbiting ? 'animate-spin' : ''}`} />
-                <span>{isOrbiting ? 'Detener Órbita' : 'Órbita 360°'}</span>
-              </button>
-
-              <button
-                onClick={() => setShowSitePin((prev) => !prev)}
-                className={`font-meta text-[10px] px-2.5 py-1.5 rounded-lg transition-colors flex items-center justify-between cursor-pointer whitespace-nowrap ${
-                  showSitePin
-                    ? 'bg-white/10 text-[#FAF8F5] border border-[#C9A86A]/45'
-                    : 'bg-black/35 text-[#C9C4B5] border border-white/5 hover:text-white'
-                }`}
-              >
-                <span className="flex items-center gap-1.5">
-                  <MapPin className="w-3 h-3 text-[#C9A86A]" />
-                  Marcadores 3D
-                </span>
-                <span className="font-mono text-[9px] text-[#C9A86A]">
-                  {showSitePin ? 'ON' : 'OFF'}
-                </span>
-              </button>
-
-              <button
-                onClick={() => setIsCalibrationOpen((prev) => !prev)}
-                className={`font-meta text-[10px] px-2.5 py-1.5 rounded-lg transition-colors flex items-center justify-between cursor-pointer whitespace-nowrap ${
-                  isCalibrationOpen
-                    ? 'bg-[#C9A86A] text-[#0A0908] font-bold'
-                    : 'bg-black/35 text-[#C9C4B5] border border-white/5 hover:border-[#C9A86A]/45 hover:text-white'
-                }`}
-              >
-                <span className="flex items-center gap-1.5">
-                  <SlidersHorizontal className="w-3 h-3" />
-                  Ajustar en Obra
-                </span>
-              </button>
-            </div>
+        {canCalibrate && (
+          <div className="flex flex-col rounded-full bg-[#14120E]/80 backdrop-blur-md border border-dashed border-[#C9A86A]/50 p-1">
+            <button
+              onClick={() => setIsCalibrationOpen((prev) => !prev)}
+              aria-label="Ajustar posición de la maqueta en obra (solo calibración)"
+              aria-pressed={isCalibrationOpen}
+              title="Ajustar en obra (solo calibración)"
+              className={`w-9 h-9 grid place-items-center rounded-full cursor-pointer transition-colors ${
+                isCalibrationOpen ? 'bg-[#C9A86A] text-[#0A0908]' : 'text-[#C9A86A] hover:bg-white/10'
+              }`}
+            >
+              <SlidersHorizontal className="w-4 h-4" />
+            </button>
+            <button
+              onClick={() => persistLiveMapsState(true)}
+              aria-label="Guardar cámara y posición actuales (solo calibración)"
+              title={savedHereFeedback ? `Guardado${lastSavedTime ? ` · ${lastSavedTime}` : ''}` : 'Guardar cámara (solo calibración)'}
+              className={`w-9 h-9 grid place-items-center rounded-full cursor-pointer transition-colors ${
+                savedHereFeedback ? 'bg-emerald-600 text-white' : 'text-[#C9A86A] hover:bg-white/10'
+              }`}
+            >
+              {savedHereFeedback ? <Check className="w-4 h-4" /> : <BookmarkCheck className="w-4 h-4" />}
+            </button>
           </div>
+        )}
+      </div>
+
+      {/* Pista de primer uso: cómo moverse por el terreno */}
+      {showGestureHint && interactionMode === 'orbit' && !isTourActive && (
+        <div
+          role="status"
+          className="maps3d-hint absolute left-1/2 -translate-x-1/2 bottom-[112px] sm:bottom-[120px] z-30 pointer-events-auto flex items-center gap-2.5 rounded-full bg-[#14120E]/88 backdrop-blur-md border border-white/10 pl-4 pr-1 py-1 text-[13px] text-[#EFEBE0] shadow-[0_10px_28px_rgba(0,0,0,0.5)] whitespace-nowrap"
+        >
+          <Hand className="w-4 h-4 text-[#C9A86A] shrink-0" aria-hidden="true" />
+          <span>
+            {isCoarsePointer
+              ? 'Desliza para girar · usa + y − para acercar'
+              : 'Arrastra para girar · rueda para acercar'}
+          </span>
+          <button
+            onClick={dismissGestureHint}
+            aria-label="Cerrar sugerencia"
+            className="w-8 h-8 grid place-items-center rounded-full text-[#C9C4B5] hover:text-white hover:bg-white/10 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9A86A]"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
         </div>
       )}
 
-      {/* Tarjeta de Corte Topográfico Real (Altamira -> Parque Nacional El Ávila) */}
-      <div className="hidden lg:block absolute bottom-20 right-4 z-30 pointer-events-auto w-[268px]">
-        <div className="bg-[#14120E]/88 backdrop-blur-xl border border-[#C9A86A]/30 rounded-2xl p-3 shadow-[0_18px_46px_rgba(0,0,0,0.72)] text-[#FAF8F5]">
-          <div className="flex items-center justify-between gap-2 mb-1.5">
-            <span className="font-meta text-[9.5px] tracking-[0.14em] uppercase text-[#C9A86A] font-semibold flex items-center gap-1.5">
-              <Mountain className="w-3 h-3 text-[#C9A86A]" />
-              Perfil Topográfico · El Ávila
-            </span>
-            <span className="font-mono text-[9px] tabular-nums text-[#C9C4B5]">
-              Z ×{calibration.verticalScale.toFixed(1)}
-            </span>
-          </div>
+      {/* Barra inferior: recorrido aéreo, encuadres y puntos clave.
+          Deja libre la franja inferior donde Google Maps exige mostrar su logotipo y atribución. */}
+      <div className="absolute inset-x-0 bottom-0 z-30 pointer-events-none flex items-end px-3 pb-12 sm:px-6 sm:pb-12">
+        <nav
+          aria-label="Encuadres del terreno"
+          className="maps3d-scenes pointer-events-auto flex items-center gap-2 min-w-0 overflow-x-auto no-scrollbar"
+        >
+          <button
+            onClick={toggleCinematicTour}
+            aria-pressed={isTourActive}
+            className={`shrink-0 h-10 pl-3.5 pr-4 rounded-full font-meta text-[10.5px] font-bold flex items-center gap-2 cursor-pointer transition-colors shadow-[0_8px_22px_rgba(0,0,0,0.45)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FAF8F5] ${
+              isTourActive
+                ? 'bg-[#FAF8F5] text-[#14120E]'
+                : 'bg-[#C9A86A] text-[#0A0908] hover:bg-[#D8BA7E]'
+            }`}
+          >
+            {isTourActive ? (
+              <Square className="w-3 h-3 fill-current" aria-hidden="true" />
+            ) : (
+              <Play className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
+            )}
+            <span>{isTourActive ? 'Detener recorrido' : 'Recorrido aéreo'}</span>
+          </button>
+
+          <span className="shrink-0 w-px h-6 bg-white/15 mx-1" aria-hidden="true" />
+
+          {(
+            [
+              { id: 'avila', label: 'El Ávila' },
+              { id: 'street', label: 'Fachada' },
+              { id: 'penthouse', label: 'Penthouse' },
+              { id: 'aerial', label: 'Aérea' },
+              { id: 'ridge', label: 'Corredor' },
+              { id: 'top', label: 'Planta' },
+            ] as const
+          ).map((preset) => {
+            const isActive =
+              activePreset === preset.id && !isOrbiting && !activeHotspotId && !isTourActive;
+            return (
+              <button
+                key={preset.id}
+                onClick={() => flyToPreset(preset.id)}
+                aria-pressed={isActive}
+                className={`shrink-0 h-10 px-4 rounded-full text-[13px] cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9A86A] ${
+                  isActive
+                    ? 'bg-[#FAF8F5] text-[#14120E] font-semibold'
+                    : 'bg-[#14120E]/75 backdrop-blur-md border border-white/15 text-[#EFEBE0] hover:text-white hover:border-white/35'
+                }`}
+              >
+                {preset.label}
+              </button>
+            );
+          })}
+
+          <span className="shrink-0 w-px h-6 bg-white/15 mx-1" aria-hidden="true" />
+
+          {ARCHITECTURAL_HOTSPOTS.map((spot) => {
+            const isActive = activeHotspotId === spot.id;
+            return (
+              <button
+                key={spot.id}
+                onClick={() => flyToHotspot(spot)}
+                aria-pressed={isActive}
+                className={`shrink-0 h-10 pl-3 pr-4 rounded-full text-[13px] flex items-center gap-1.5 cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9A86A] ${
+                  isActive
+                    ? 'bg-[#C9A86A] text-[#0A0908] font-semibold'
+                    : 'bg-[#14120E]/75 backdrop-blur-md border border-white/15 text-[#EFEBE0] hover:text-white hover:border-white/35'
+                }`}
+              >
+                <MapPin className={`w-3.5 h-3.5 ${isActive ? '' : 'text-[#C9A86A]'}`} aria-hidden="true" />
+                {spot.shortLabel}
+              </button>
+            );
+          })}
+        </nav>
+      </div>
+
+      {/* Perfil topográfico real: Altamira → Parque Nacional El Ávila.
+          Ocupa la esquina superior derecha y cede el sitio a la ficha del recorrido o del punto activo. */}
+      {!(activeTourStop || activeHotspot) && !isCalibrationOpen && (
+        <figure className="hidden lg:block absolute top-6 right-[76px] z-30 pointer-events-auto w-[272px] bg-[#14120E]/80 backdrop-blur-md border border-white/10 rounded-2xl px-4 pt-3 pb-3.5 shadow-[0_12px_32px_rgba(0,0,0,0.5)] text-[#FAF8F5]">
+          <figcaption className="flex items-baseline justify-between gap-2">
+            <span className="font-display text-base leading-none">Hacia El Ávila</span>
+            <span className="font-mono text-[10px] tabular-nums text-[#C9C4B5]">3,6 km al norte</span>
+          </figcaption>
 
           {siteLocation.topography && elevationSvgPaths ? (
             <>
               <svg
                 viewBox={`0 0 ${elevationSvgPaths.width} ${elevationSvgPaths.height}`}
-                className="w-full h-[58px] overflow-visible"
+                className="w-full h-[54px] mt-2 overflow-visible"
                 role="img"
-                aria-label="Perfil topográfico real desde Residencias Caroní en Altamira hacia el Parque Nacional El Ávila"
+                aria-label={`Perfil topográfico: de ${Math.round(siteLocation.topography.parcelElevationMeters)} m en la parcela a ${Math.round(siteLocation.topography.avilaMaxElevationMeters)} m en El Ávila`}
               >
                 <defs>
                   <linearGradient id="avilaTopoFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#C9A86A" stopOpacity="0.45" />
-                    <stop offset="100%" stopColor="#C9A86A" stopOpacity="0.04" />
+                    <stop offset="0%" stopColor="#C9A86A" stopOpacity="0.4" />
+                    <stop offset="100%" stopColor="#C9A86A" stopOpacity="0" />
                   </linearGradient>
                 </defs>
                 <path d={elevationSvgPaths.areaD} fill="url(#avilaTopoFill)" />
@@ -2210,199 +2266,37 @@ export const GoogleMaps3DSiteView: React.FC<GoogleMaps3DSiteViewProps> = ({
                   d={elevationSvgPaths.lineD}
                   fill="none"
                   stroke="#C9A86A"
-                  strokeWidth="1.75"
+                  strokeWidth="1.5"
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 />
               </svg>
 
-              <div className="grid grid-cols-3 gap-1.5 pt-1.5 border-t border-[#C9A86A]/20 font-mono text-[9px] tabular-nums">
+              <dl className="grid grid-cols-3 gap-2 mt-2.5 font-mono text-[11px] tabular-nums">
                 <div>
-                  <div className="text-[#C9C4B5]/70">Parcela</div>
-                  <div className="text-[#FAF8F5] font-semibold">
-                    {Math.round(siteLocation.topography.parcelElevationMeters)} m
-                  </div>
+                  <dt className="text-[10px] text-[#A8A293]">Parcela</dt>
+                  <dd className="text-[#FAF8F5]">{Math.round(siteLocation.topography.parcelElevationMeters)} m</dd>
                 </div>
                 <div>
-                  <div className="text-[#C9C4B5]/70">Desnivel N</div>
-                  <div className="text-[#C9A86A] font-semibold">
-                    +{Math.round(siteLocation.topography.netRiseMeters)} m
-                  </div>
+                  <dt className="text-[10px] text-[#A8A293]">Desnivel</dt>
+                  <dd className="text-[#E6D6B3]">+{Math.round(siteLocation.topography.netRiseMeters)} m</dd>
                 </div>
                 <div className="text-right">
-                  <div className="text-[#C9C4B5]/70">Pendiente</div>
-                  <div className="text-emerald-300 font-semibold">
-                    {siteLocation.topography.averageSlopePercent.toFixed(1)}%
-                  </div>
+                  <dt className="text-[10px] text-[#A8A293]">Pendiente</dt>
+                  <dd className="text-[#FAF8F5]">{siteLocation.topography.averageSlopePercent.toFixed(1)}%</dd>
                 </div>
-              </div>
+              </dl>
             </>
           ) : (
-            <div className="py-2 text-[10px] text-[#C9C4B5] leading-relaxed">
-              {isLoadingTopography
-                ? 'Sincronizando cotas reales de elevación hacia Parque Nacional El Ávila...'
-                : `Parcela calibrada (${realWorldMetrics.parcelAreaM2} m², fachada ${realWorldMetrics.facadeWidthM} m) sobre Photorealistic 3D Tiles en Altamira.`}
-            </div>
+            <p className="mt-2 text-xs text-[#C9C4B5] leading-relaxed">
+              {isLoadingTopography ? 'Consultando las cotas del terreno…' : 'Perfil topográfico no disponible.'}
+            </p>
           )}
-        </div>
-      </div>
-
-      {/* Consola Flotante Inferior de Dirección de Cámara 3D (Visible en móvil y escritorio) */}
-      <div className="flex absolute bottom-3 sm:bottom-4 left-1/2 -translate-x-1/2 z-30 pointer-events-auto items-center gap-1.5 bg-[#14120E]/92 backdrop-blur-xl border border-[#C9A86A]/35 rounded-2xl px-2.5 py-1.5 shadow-[0_14px_38px_rgba(0,0,0,0.78)] text-[#FAF8F5] max-w-[calc(100%-16px)] overflow-x-auto no-scrollbar">
-        {/* Selector de Interacción: Órbita 3D Directa vs Desplazar Mapa */}
-        <div className="flex items-center p-0.5 rounded-xl bg-black/50 border border-white/10 shrink-0">
-          <button
-            onClick={() => setInteractionMode('orbit')}
-            title="Arrastrar gira 360° e inclina en 3D directamente alrededor de la obra"
-            className={`font-meta text-[10px] px-2.5 py-1 rounded-lg flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap ${
-              interactionMode === 'orbit'
-                ? 'bg-[#C9A86A] text-[#0A0908] font-bold'
-                : 'text-[#C9C4B5] hover:text-white'
-            }`}
-          >
-            <Orbit className="w-3 h-3" />
-            <span>Órbita 3D</span>
-          </button>
-          <button
-            onClick={() => setInteractionMode('pan')}
-            title="Navegación nativa de Google Maps (arrastrar desplaza, Shift+arrastrar o clic derecho inclina)"
-            className={`font-meta text-[10px] px-2.5 py-1 rounded-lg flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap ${
-              interactionMode === 'pan'
-                ? 'bg-[#C9A86A] text-[#0A0908] font-bold'
-                : 'text-[#C9C4B5] hover:text-white'
-            }`}
-          >
-            <Hand className="w-3 h-3" />
-            <span>Explorar</span>
-          </button>
-        </div>
-
-        <span className="w-px h-5 bg-[#C9A86A]/25 shrink-0" />
-
-        {/* Deslizador Continuo de Inclinación 3D (0° Planta <-> 80° Perspectiva 3D) */}
-        <div className="flex items-center gap-1.5 px-1 shrink-0">
-          <button
-            onClick={() => adjustCamera3D({ absoluteTilt: 0 })}
-            title="Vista Cenital (0°)"
-            className={`font-mono text-[9.5px] px-1.5 py-1 rounded-lg cursor-pointer transition-colors whitespace-nowrap ${
-              liveCamera.tilt <= 10
-                ? 'bg-[#C9A86A] text-[#0A0908] font-bold'
-                : 'text-[#C9C4B5] hover:text-white'
-            }`}
-          >
-            Planta
-          </button>
-          <input
-            type="range"
-            aria-label="Inclinación de cámara 3D de 0 a 80 grados"
-            min={0}
-            max={80}
-            step={1}
-            value={liveCamera.tilt}
-            onChange={(e) => setCameraTiltImmediate(Number(e.target.value))}
-            className="w-20 sm:w-28 accent-[#C9A86A] cursor-pointer"
-          />
-          <button
-            onClick={() => adjustCamera3D({ absoluteTilt: 68 })}
-            title="Perspectiva Arquitectónica 3D (68°)"
-            className={`font-mono text-[9.5px] tabular-nums px-1.5 py-1 rounded-lg cursor-pointer transition-colors whitespace-nowrap ${
-              liveCamera.tilt >= 45
-                ? 'bg-[#C9A86A] text-[#0A0908] font-bold'
-                : 'text-[#C9C4B5] hover:text-white'
-            }`}
-          >
-            3D · {liveCamera.tilt}°
-          </button>
-        </div>
-
-        <span className="hidden sm:block w-px h-5 bg-[#C9A86A]/25 shrink-0" />
-
-        {/* Rotación Rápida */}
-        <div className="hidden sm:flex items-center gap-1 shrink-0">
-          <button
-            onClick={() => adjustCamera3D({ headingDelta: -45 })}
-            title="Rotar cámara 3D a la izquierda (-45°)"
-            aria-label="Rotar cámara 3D 45 grados a la izquierda"
-            className="font-mono text-[10px] px-2 py-1 rounded-lg bg-black/40 border border-white/10 hover:border-[#C9A86A]/55 text-[#EFEBE0] flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap"
-          >
-            <RotateCcw className="w-3 h-3 text-[#C9A86A]" />
-            <span>-45°</span>
-          </button>
-          <button
-            onClick={() => adjustCamera3D({ absoluteHeading: 0 })}
-            title="Alinear cámara hacia el Norte (El Ávila)"
-            aria-label="Alinear cámara hacia el Norte"
-            className="font-meta text-[10px] px-2 py-1 rounded-lg bg-black/40 border border-white/10 hover:border-[#C9A86A]/55 text-[#C9A86A] font-bold cursor-pointer transition-colors whitespace-nowrap"
-          >
-            N
-          </button>
-          <button
-            onClick={() => adjustCamera3D({ headingDelta: 45 })}
-            title="Rotar cámara 3D a la derecha (+45°)"
-            aria-label="Rotar cámara 3D 45 grados a la derecha"
-            className="font-mono text-[10px] px-2 py-1 rounded-lg bg-black/40 border border-white/10 hover:border-[#C9A86A]/55 text-[#EFEBE0] flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap"
-          >
-            <span>+45°</span>
-            <RotateCw className="w-3 h-3 text-[#C9A86A]" />
-          </button>
-        </div>
-
-        <span className="w-px h-5 bg-[#C9A86A]/25 shrink-0" />
-
-        {/* Zoom + Enfocar + Guardar Aquí */}
-        <div className="flex items-center gap-1 shrink-0">
-          <button
-            onClick={() => adjustCamera3D({ rangeFactor: 0.78 })}
-            title="Acercar cámara"
-            aria-label="Acercar cámara"
-            className="p-1.5 rounded-lg bg-black/40 border border-white/10 hover:border-[#C9A86A]/55 text-[#EFEBE0] cursor-pointer transition-colors"
-          >
-            <Plus className="w-3 h-3 text-[#C9A86A]" />
-          </button>
-          <button
-            onClick={() => adjustCamera3D({ rangeFactor: 1.28 })}
-            title="Alejar cámara"
-            aria-label="Alejar cámara"
-            className="p-1.5 rounded-lg bg-black/40 border border-white/10 hover:border-[#C9A86A]/55 text-[#EFEBE0] cursor-pointer transition-colors"
-          >
-            <Minus className="w-3 h-3 text-[#C9A86A]" />
-          </button>
-          <button
-            onClick={() => flyToPreset('avila')}
-            title="Centrar vista 3D sobre Residencias Caroní"
-            aria-label="Enfocar Residencias Caroní en 3D"
-            className="font-meta text-[10px] px-2.5 py-1 rounded-lg bg-black/45 border border-white/15 text-[#FAF8F5] hover:border-[#C9A86A]/55 flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap"
-          >
-            <Focus className="w-3 h-3 text-[#C9A86A]" />
-            <span>Enfocar</span>
-          </button>
-          <button
-            onClick={() => persistLiveMapsState(true)}
-            title="Guardar exactamente esta cámara y posición de la maqueta para retomar aquí al volver"
-            aria-label="Guardar posición actual en Google Maps 3D"
-            className={`font-meta text-[10px] px-2.5 py-1 rounded-lg flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap ${
-              savedHereFeedback
-                ? 'bg-emerald-600 text-white font-bold'
-                : 'bg-[#C9A86A]/20 border border-[#C9A86A]/55 text-[#FAF8F5] hover:bg-[#C9A86A]/35'
-            }`}
-          >
-            {savedHereFeedback ? (
-              <>
-                <Check className="w-3 h-3" />
-                <span>Guardado{lastSavedTime ? ` · ${lastSavedTime}` : ''}</span>
-              </>
-            ) : (
-              <>
-                <BookmarkCheck className="w-3 h-3 text-[#C9A86A]" />
-                <span>Guardar</span>
-              </>
-            )}
-          </button>
-        </div>
-      </div>
+        </figure>
+      )}
 
       {/* Panel Desplegable de Calibración Topográfica, Desplazamiento & Rotación 360° */}
-      {isCalibrationOpen && (
+      {canCalibrate && isCalibrationOpen && (
         <div className="absolute top-3 right-3 sm:top-4 sm:right-4 z-30 w-[292px] sm:w-[324px] bg-[#14120E]/95 backdrop-blur-xl border border-[#C9A86A]/45 rounded-2xl p-3.5 shadow-[0_24px_60px_rgba(0,0,0,0.85)] text-[#FAF8F5] max-h-[84vh] overflow-y-auto no-scrollbar">
           <div className="flex items-center justify-between border-b border-[#C9A86A]/20 pb-2 mb-3">
             <div>
@@ -2427,6 +2321,30 @@ export const GoogleMaps3DSiteView: React.FC<GoogleMaps3DSiteViewProps> = ({
           </div>
 
           <div className="space-y-3.5 text-[11px]">
+            {/* Escala vertical topográfica (exageración del relieve hacia El Ávila) */}
+            <div className="mb-3 flex flex-col gap-1.5">
+              <div className="flex items-center justify-between">
+                <span className="font-meta text-[10px] text-[#C9A86A] tracking-[0.12em] uppercase font-semibold">
+                  Escala vertical
+                </span>
+                <span className="font-mono text-[10px] tabular-nums text-[#FAF8F5]">
+                  {calibration.verticalScale.toFixed(1)}×
+                </span>
+              </div>
+              <input
+                type="range"
+                aria-label="Escala vertical topográfica"
+                min={1.0}
+                max={3.0}
+                step={0.1}
+                value={calibration.verticalScale}
+                onChange={(e) =>
+                  setCalibration((prev) => ({ ...prev, verticalScale: Number(e.target.value) }))
+                }
+                className="w-full accent-[#C9A86A] cursor-pointer"
+              />
+            </div>
+
             {/* Acciones rápidas: Clic cenital + Enfocar cámara */}
             <div className="grid grid-cols-[1fr_auto] gap-1.5">
               <button
@@ -3018,10 +2936,10 @@ export const GoogleMaps3DSiteView: React.FC<GoogleMaps3DSiteViewProps> = ({
                 />
                 <div className="grid grid-cols-4 gap-1">
                   {[
-                    { val: 0.62, label: '655m²' },
-                    { val: 0.74, label: '933m²' },
-                    { val: 0.85, label: '1232m²' },
-                    { val: 1.0, label: '1.0×' },
+                    { val: 0.74, label: '0.74× ant.' },
+                    { val: 0.85, label: '0.85×' },
+                    { val: 0.92, label: '0.92×' },
+                    { val: 1.0, label: '1:1 real' },
                   ].map((opt) => (
                     <button
                       key={opt.val}

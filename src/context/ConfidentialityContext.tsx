@@ -63,8 +63,6 @@ export const ConfidentialityProvider: React.FC<{ children: React.ReactNode }> = 
     setIsAuthModalOpen(false);
   };
 
-  const LOCAL_VALID_CODES = ['ANIL-2026', 'CARONI-VIII', 'LANCARA', 'PATRIMONIAL', 'VIP-CARONI'];
-
   const applyAccreditation = (name: string, normalizedCode: string, org?: string, accessToken?: string) => {
     const creds: InvestorCredentials = {
       holderName: name.trim() || 'Comprador Acreditado',
@@ -91,9 +89,10 @@ export const ConfidentialityProvider: React.FC<{ children: React.ReactNode }> = 
 
   const authenticate = async (name: string, code: string, org?: string): Promise<boolean> => {
     const normalizedCode = String(code || '').trim().toUpperCase();
-    const isLocallyValid =
-      LOCAL_VALID_CODES.includes(normalizedCode) || /^RCAR-[A-Z0-9]{4,12}$/.test(normalizedCode);
+    if (!normalizedCode) return false;
 
+    // El servidor es la única autoridad: los códigos válidos viven en ACCESS_CODES
+    // y nunca en el bundle del cliente. Sin respuesta 2xx del servidor no hay acceso.
     try {
       const response = await fetch('/api/verify-code', {
         method: 'POST',
@@ -108,19 +107,9 @@ export const ConfidentialityProvider: React.FC<{ children: React.ReactNode }> = 
           return true;
         }
       }
-
-      if (isLocallyValid) {
-        applyAccreditation(name, normalizedCode, org);
-        return true;
-      }
-
       return false;
     } catch {
-      // Silent offline/network recovery: validate against local institutional code pattern
-      if (isLocallyValid) {
-        applyAccreditation(name, normalizedCode, org);
-        return true;
-      }
+      // Sin red no es posible verificar el código: se rechaza (falla cerrado)
       return false;
     }
   };

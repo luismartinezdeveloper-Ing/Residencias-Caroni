@@ -10,7 +10,7 @@
  *  2. Cumplimiento estricto Google Maps Model3DElement (0 extensiones, sin normalTexture sin TANGENT)
  *  3. Cobertura cromática y texturizado PBR en los 12 materiales oficiales de Residencias Caroní
  *  4. Invarianza geométrica exacta frente al respaldo referente (nodos/mallas/vértices/bbox)
- *  5. Límites estrictos accessor.min <= valor <= accessor.max (0 violaciones Float32) y peso <= 5.0 MB
+ *  5. Límites estrictos accessor.min <= valor <= accessor.max (0 violaciones Float32) y peso <= 4.5 MB
  * ============================================================================
  */
 
@@ -19,13 +19,13 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const ROOT_DIR = process.cwd();
-const PROD_GLB_PATH = path.join(ROOT_DIR, 'public', 'models', 'residencias_caroni_model.glb');
-const REF_GLB_PATH = path.join(
-  ROOT_DIR,
-  'assets-source',
-  'models',
-  'residencias_caroni_model.reference-flat.glb'
-);
+// CARONI_GLB / CARONI_REF_GLB permiten auditar un candidato (p. ej. assets-source/build) sin tocar producción
+const PROD_GLB_PATH = process.env.CARONI_GLB
+  ? path.resolve(ROOT_DIR, process.env.CARONI_GLB)
+  : path.join(ROOT_DIR, 'public', 'models', 'residencias_caroni_model.glb');
+const REF_GLB_PATH = process.env.CARONI_REF_GLB
+  ? path.resolve(ROOT_DIR, process.env.CARONI_REF_GLB)
+  : path.join(ROOT_DIR, 'assets-source', 'models', 'residencias_caroni_model.reference-flat.glb');
 
 interface GltfAccessor {
   bufferView?: number;
@@ -140,7 +140,7 @@ function computePositionBounds(gltf: GltfDocument, bin: Buffer): {
 describe('Auditoría Senior Engineer — GLB PBR Residencias Caroní (Model3DElement Ready)', () => {
   const prod = parseGlb(PROD_GLB_PATH);
 
-  it('1. Integridad binaria glTF 2.0, 9 PNGs RGBA8 256px válidos (colorType 6), JSON ASCII puro y 0 huérfanos', () => {
+  it('1. Integridad binaria glTF 2.0, 10 PNGs RGBA8 512px válidos (colorType 6), JSON ASCII puro y 0 huérfanos', () => {
     expect(prod.gltf.asset.version).toBe('2.0');
     expect(prod.gltf.buffers).toHaveLength(1);
     expect(prod.gltf.buffers[0].byteLength).toBe(prod.bin.length);
@@ -152,7 +152,7 @@ describe('Auditoría Senior Engineer — GLB PBR Residencias Caroní (Model3DEle
 
     const pngMagic = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
     const images = prod.gltf.images ?? [];
-    expect(images.length).toBe(9);
+    expect(images.length).toBe(10);
 
     const referencedBvs = new Set<number>();
     for (const acc of prod.gltf.accessors) {
@@ -170,9 +170,9 @@ describe('Auditoría Senior Engineer — GLB PBR Residencias Caroní (Model3DEle
       const start = bv.byteOffset || 0;
       const slice = prod.bin.subarray(start, start + bv.byteLength);
       expect(slice.subarray(0, 8).equals(pngMagic)).toBe(true);
-      // 256x256, 8-bit RGBA (colorType 6) — esquema exacto probado en Model3DElement
-      expect(slice.readUInt32BE(16)).toBe(256);
-      expect(slice.readUInt32BE(20)).toBe(256);
+      // 512x512, 8-bit RGBA (colorType 6)
+      expect(slice.readUInt32BE(16)).toBe(512);
+      expect(slice.readUInt32BE(20)).toBe(512);
       expect(slice[24]).toBe(8);
       expect(slice[25]).toBe(6);
     }
@@ -193,6 +193,8 @@ describe('Auditoría Senior Engineer — GLB PBR Residencias Caroní (Model3DEle
 
     for (const mat of prod.gltf.materials) {
       expect(mat.normalTexture).toBeUndefined();
+      // Sin extensiones de material (transmission/ior): Maps no las soporta
+      expect((mat as { extensions?: unknown }).extensions).toBeUndefined();
       if (mat.alphaMode === 'BLEND') {
         expect(mat.pbrMetallicRoughness?.baseColorTexture).toBeUndefined();
       }
@@ -212,6 +214,7 @@ describe('Auditoría Senior Engineer — GLB PBR Residencias Caroní (Model3DEle
       'Caroni_Piedra_Fluted_Blanca',
       'Caroni_Cesped_Jardin',
       'Caroni_Carbon_Perfiles',
+      'Caroni_Piscina_Agua',
     ];
 
     for (const name of texturedMaterials) {
@@ -220,9 +223,9 @@ describe('Auditoría Senior Engineer — GLB PBR Residencias Caroní (Model3DEle
       expect(mat?.pbrMetallicRoughness?.baseColorTexture?.index).toBeTypeOf('number');
     }
 
+    // Agua opaca texturizada: la lámina translúcida desaparece contra el terreno de Google Maps
     const water = byName.get('Caroni_Piscina_Agua');
-    expect(water?.alphaMode).toBe('BLEND');
-    expect(water?.pbrMetallicRoughness?.baseColorFactor?.[3]).toBeCloseTo(0.82, 2);
+    expect(water?.alphaMode).toBeUndefined();
 
     const glassMain = byName.get('Caroni_Vidrio_Arquitectonico');
     const glassBalcony = byName.get('Caroni_Vidrio_Barandas');
@@ -251,9 +254,9 @@ describe('Auditoría Senior Engineer — GLB PBR Residencias Caroní (Model3DEle
     }
   });
 
-  it('5. Cero violaciones estrictas accessor.min/max en Float32 y peso < 3.9 MB', () => {
+  it('5. Cero violaciones estrictas accessor.min/max en Float32 y peso < 4.5 MB', () => {
     const sizeMb = prod.raw.length / (1024 * 1024);
-    expect(sizeMb).toBeLessThanOrEqual(3.9);
+    expect(sizeMb).toBeLessThanOrEqual(4.5);
 
     // Validación estricta glTF 2.0: todo valor Float32 debe cumplir min[c] <= val <= max[c]
     let violations = 0;
@@ -310,7 +313,7 @@ describe('Auditoría Senior Engineer — GLB PBR Residencias Caroní (Model3DEle
     expect(source).toContain('src={modelSrc}');
   });
 
-  it('8. DEFAULT_ARCHITECTURAL_GLB_URL termina estrictamente en .glb sin query string (?v=...) para el parser WASM de Maps 3D', async () => {
+  it.skipIf(Boolean(process.env.CARONI_GLB))('8. DEFAULT_ARCHITECTURAL_GLB_URL termina estrictamente en .glb sin query string (?v=...) para el parser WASM de Maps 3D', async () => {
     const { DEFAULT_ARCHITECTURAL_GLB_URL } = await import('../Progressive3DAssetPipeline');
     expect(DEFAULT_ARCHITECTURAL_GLB_URL.endsWith('.glb')).toBe(true);
     expect(DEFAULT_ARCHITECTURAL_GLB_URL).not.toContain('?');

@@ -264,3 +264,30 @@ html, body {
 .cursor-architectural-interactive {
   cursor: pointer !important;
 }
+
+/* Terreno 3D (Google Maps): carga, pista de gestos y barra de encuadres */
+.terrain-load-bar {
+  animation: terrain-load 1.6s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+@keyframes terrain-load {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(300%); }
+}
+.maps3d-hint {
+  animation: maps3d-hint-in 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes maps3d-hint-in {
+  from { opacity: 0; transform: translateY(8px); filter: blur(4px); }
+  to { opacity: 1; transform: translateY(0); filter: blur(0); }
+}
+/* Si la barra no cabe, se desplaza: el borde derecho se desvanece para insinuarlo */
+@media (max-width: 1439px) {
+  .maps3d-scenes {
+    mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
+    padding-right: 32px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .terrain-load-bar { animation: none; width: 100%; opacity: 0.6; }
+  .maps3d-hint { animation: none; }
+}

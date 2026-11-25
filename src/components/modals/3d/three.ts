@@ -6,6 +6,7 @@
  */
 export {
   ACESFilmicToneMapping,
+  AgXToneMapping,
   AdditiveBlending,
   AmbientLight,
   Box3,
@@ -14,6 +15,7 @@ export {
   BufferGeometry,
   Cache,
   CanvasTexture,
+  CircleGeometry,
   ClampToEdgeWrapping,
   Color,
   CompressedTexture,
@@ -29,6 +31,8 @@ export {
   FogExp2,
   Group,
   HemisphereLight,
+  IcosahedronGeometry,
+  InstancedMesh,
   Line,
   LineBasicMaterial,
   LineDashedMaterial,
@@ -38,6 +42,8 @@ export {
   Material,
   MathUtils,
   Mesh,
+  Quaternion,
+  Matrix4,
   MeshBasicMaterial,
   MeshPhysicalMaterial,
   MeshStandardMaterial,
@@ -64,4 +70,4 @@ export {
   WebGLRenderer,
 } from 'three';
 
-export type { Object3D } from 'three';
+export type { IUniform, Object3D } from 'three';

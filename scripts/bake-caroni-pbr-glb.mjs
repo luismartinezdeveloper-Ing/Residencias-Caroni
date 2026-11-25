@@ -199,10 +199,10 @@ function encodeRgbaPngFromRgb(width, height, rgb, quantStep = 2, alphaByte = 255
   let outH = height;
   let srcRgb = rgb;
 
-  // Supersampling 2x2 anti-aliasing: 512x512 -> 256x256 nítido y libre de moiré en Maps 3D
-  if (width === 512 && height === 512) {
-    outW = 256;
-    outH = 256;
+  // Supersampling 2x2 anti-aliasing sólo para fuentes de 1024 px; las de 512 px se guardan tal cual
+  if (width === 1024 && height === 1024) {
+    outW = 512;
+    outH = 512;
     const down = new Uint8Array(outW * outH * 3);
     for (let y = 0; y < outH; y++) {
       const sy = y * 2;
@@ -320,10 +320,14 @@ function generateConcreteAlbedo(size = 512) {
       const pIdx = row * panelCols + col;
       const mottle = sampleFbm(octaves, u, v) - 0.5;
       const fine = samplePeriodicNoise(grainNoise, u, v) - 0.5;
+      // Chorreado de lluvia: vetas verticales que se desvanecen al bajar desde cada junta
+      const streakCol = samplePeriodicNoise(grainNoise, u * 0.5, 0.37) - 0.5;
+      const rain = Math.max(0, streakCol) * (1 - localV) * 34;
 
-      let r = 205 + panelTone[pIdx] + mottle * 26 + fine * 10;
-      let g = 201 + panelTone[pIdx] * 0.96 + mottle * 25 + fine * 10;
-      let b = 192 + panelTone[pIdx] * 0.9 + mottle * 23 + fine * 9;
+      // concreto visto gris medio (renders oficiales), no blanco
+      let r = 178 + panelTone[pIdx] + mottle * 26 + fine * 10 - rain;
+      let g = 176 + panelTone[pIdx] * 0.96 + mottle * 25 + fine * 10 - rain * 0.97;
+      let b = 170 + panelTone[pIdx] * 0.9 + mottle * 23 + fine * 9 - rain * 0.92;
       let h = 0.56 + mottle * 0.14 + fine * 0.06;
 
       // Junta arquitectónica de formaleta con micro-AO horneado
@@ -449,10 +453,23 @@ function generateCortenAlbedo(size = 512) {
       const patina = sampleFbm(patinaOctaves, u * 1.5, v * 0.5) - 0.5;
       const verticalBrush = samplePeriodicNoise(brushNoise, u * 2.0, v * 0.25) - 0.5;
 
-      const r = 180 + patina * 36 + verticalBrush * 18;
-      const g = 93 + patina * 25 + verticalBrush * 11;
-      const b = 56 + patina * 16 + verticalBrush * 8;
-      const h = 0.52 + patina * 0.16 + verticalBrush * 0.15;
+      // 8 lamas verticales por tramo: cara redondeada, canto en sombra y holgura oscura
+      const slatF = u * 8;
+      const slatLocal = slatF - Math.floor(slatF);
+      const slatTone = ((Math.floor(slatF) * 7919) % 13) - 6;
+      const face = Math.sin(slatLocal * Math.PI);
+      const gap = slatLocal < 0.07 || slatLocal > 0.93;
+      const shade = 0.78 + face * 0.28;
+
+      let r = (160 + slatTone + patina * 40 + verticalBrush * 16) * shade;
+      let g = (84 + slatTone * 0.6 + patina * 26 + verticalBrush * 10) * shade;
+      let b = (50 + slatTone * 0.35 + patina * 16 + verticalBrush * 7) * shade;
+      if (gap) {
+        r *= 0.32;
+        g *= 0.3;
+        b *= 0.3;
+      }
+      const h = gap ? 0.08 : 0.42 + face * 0.4 + patina * 0.08;
 
       const idx = y * size + x;
       const p3 = idx * 3;
@@ -616,19 +633,20 @@ function generateFoliageAlbedo(size = 512) {
 
   for (let i = 0; i < size * size; i++) {
     const p3 = i * 3;
-    albedo[p3] = 42;
-    albedo[p3 + 1] = 76;
+    albedo[p3] = 22;
+    albedo[p3 + 1] = 40;
     albedo[p3 + 2] = 24;
     height[i] = 0.2;
   }
 
   const rand = createRng(668109);
   const palette = [
-    [52, 92, 30],
-    [68, 115, 38],
-    [84, 138, 48],
-    [104, 158, 58],
-    [126, 178, 70],
+    // verdes tropicales profundos (renders oficiales): sombras azuladas, pocas hojas claras
+    [30, 56, 36],
+    [38, 70, 38],
+    [48, 84, 40],
+    [60, 98, 44],
+    [78, 114, 52],
   ];
 
   const leafCount = 1100;
@@ -705,10 +723,10 @@ function generateWhiteFlutedStoneAlbedo(size = 512) {
       const blockU = (u * 2 + colShift) % 1;
       const edgeX = Math.min(blockU, 1 - blockU) * (size / 2);
 
-      let r = 229 + rowTone[row] + mineral * 14 + (fluteWave - 0.5) * 10;
-      let g = 225 + rowTone[row] * 0.96 + mineral * 13 + (fluteWave - 0.5) * 10;
-      let b = 216 + rowTone[row] * 0.9 + mineral * 12 + (fluteWave - 0.5) * 9;
-      let h = 0.55 + (fluteWave - 0.5) * 0.16 + mineral * 0.08;
+      let r = 226 + rowTone[row] + mineral * 14 + (fluteWave - 0.5) * 26;
+      let g = 222 + rowTone[row] * 0.96 + mineral * 13 + (fluteWave - 0.5) * 26;
+      let b = 212 + rowTone[row] * 0.9 + mineral * 12 + (fluteWave - 0.5) * 24;
+      let h = 0.55 + (fluteWave - 0.5) * 0.42 + mineral * 0.08;
 
       const seam = Math.min(edgeY, edgeX * 1.3);
       if (seam < 2.6) {
@@ -729,7 +747,7 @@ function generateWhiteFlutedStoneAlbedo(size = 512) {
     }
   }
 
-  bakeDirectionalReliefIntoAlbedo(size, size, albedo, height, 0.36);
+  bakeDirectionalReliefIntoAlbedo(size, size, albedo, height, 0.5);
   return encodeRgbaPngFromRgb(size, size, albedo, 2);
 }
 
@@ -746,6 +764,7 @@ function generateLawnAlbedo(size = 512) {
     createPeriodicValueGrid(36, 9531),
   ];
   const bladeNoise = createPeriodicValueGrid(64, 9541);
+  const fineBlades = createPeriodicValueGrid(128, 9551);
 
   for (let y = 0; y < size; y++) {
     const v = y / size;
@@ -753,11 +772,14 @@ function generateLawnAlbedo(size = 512) {
       const u = x / size;
       const patch = sampleFbm(patchOctaves, u, v) - 0.5;
       const blades = samplePeriodicNoise(bladeNoise, u * 1.5, v * 1.5) - 0.5;
+      const fine = samplePeriodicNoise(fineBlades, u, v) - 0.5;
+      // Franjas de corte: 4 pasadas por tesela, alternando claro/oscuro con borde suave
+      const stripe = Math.sin(u * Math.PI * 8) * 0.5;
 
-      const r = 84 + patch * 30 + blades * 24;
-      const g = 134 + patch * 38 + blades * 30;
-      const b = 50 + patch * 18 + blades * 16;
-      const h = 0.5 + patch * 0.22 + blades * 0.26;
+      const r = 66 + patch * 22 + blades * 14 + fine * 12 + stripe * 7;
+      const g = 104 + patch * 30 + blades * 20 + fine * 16 + stripe * 11;
+      const b = 48 + patch * 12 + blades * 8 + fine * 8 + stripe * 4;
+      const h = 0.5 + patch * 0.2 + blades * 0.2 + fine * 0.18;
 
       const idx = y * size + x;
       const p3 = idx * 3;
@@ -814,13 +836,13 @@ function generateWaterAlbedo(size = 256) {
         Math.cos((u * 3 - v * 5) * Math.PI * 2) * 0.14 +
         (sampleFbm(octaves, u, v) - 0.5) * 0.7;
       const p3 = (y * size + x) * 3;
-      albedo[p3] = clampByte(38 + caustic * 36);
-      albedo[p3 + 1] = clampByte(146 + caustic * 44);
-      albedo[p3 + 2] = clampByte(172 + caustic * 36);
+      albedo[p3] = clampByte(34 + caustic * 30);
+      albedo[p3 + 1] = clampByte(132 + caustic * 40);
+      albedo[p3 + 2] = clampByte(160 + caustic * 34);
     }
   }
 
-  return encodeRgbaPngFromRgb(size, size, albedo, 2, 204);
+  return encodeRgbaPngFromRgb(size, size, albedo, 2);
 }
 
 // ============================================================================
@@ -1055,8 +1077,8 @@ function bakePbrGlb(inputPath = DEFAULT_INPUT, outputPath = DEFAULT_OUTPUT) {
   // Paso 1: Preservar intactos byte a byte todos los buffers geométricos y TEXCOORD_0 del referente
   const geomBin = compactGeometryBuffers(gltf, origBin);
 
-  // Paso 2: Generar las 9 texturas opacas supersampleadas (512->256px RGBA8 Sub-filter)
-  console.log('[CARONI-PBR] Generando 9 texturas RGBA8 256px (supersampleadas 512->256) para Model3DElement...');
+  // Paso 2: Generar las 10 texturas opacas RGBA8 de 512 px
+  console.log('[CARONI-PBR] Generando 10 texturas RGBA8 512px para Model3DElement...');
   const texturesPng = {
     Caroni_Concreto_Visto: generateConcreteAlbedo(512),
     Caroni_Madera_Teca: generateTeakAlbedo(512),
@@ -1066,7 +1088,8 @@ function bakePbrGlb(inputPath = DEFAULT_INPUT, outputPath = DEFAULT_OUTPUT) {
     Caroni_Vegetacion_Jardineras: generateFoliageAlbedo(512),
     Caroni_Piedra_Fluted_Blanca: generateWhiteFlutedStoneAlbedo(512),
     Caroni_Cesped_Jardin: generateLawnAlbedo(512),
-    Caroni_Carbon_Perfiles: generateCarbonAlbedo(256),
+    Caroni_Carbon_Perfiles: generateCarbonAlbedo(512),
+    Caroni_Piscina_Agua: generateWaterAlbedo(512),
   };
 
   // Paso 3: Empacar imágenes PNG RGBA al final del chunk BIN (alineación 4-byte)
@@ -1128,6 +1151,9 @@ function bakePbrGlb(inputPath = DEFAULT_INPUT, outputPath = DEFAULT_OUTPUT) {
     Caroni_Piedra_Fluted_Blanca: { label: 'white_fluted_albedo', metallic: 0.02, roughness: 0.72 },
     Caroni_Cesped_Jardin: { label: 'lawn_albedo', metallic: 0.0, roughness: 0.88 },
     Caroni_Carbon_Perfiles: { label: 'gunmetal_albedo', metallic: 0.72, roughness: 0.32 },
+    // Opaca: en Google Maps la lámina translúcida desaparece contra el terreno. El Estudio 3D
+    // la reemplaza por su propio agua física (ArchitecturalModelLoader), así que no le afecta.
+    Caroni_Piscina_Agua: { label: 'pool_water_albedo', metallic: 0.0, roughness: 0.12 },
   };
 
   for (const mat of gltf.materials || []) {
@@ -1137,6 +1163,9 @@ function bakePbrGlb(inputPath = DEFAULT_INPUT, outputPath = DEFAULT_OUTPUT) {
     delete mat.occlusionTexture;
     delete mat.emissiveTexture;
     delete mat.emissiveFactor;
+    // KHR_materials_transmission/ior heredadas del referente sin declarar en extensionsUsed:
+    // glTF inválido y Maps no las soporta.
+    delete mat.extensions;
 
     const spec = MATERIAL_SPECS[name];
     if (spec) {
@@ -1147,14 +1176,6 @@ function bakePbrGlb(inputPath = DEFAULT_INPUT, outputPath = DEFAULT_OUTPUT) {
         baseColorTexture: { index: texIdx },
         metallicFactor: spec.metallic,
         roughnessFactor: spec.roughness,
-      };
-    } else if (name === 'Caroni_Piscina_Agua') {
-      const [lr, lg, lb] = hexToLinearRgb('#1E98B3');
-      mat.alphaMode = 'BLEND';
-      mat.pbrMetallicRoughness = {
-        baseColorFactor: [lr, lg, lb, 0.82],
-        metallicFactor: 0.12,
-        roughnessFactor: 0.06,
       };
     } else if (name === 'Caroni_Vidrio_Arquitectonico') {
       const [lr, lg, lb] = hexToLinearRgb('#5B7A85');
@@ -1208,7 +1229,7 @@ function bakePbrGlb(inputPath = DEFAULT_INPUT, outputPath = DEFAULT_OUTPUT) {
   const elapsedMs = Date.now() - startMs;
 
   console.log(
-    `[CARONI-PBR] Texturas PNG RGBA8 256px (Sub filter): ${sizeReport.length} (${(totalTexKb / 1024).toFixed(2)} MB)`
+    `[CARONI-PBR] Texturas PNG RGBA8 512px (Sub filter): ${sizeReport.length} (${(totalTexKb / 1024).toFixed(2)} MB)`
   );
   for (const item of sizeReport) {
     console.log(`  - ${item.label.padEnd(22)} ${String(item.kb).padStart(7)} KB`);
@@ -1218,4 +1239,8 @@ function bakePbrGlb(inputPath = DEFAULT_INPUT, outputPath = DEFAULT_OUTPUT) {
   );
 }
 
-bakePbrGlb();
+// Uso: node scripts/bake-caroni-pbr-glb.mjs [entrada.glb] [salida.glb]  (sin argumentos: rutas de producción)
+bakePbrGlb(
+  process.argv[2] ? path.resolve(process.argv[2]) : DEFAULT_INPUT,
+  process.argv[3] ? path.resolve(process.argv[3]) : DEFAULT_OUTPUT
+);

@@ -4,8 +4,9 @@ import path from 'path';
 import { defineConfig } from 'vite';
 
 export default defineConfig(() => {
-  const googleMapsApiKey =
-    process.env.VITE_GOOGLE_MAPS_API_KEY || process.env.GOOGLE_MAPS_API_KEY || '';
+  // Solo la llave pública del navegador (restringida por HTTP referrer en Google Cloud).
+  // Nunca usar GOOGLE_MAPS_API_KEY aquí: es la llave del servidor y quedaría incrustada en el bundle.
+  const googleMapsApiKey = process.env.VITE_GOOGLE_MAPS_API_KEY || '';
 
   return {
     plugins: [react(), tailwindcss()],
@@ -21,7 +22,16 @@ export default defineConfig(() => {
       rollupOptions: {
         output: {
           manualChunks(id) {
-            if (id.includes('node_modules/three/')) return 'three-vendor';
+            // El post-proceso (GTAO) sólo se usa en escritorio con GPU real: queda en su propio
+            // chunk diferido (hqRender) en lugar de viajar con el núcleo de Three.js a todos.
+            if (
+              id.includes('node_modules/three/') &&
+              !id.includes('/examples/jsm/postprocessing/') &&
+              !id.includes('/examples/jsm/shaders/') &&
+              !id.includes('/examples/jsm/math/')
+            ) {
+              return 'three-vendor';
+            }
             if (id.includes('node_modules/@vis.gl/react-google-maps/')) return 'maps-vendor';
             if (id.includes('node_modules/react/') || id.includes('node_modules/react-dom/')) {
               return 'react-vendor';
