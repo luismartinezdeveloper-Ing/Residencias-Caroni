@@ -124,6 +124,7 @@ interface PhotorealMaterialPool {
   concrete: THREE.MeshStandardMaterial;
   whiteFluted: THREE.MeshStandardMaterial;
   lawn: THREE.MeshStandardMaterial;
+  mosaicBump: THREE.CanvasTexture;
 }
 
 /**
@@ -682,9 +683,38 @@ function buildWaterRippleBumpMap(maxAnisotropy: number): THREE.CanvasTexture {
 }
 
 /**
- * Crea un pool único de 10 materiales PBR fotorrealistas con mapas procedurales
+ * Mapa de relieve de juntas para el mosaico venecita 16x16 de ambas piscinas.
+ */
+function buildPoolMosaicBumpMap(maxAnisotropy: number): THREE.CanvasTexture {
+  const size = 512;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.fillStyle = '#D8D8D8';
+    ctx.fillRect(0, 0, size, size);
+    const tiles = 16;
+    const step = size / tiles;
+    ctx.strokeStyle = '#383838';
+    ctx.lineWidth = 2.4;
+    for (let i = 0; i <= tiles; i++) {
+      const p = i * step;
+      ctx.beginPath();
+      ctx.moveTo(p, 0);
+      ctx.lineTo(p, size);
+      ctx.moveTo(0, p);
+      ctx.lineTo(size, p);
+      ctx.stroke();
+    }
+  }
+  return createTiledCanvasTexture(canvas, 1, 1, maxAnisotropy, false);
+}
+
+/**
+ * Crea un pool único de materiales PBR fotorrealistas con mapas procedurales
  * calibrados directamente a los renders oficiales de Residencias Caroní.
- * Mantiene el pool compartido para las 1.411 mallas del GLB (draw calls mínimos)
+ * Mantiene el pool compartido para las mallas del GLB (draw calls mínimos)
  * y desactiva `transmission` en móviles / WebGL por software para sostener 60 FPS.
  */
 function createPhotorealMaterialPool(
@@ -699,6 +729,7 @@ function createPhotorealMaterialPool(
   const slateMaps = buildStackedSlateMaps(maxAnisotropy);
   const foliageMaps = buildTropicalFoliageMaps(maxAnisotropy);
   const waterBump = buildWaterRippleBumpMap(maxAnisotropy);
+  const mosaicBump = buildPoolMosaicBumpMap(maxAnisotropy);
 
   const pool: PhotorealMaterialPool = {
     glassMain: new THREE.MeshPhysicalMaterial({
@@ -737,18 +768,18 @@ function createPhotorealMaterialPool(
     }),
     poolWater: new THREE.MeshPhysicalMaterial({
       name: 'Caroni_Piscina_Agua',
-      color: new THREE.Color(0x1f87a6),
+      color: new THREE.Color(0x16a4c2),
       bumpMap: waterBump,
-      bumpScale: 0.025,
-      transmission: isLowPower ? 0 : 0.84,
-      opacity: 0.84,
+      bumpScale: 0.022,
+      transmission: isLowPower ? 0 : 0.72,
+      opacity: 0.62,
       transparent: true,
-      roughness: 0.04,
+      roughness: 0.035,
       ior: 1.333,
-      reflectivity: 0.9,
+      reflectivity: 0.92,
       clearcoat: 1.0,
-      clearcoatRoughness: 0.03,
-      envMapIntensity: 1.35,
+      clearcoatRoughness: 0.025,
+      envMapIntensity: 1.4,
       depthWrite: false,
     }),
     wood: new THREE.MeshStandardMaterial({
@@ -834,11 +865,13 @@ function createPhotorealMaterialPool(
       metalness: 0.0,
       envMapIntensity: 0.55,
     }),
+    mosaicBump,
   };
 
-  // Inyectar shaders PBR GLSL (vidrio reflejante Fresnel, mármol/travertino y concreto obra limpia)
+  // Inyectar shaders PBR GLSL (vidrio reflejante Fresnel, agua con cáusticas, mármol/travertino y concreto obra limpia)
   pbrShaders.applyReflectiveGlassShader(pool.glassMain, 'curtainWall');
   pbrShaders.applyReflectiveGlassShader(pool.glassBalcony, 'balcony');
+  pbrShaders.applyPoolWaterShader(pool.poolWater);
   pbrShaders.applyMarbleShader(pool.whiteFluted, 'travertine');
   pbrShaders.applyMarbleShader(pool.granite, 'granite');
   pbrShaders.applyExposedConcreteShader(pool.concrete);
@@ -847,13 +880,14 @@ function createPhotorealMaterialPool(
 }
 
 /**
- * Calibra la nitidez anisotrópica, espacio de color y shaders PBR GLSL sobre los
- * mapas horneados directamente en el GLB (Albedo sRGB + Normal tangente + ORM).
+ * Calibra la nitidez anisotrópica, relieves bump/roughness de estudio y shaders PBR GLSL
+ * sobre los albedos horneados en el GLB para mantener acabados de máxima fidelidad.
  */
 function enhanceBakedPbrMaterial(
   mat: THREE.MeshStandardMaterial,
   maxAnisotropy: number,
-  pbrShaders: ArchitecturalPbrShaderController
+  pbrShaders: ArchitecturalPbrShaderController,
+  pool: PhotorealMaterialPool
 ): THREE.MeshStandardMaterial {
   const name = (mat.name || '').toLowerCase();
   const aniso = Math.max(1, maxAnisotropy);
@@ -881,31 +915,90 @@ function enhanceBakedPbrMaterial(
   }
 
   if (name.includes('carbon') || name.includes('perfil')) {
+    mat.metalness = 0.82;
+    mat.roughness = 0.26;
     mat.envMapIntensity = 1.28;
   } else if (name.includes('terracota') || name.includes('corten')) {
+    if (!mat.bumpMap && pool.terracotta.bumpMap) {
+      mat.bumpMap = pool.terracotta.bumpMap;
+      mat.bumpScale = 0.028;
+    }
+    mat.roughness = 0.44;
+    mat.metalness = 0.22;
     mat.envMapIntensity = 0.96;
   } else if (name.includes('madera') || name.includes('teca')) {
-    mat.envMapIntensity = 0.92;
+    if (!mat.bumpMap && pool.wood.bumpMap) {
+      mat.bumpMap = pool.wood.bumpMap;
+      mat.bumpScale = 0.036;
+    }
+    if (!mat.roughnessMap && pool.wood.roughnessMap) {
+      mat.roughnessMap = pool.wood.roughnessMap;
+    }
+    mat.roughness = 0.46;
+    mat.metalness = 0.04;
+    mat.envMapIntensity = 0.94;
   } else if (name.includes('granito') || name.includes('piso')) {
-    mat.envMapIntensity = 0.96;
+    if (!mat.bumpMap && pool.granite.bumpMap) {
+      mat.bumpMap = pool.granite.bumpMap;
+      mat.bumpScale = 0.024;
+    }
+    mat.roughness = 0.36;
+    mat.metalness = 0.05;
+    mat.envMapIntensity = 0.98;
     pbrShaders.applyMarbleShader(mat, 'granite');
   } else if (
     name.includes('fluted') ||
     name.includes('blanca') ||
     name.includes('marmol') ||
-    name.includes('travertino')
+    name.includes('travertino') ||
+    name.includes('borde')
   ) {
+    if (!mat.bumpMap && pool.granite.bumpMap) {
+      mat.bumpMap = pool.granite.bumpMap;
+      mat.bumpScale = 0.018;
+    }
+    mat.roughness = 0.56;
+    mat.metalness = 0.04;
     mat.envMapIntensity = 0.95;
     pbrShaders.applyMarbleShader(mat, 'travertine');
   } else if (name.includes('concreto')) {
+    if (!mat.bumpMap && pool.concrete.bumpMap) {
+      mat.bumpMap = pool.concrete.bumpMap;
+      mat.bumpScale = 0.042;
+    }
+    if (!mat.roughnessMap && pool.concrete.roughnessMap) {
+      mat.roughnessMap = pool.concrete.roughnessMap;
+    }
+    mat.roughness = 0.82;
+    mat.metalness = 0.02;
     mat.envMapIntensity = 0.86;
     pbrShaders.applyExposedConcreteShader(mat);
+  } else if (name.includes('mosaico')) {
+    if (!mat.bumpMap) {
+      mat.bumpMap = pool.mosaicBump;
+      mat.bumpScale = 0.018;
+    }
+    mat.roughness = 0.18;
+    mat.metalness = 0.08;
+    mat.envMapIntensity = 1.26;
   } else if (name.includes('laja') || name.includes('slate')) {
+    if (!mat.bumpMap && pool.slate.bumpMap) {
+      mat.bumpMap = pool.slate.bumpMap;
+      mat.bumpScale = 0.075;
+    }
+    mat.roughness = 0.84;
+    mat.metalness = 0.05;
     mat.envMapIntensity = 0.62;
   } else if (name.includes('vegetacion') || name.includes('cesped')) {
+    if (!mat.bumpMap && pool.foliage.bumpMap) {
+      mat.bumpMap = pool.foliage.bumpMap;
+      mat.bumpScale = name.includes('cesped') ? 0.032 : 0.055;
+    }
+    mat.roughness = name.includes('cesped') ? 0.84 : 0.62;
+    mat.metalness = 0.0;
     mat.envMapIntensity = 0.58;
   } else {
-    mat.envMapIntensity = 0.82;
+    mat.envMapIntensity = 0.84;
   }
 
   mat.needsUpdate = true;
@@ -914,16 +1007,17 @@ function enhanceBakedPbrMaterial(
 
 /**
  * Asigna el material PBR calibrado a la malla importada:
- * - Vidrios y piscina se elevan a MeshPhysicalMaterial con shader Fresnel reflectivo e IBL.
- * - Mallas opacas con mapas PBR horneados (Albedo + Normal + ORM) en el GLB conservan
- *   sus texturas reales potenciadas con shaders GLSL de mármol y concreto en espacio mundo.
- * - Mallas sin mapas embebidos recurren al pool procedural compartido de respaldo.
+ * - Vidrios y lámina de agua se elevan a MeshPhysicalMaterial con shaders Fresnel e IBL.
+ * - Mallas opacas con mapas PBR horneados (incluyendo mosaico venecita y borde travertino de piscinas)
+ *   conservan sus texturas reales potenciadas con mapas bump/roughness y shaders GLSL en espacio mundo.
+ * - Luminarias LED submarinas conservan su material emisivo nativo glTF 2.0 modulado por hora solar.
  */
 function applyPooledPhotorealMaterial(
   mesh: THREE.Mesh,
   pool: PhotorealMaterialPool,
   replacedMaterials: Set<THREE.Material>,
   enhancedBakedMaterials: Set<THREE.Material>,
+  poolLedMaterials: Set<THREE.MeshStandardMaterial>,
   maxAnisotropy: number,
   pbrShaders: ArchitecturalPbrShaderController
 ): void {
@@ -936,11 +1030,23 @@ function applyPooledPhotorealMaterial(
 
   let assigned: THREE.Material;
 
+  const isPoolAccessory =
+    matName.includes('mosaico') ||
+    matName.includes('borde') ||
+    matName.includes('luz') ||
+    objName.includes('mosaico') ||
+    objName.includes('borde') ||
+    objName.includes('deck') ||
+    objName.includes('zocalo') ||
+    objName.includes('herraje') ||
+    objName.includes('luces');
+
   if (
-    matName.includes('agua') ||
-    matName.includes('water') ||
-    matName.includes('piscina') ||
-    objName.includes('piscina')
+    !isPoolAccessory &&
+    (matName.includes('agua') ||
+      matName.includes('water') ||
+      matName === 'caroni_piscina_agua' ||
+      objName.includes('piscina_agua'))
   ) {
     if (origMat.normalMap && !pool.poolWater.normalMap) {
       origMat.normalMap.anisotropy = Math.max(1, maxAnisotropy);
@@ -952,6 +1058,14 @@ function applyPooledPhotorealMaterial(
     mesh.renderOrder = 18;
     mesh.castShadow = false;
     mesh.receiveShadow = true;
+  } else if (matName.includes('luz') || objName.includes('luces_led')) {
+    origMat.emissive.setHex(0x52dcff);
+    origMat.emissiveIntensity = 1.65;
+    origMat.needsUpdate = true;
+    poolLedMaterials.add(origMat);
+    mesh.castShadow = false;
+    mesh.receiveShadow = false;
+    return;
   } else if (
     matName.includes('vidrio') ||
     matName.includes('glass') ||
@@ -968,9 +1082,9 @@ function applyPooledPhotorealMaterial(
     mesh.castShadow = false;
     mesh.receiveShadow = true;
   } else if (origMat.map) {
-    // El GLB ya contiene mapas PBR horneados (Albedo sRGB + Normal + ORM): preservarlos y aplicar shaders GLSL
+    // El GLB ya contiene mapas PBR horneados: preservarlos, inyectar bump/roughness y shaders GLSL
     if (!enhancedBakedMaterials.has(origMat)) {
-      enhanceBakedPbrMaterial(origMat, maxAnisotropy, pbrShaders);
+      enhanceBakedPbrMaterial(origMat, maxAnisotropy, pbrShaders, pool);
       enhancedBakedMaterials.add(origMat);
     }
     return;
@@ -1166,6 +1280,7 @@ export async function loadArchitecturalBuilding(
     const materialPool = createPhotorealMaterialPool(isLowPower, maxAnisotropy, pbrShaders);
     const replacedMaterials = new Set<THREE.Material>();
     const enhancedBakedMaterials = new Set<THREE.Material>();
+    const poolLedMaterials = new Set<THREE.MeshStandardMaterial>();
 
     // Recorrer los hijos principales del modelo importado
     const childrenList = [...gltfRoot.children];
@@ -1189,6 +1304,7 @@ export async function loadArchitecturalBuilding(
               materialPool,
               replacedMaterials,
               enhancedBakedMaterials,
+              poolLedMaterials,
               maxAnisotropy,
               pbrShaders
             );
@@ -1235,6 +1351,7 @@ export async function loadArchitecturalBuilding(
               materialPool,
               replacedMaterials,
               enhancedBakedMaterials,
+              poolLedMaterials,
               maxAnisotropy,
               pbrShaders
             );
@@ -1257,6 +1374,7 @@ export async function loadArchitecturalBuilding(
               materialPool,
               replacedMaterials,
               enhancedBakedMaterials,
+              poolLedMaterials,
               maxAnisotropy,
               pbrShaders
             );
@@ -1310,6 +1428,14 @@ export async function loadArchitecturalBuilding(
           t
         );
       }
+      const targetPoolLedIntensity = mode === 'night' ? 2.6 : mode === 'golden' ? 1.75 : 0.9;
+      poolLedMaterials.forEach((ledMat) => {
+        ledMat.emissiveIntensity = THREE.MathUtils.lerp(
+          ledMat.emissiveIntensity,
+          targetPoolLedIntensity,
+          t
+        );
+      });
       const targetGlassCol =
         mode === 'golden' ? colGlassGolden : mode === 'night' ? colGlassNight : colGlassMorning;
       materialPool.glassMain.color.lerp(targetGlassCol, t);

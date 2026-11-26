@@ -4,7 +4,7 @@ import { useModalA11y } from '../../hooks/useModalA11y';
 import { Lock, Unlock, ShieldCheck, X, Sparkles, CheckCircle2, Building, Send, KeyRound, ExternalLink, Settings, Smartphone, Mail, User } from 'lucide-react';
 import { useConfidentiality } from '../../context/ConfidentialityContext';
 import { submitLeadToGoogleSheets } from '../../services/leadService';
-import { CaroniIsotype } from '../ui/ArchitecturalDrawings';
+import { CaroniIsotype } from '../ui/CaroniIsotype';
 import { BRAND_INFO, UNITS_DATA } from '../../data/brandData';
 
 import { validateFullName, validateEmailAddress, validatePhoneNumber } from '../../utils/leadValidation';
@@ -198,7 +198,12 @@ export const LeadGateModal: React.FC<LeadGateModalProps> = ({
 
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-[120] flex items-center justify-center p-3 sm:p-5 bg-[#0A0908]/80 backdrop-blur-md">
+      <div
+        className="fixed inset-0 z-[120] flex items-center justify-center p-3 sm:p-5 bg-[#0A0908]/80 backdrop-blur-md"
+        onClick={(e) => {
+          if (e.target === e.currentTarget) onClose();
+        }}
+      >
         <motion.div
           ref={panelRef}
           role="dialog"
@@ -216,6 +221,7 @@ export const LeadGateModal: React.FC<LeadGateModalProps> = ({
 
           {/* Close button */}
           <button
+            type="button"
             onClick={onClose}
             className="absolute top-4 right-4 p-2 text-[#8C8678] hover:text-[#EFEBE0] hover:bg-[#FAF9F6]/10 rounded-full transition-colors cursor-pointer z-20"
             title="Cerrar modal"
@@ -299,7 +305,7 @@ export const LeadGateModal: React.FC<LeadGateModalProps> = ({
                   ¡Acceso Desbloqueado Exitosamente!
                 </h4>
                 <p className="font-serif italic text-sm text-[#A6A092] max-w-md mx-auto">
-                  Sus datos han sido guardados y sincronizados con Google Sheets. Inicializando el visor 3D interactivo con la lista de precios completa...
+                  Sus datos han sido acreditados de forma confidencial. Inicializando el visor 3D interactivo y la información privada de disponibilidad...
                 </p>
                 <div className="flex justify-center items-center space-x-2 text-[#8C7452] font-meta text-[11px] uppercase tracking-widest pt-2">
                   <Sparkles className="w-4 h-4 animate-spin" />
@@ -464,9 +470,9 @@ export const LeadGateModal: React.FC<LeadGateModalProps> = ({
                   </label>
                   <div className="grid grid-cols-3 gap-2">
                     {[
-                      { id: 'inversion', label: '🏛️ Inversión', desc: 'Patrimonio & Renta' },
-                      { id: 'vivienda', label: '🏡 Vivienda', desc: 'Residencia Propia' },
-                      { id: 'family_office', label: '💼 Family Office', desc: 'Fondo o Grupo' },
+                      { id: 'inversion', label: 'Inversión', desc: 'Patrimonio & Renta' },
+                      { id: 'vivienda', label: 'Vivienda', desc: 'Residencia Propia' },
+                      { id: 'family_office', label: 'Family Office', desc: 'Fondo o Grupo' },
                     ].map((p) => {
                       const isActive = interestType === p.id;
                       return (
@@ -523,7 +529,7 @@ export const LeadGateModal: React.FC<LeadGateModalProps> = ({
                     {isSubmitting ? (
                       <>
                         <Sparkles className="w-4 h-4 animate-spin text-[#14120E]" />
-                        <span>Sincronizando con Google Sheets & Desbloqueando...</span>
+                        <span>Acreditando acceso privado...</span>
                       </>
                     ) : (
                       <>
@@ -532,14 +538,6 @@ export const LeadGateModal: React.FC<LeadGateModalProps> = ({
                         <span>→</span>
                       </>
                     )}
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={handleQuickDemo}
-                    className="w-full text-center text-[11px] font-meta text-[#A6A092] hover:text-[#EFEBE0] hover:underline transition-colors py-1.5 cursor-pointer"
-                  >
-                    O ingresar directamente a la Maqueta 3D como Invitado →
                   </button>
 
                   <div className="flex items-center justify-between text-[10px] font-meta text-[#8C8678] pt-1">
@@ -566,7 +564,7 @@ export const LeadGateModal: React.FC<LeadGateModalProps> = ({
           {/* Footer note */}
           <div className="bg-[#0E0C0A] px-6 py-3 border-t border-[#FAF9F6]/10 flex flex-col sm:flex-row items-center justify-between text-[10px] font-meta text-[#8C8678] gap-1">
             <span>Añil Arquitectura · Fideicomiso Residencias Caroní MMXXVIII</span>
-            <span className="text-[#8C7452]">Google Sheets Sync Activo</span>
+            <span className="text-[#8C7452]">Acreditación Privada Activa</span>
           </div>
         </motion.div>
       </div>

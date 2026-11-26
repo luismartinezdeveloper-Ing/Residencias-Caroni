@@ -8,7 +8,7 @@ export const BRAND_INFO = {
   architect: 'Añil Arquitectura — Arq. Juan Carlos Láncara',
   architectShort: 'Añil Arquitectura',
   location: 'Transversal 8, entre 2da y 3ra Avenida, Altamira, Chacao, Caracas',
-  coordinates: '10°29′57.8″N — 66°51′19.9″O',
+  coordinates: '10°30′27.8″N — 66°51′17.3″O',
   delivery: '2028',
   deliveryLong: 'Tercer trimestre de 2028 (estimada)',
   regime: 'Propiedad Horizontal',

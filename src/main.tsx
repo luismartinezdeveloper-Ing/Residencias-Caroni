@@ -5,7 +5,6 @@ import App from './App.tsx';
 import './index.css';
 import { registerServiceWorker } from './utils/registerServiceWorker';
 import { GlobalErrorBoundary } from './components/ui/GlobalErrorBoundary';
-import { initErrorMonitoring } from './services/errorMonitoring';
 import { initAnalytics } from './services/analyticsService';
 
 // Google Maps Platform Tier 1 client-side quota defense (auto-provisioned key)
@@ -23,8 +22,12 @@ if (typeof window !== 'undefined') {
   };
 }
 
-// Initialize Sentry error monitoring (no-op unless VITE_SENTRY_DSN is set)
-initErrorMonitoring();
+// Initialize Sentry error monitoring lazily only when VITE_SENTRY_DSN is configured
+if (import.meta.env.VITE_SENTRY_DSN) {
+  void import('./services/errorMonitoring')
+    .then((m) => m.initErrorMonitoring())
+    .catch(() => {});
+}
 initAnalytics();
 
 // Register Service Worker for offline PWA consultation

@@ -49,6 +49,7 @@ export interface ArchitecturalPbrShaderController {
     variant?: 'curtainWall' | 'balcony'
   ) => void;
   applyExposedConcreteShader: (material: THREE.MeshStandardMaterial) => void;
+  applyPoolWaterShader: (material: THREE.MeshPhysicalMaterial) => void;
   syncSolarMode: (mode: SolarTimeMode, factor: number) => void;
 }
 
@@ -427,6 +428,87 @@ ${GLSL_WORLD_NOISE_LIB}
     material.needsUpdate = true;
   };
 
+  /**
+   * 4) SHADER PBR DE AGUA CRISTALINA DE PISCINA (FRESNEL + CÁUSTICAS + LUMINISCENCIA)
+   * Aporta reflexión física Schlick Fresnel (IOR 1.333) del cielo de Caracas,
+   * red de cáusticas orgánicas en espacio mundo y resplandor submarino al anochecer.
+   */
+  const applyPoolWaterShader = (material: THREE.MeshPhysicalMaterial): void => {
+    const cacheKey = 'caroni-pbr-pool-water-v1';
+    if (material.userData?.caroniPbrShaderKey === cacheKey) return;
+    material.userData = {
+      ...(material.userData || {}),
+      caroniPbrShaderKey: cacheKey,
+    };
+
+    material.customProgramCacheKey = () => cacheKey;
+    material.onBeforeCompile = (shader) => {
+      shader.uniforms.uSolarWarmth = uniforms.uSolarWarmth;
+      shader.uniforms.uInteriorGlow = uniforms.uInteriorGlow;
+      shader.uniforms.uSkyZenith = uniforms.uSkyZenith;
+      shader.uniforms.uSkyHorizon = uniforms.uSkyHorizon;
+
+      shader.vertexShader = injectWorldVaryings(shader.vertexShader);
+
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <common>',
+        `#include <common>
+varying vec3 vCaroniWorldPos;
+varying vec3 vCaroniWorldNormal;
+uniform float uSolarWarmth;
+uniform float uInteriorGlow;
+uniform vec3 uSkyZenith;
+uniform vec3 uSkyHorizon;
+${GLSL_WORLD_NOISE_LIB}
+`
+      );
+
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+{
+  vec3 N = normalize(vCaroniWorldNormal);
+  vec3 V = normalize(cameraPosition - vCaroniWorldPos);
+  float ndotv = clamp(abs(dot(N, V)), 0.0, 1.0);
+
+  // Reflexión física Schlick Fresnel para agua limpia (IOR 1.333, F0 ~ 0.02)
+  float fresnel = 0.02 + 0.98 * pow(1.0 - ndotv, 4.5);
+
+  // Cáusticas y micro-ondulaciones orgánicas en espacio mundo
+  float c1 = caroniFbm3(vCaroniWorldPos * vec3(1.15, 0.5, 1.15));
+  float c2 = caroniFbm3(vCaroniWorldPos * vec3(1.65, 0.5, 1.65) + vec3(5.3, 0.0, 9.1));
+  float causticNet = pow(clamp(1.0 - abs(c1 - c2) * 3.8, 0.0, 1.0), 3.2);
+
+  vec3 R = reflect(-V, N);
+  vec3 skyReflect = mix(uSkyHorizon, uSkyZenith, smoothstep(-0.05, 0.65, R.y));
+
+  vec3 deepAqua = vec3(0.04, 0.44, 0.56);
+  vec3 brightAqua = vec3(0.16, 0.78, 0.88);
+  vec3 waterTint = mix(deepAqua, brightAqua, clamp(0.45 + causticNet * 0.65, 0.0, 1.0));
+
+  diffuseColor.rgb = mix(waterTint, skyReflect, clamp(fresnel * 0.78, 0.0, 0.82));
+  // Transparencia adaptativa: cristalina en picada (revela mosaico y escalones), reflectante en rasante
+  diffuseColor.a = clamp(mix(0.52, 0.86, fresnel), 0.48, 0.88);
+}
+`
+      );
+
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
+{
+  float c1 = caroniFbm3(vCaroniWorldPos * vec3(1.25, 0.5, 1.25));
+  float c2 = caroniFbm3(vCaroniWorldPos * vec3(1.85, 0.5, 1.85) + vec3(3.7, 0.0, 7.4));
+  float causticSpark = pow(clamp(1.0 - abs(c1 - c2) * 4.0, 0.0, 1.0), 3.5);
+  // Resplandor turquesa submarino sutil (se intensifica con las luminarias LED al atardecer y noche)
+  totalEmissiveRadiance += vec3(0.12, 0.72, 0.84) * (0.08 + causticSpark * 0.16 + uInteriorGlow * 0.34);
+}
+`
+      );
+    };
+    material.needsUpdate = true;
+  };
+
   const syncSolarMode = (mode: SolarTimeMode, factor: number): void => {
     const t = Math.max(0.01, Math.min(1.0, factor));
 
@@ -480,6 +562,7 @@ ${GLSL_WORLD_NOISE_LIB}
     applyMarbleShader,
     applyReflectiveGlassShader,
     applyExposedConcreteShader,
+    applyPoolWaterShader,
     syncSolarMode,
   };
 }

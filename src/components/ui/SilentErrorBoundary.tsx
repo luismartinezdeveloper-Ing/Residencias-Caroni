@@ -1,5 +1,4 @@
 import React from 'react';
-import { captureHandledException } from '../../services/errorMonitoring';
 
 interface SilentErrorBoundaryProps {
   children: React.ReactNode;
@@ -31,11 +30,17 @@ export class SilentErrorBoundary extends React.Component<SilentErrorBoundaryProp
   componentDidCatch(error: Error, errorInfo: React.ErrorInfo): void {
     console.warn('[SilentSelfHealing] Recuperando componente de forma transparente:', error.message, errorInfo.componentStack);
 
-    captureHandledException(error, {
-      boundary: 'SilentErrorBoundary',
-      componentStack: errorInfo?.componentStack || undefined,
-      tags: { retryCount: String(this.state.retryCount) },
-    });
+    if (import.meta.env.VITE_SENTRY_DSN) {
+      void import('../../services/errorMonitoring')
+        .then((m) =>
+          m.captureHandledException(error, {
+            boundary: 'SilentErrorBoundary',
+            componentStack: errorInfo?.componentStack || undefined,
+            tags: { retryCount: String(this.state.retryCount) },
+          })
+        )
+        .catch(() => {});
+    }
 
     if (this.state.retryCount < 2 && typeof window !== 'undefined') {
       this.retryTimer = window.setTimeout(() => {

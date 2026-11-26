@@ -4,9 +4,37 @@ import { ConfidentialityContext, InvestorCredentials } from './confidentialityTy
 
 export { type InvestorCredentials } from './confidentialityTypes';
 
+function safeGetStorage(key: string): string | null {
+  try {
+    return typeof window !== 'undefined' ? window.localStorage.getItem(key) : null;
+  } catch {
+    return null;
+  }
+}
+
+function safeSetStorage(key: string, value: string): void {
+  try {
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(key, value);
+    }
+  } catch {
+    // Safe fallback for restricted storage mode
+  }
+}
+
+function safeRemoveStorage(key: string): void {
+  try {
+    if (typeof window !== 'undefined') {
+      window.localStorage.removeItem(key);
+    }
+  } catch {
+    // Safe fallback for restricted storage mode
+  }
+}
+
 export const ConfidentialityProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [isAccredited, setIsAccredited] = useState<boolean>(() => {
-    return localStorage.getItem('caroni_accredited') === 'true';
+    return safeGetStorage('caroni_accredited') === 'true';
   });
 
   const [activeLead, setActiveLead] = useState<LeadRecord | null>(() => {
@@ -14,7 +42,7 @@ export const ConfidentialityProvider: React.FC<{ children: React.ReactNode }> = 
   });
 
   const [credentials, setCredentials] = useState<InvestorCredentials | null>(() => {
-    const saved = localStorage.getItem('caroni_credentials');
+    const saved = safeGetStorage('caroni_credentials');
     if (saved) {
       try {
         return JSON.parse(saved);
@@ -38,9 +66,9 @@ export const ConfidentialityProvider: React.FC<{ children: React.ReactNode }> = 
 
   const [isAuthModalOpen, setIsAuthModalOpen] = useState<boolean>(false);
   const [isAdvisorMode, setIsAdvisorMode] = useState<boolean>(() => {
-    const savedMode = localStorage.getItem('caroni_advisor_mode');
+    const savedMode = safeGetStorage('caroni_advisor_mode');
     if (savedMode !== null) return savedMode === 'true';
-    return localStorage.getItem('caroni_accredited') === 'true';
+    return safeGetStorage('caroni_accredited') === 'true';
   });
   const [targetAfterAuth, setTargetAfterAuth] = useState<string | undefined>(undefined);
 
@@ -57,9 +85,9 @@ export const ConfidentialityProvider: React.FC<{ children: React.ReactNode }> = 
     setActiveLead(lead);
     setCredentials(creds);
     setIsAdvisorMode(true);
-    localStorage.setItem('caroni_accredited', 'true');
-    localStorage.setItem('caroni_advisor_mode', 'true');
-    localStorage.setItem('caroni_credentials', JSON.stringify(creds));
+    safeSetStorage('caroni_accredited', 'true');
+    safeSetStorage('caroni_advisor_mode', 'true');
+    safeSetStorage('caroni_credentials', JSON.stringify(creds));
     setIsAuthModalOpen(false);
   };
 
@@ -74,15 +102,11 @@ export const ConfidentialityProvider: React.FC<{ children: React.ReactNode }> = 
     setIsAccredited(true);
     setCredentials(creds);
     setIsAdvisorMode(true);
-    try {
-      localStorage.setItem('caroni_accredited', 'true');
-      localStorage.setItem('caroni_advisor_mode', 'true');
-      localStorage.setItem('caroni_credentials', JSON.stringify(creds));
-      if (accessToken) {
-        localStorage.setItem('caroni_access_token', accessToken);
-      }
-    } catch {
-      // Safe fallback for restricted storage mode
+    safeSetStorage('caroni_accredited', 'true');
+    safeSetStorage('caroni_advisor_mode', 'true');
+    safeSetStorage('caroni_credentials', JSON.stringify(creds));
+    if (accessToken) {
+      safeSetStorage('caroni_access_token', accessToken);
     }
     setIsAuthModalOpen(false);
   };
@@ -119,10 +143,10 @@ export const ConfidentialityProvider: React.FC<{ children: React.ReactNode }> = 
     setIsAdvisorMode(false);
     setCredentials(null);
     setActiveLead(null);
-    localStorage.removeItem('caroni_accredited');
-    localStorage.removeItem('caroni_advisor_mode');
-    localStorage.removeItem('caroni_credentials');
-    localStorage.removeItem('caroni_active_lead');
+    safeRemoveStorage('caroni_accredited');
+    safeRemoveStorage('caroni_advisor_mode');
+    safeRemoveStorage('caroni_credentials');
+    safeRemoveStorage('caroni_active_lead');
   };
 
   const openAuthModal = (targetSection?: string) => {
@@ -133,7 +157,7 @@ export const ConfidentialityProvider: React.FC<{ children: React.ReactNode }> = 
   const toggleAdvisorMode = () => {
     setIsAdvisorMode(prev => {
       const next = !prev;
-      localStorage.setItem('caroni_advisor_mode', String(next));
+      safeSetStorage('caroni_advisor_mode', String(next));
       return next;
     });
   };

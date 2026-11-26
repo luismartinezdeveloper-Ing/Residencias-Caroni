@@ -1,5 +1,5 @@
 /* Residencias Caroní - Service Worker for Offline Consultation */
-const CACHE_NAME = 'caroni-pwa-v12';
+const CACHE_NAME = 'caroni-pwa-v15';
 const PRECACHE_ASSETS = [
   '/',
   '/index.html',

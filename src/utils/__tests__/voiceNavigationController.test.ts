@@ -63,4 +63,36 @@ describe('VoiceNavigationController - Parsing de Comandos y Resiliencia', () => 
       expect(cmdUnknown.transcript).toBe('palabra inventada xyz 12345');
     }
   });
+
+  it('debe resolver residencias reales de UNITS_DATA y dirigir consultas de precios al asesor', () => {
+    const phSur = controller.parseNaturalCommand('ver penthouse sur');
+    expect(phSur).toEqual({
+      type: 'SELECT_UNIT',
+      unitId: 'mirador-sur',
+      unitName: 'Mirador Sur',
+    });
+
+    const jardinNorte = controller.parseNaturalCommand('ir a planta baja norte');
+    expect(jardinNorte).toEqual({
+      type: 'SELECT_UNIT',
+      unitId: 'jardin-norte',
+      unitName: 'Jardín Norte',
+    });
+
+    const p3Sur = controller.parseNaturalCommand('mostrar piso 3 sur');
+    expect(p3Sur).toEqual({
+      type: 'SELECT_UNIT',
+      unitId: 'residencia-03-sur',
+      unitName: 'Residencia 03 Sur',
+    });
+
+    const pricingCmd = controller.parseNaturalCommand('cuál es el precio de preventa');
+    expect(pricingCmd.type).toBe('OPEN_ADVISOR');
+
+    const mapsCmd = controller.parseNaturalCommand('mostrar entorno en google maps');
+    expect(mapsCmd.type).toBe('SET_VIEW_MODE');
+    if (mapsCmd.type === 'SET_VIEW_MODE') {
+      expect(mapsCmd.mode).toBe('maps3d');
+    }
+  });
 });

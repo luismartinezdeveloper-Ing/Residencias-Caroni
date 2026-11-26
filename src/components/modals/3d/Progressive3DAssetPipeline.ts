@@ -44,7 +44,7 @@ const KTX2_BINARY_CONTAINER_CACHE = new Map<string, Uint8Array>();
 const GLB_BINARY_CACHE = new Map<string, ArrayBuffer>();
 const GLB_INFLIGHT_REQUESTS = new Map<string, Promise<ArrayBuffer>>();
 
-export const DEFAULT_ARCHITECTURAL_GLB_URL = '/models/residencias_caroni_pbr.glb';
+export const DEFAULT_ARCHITECTURAL_GLB_URL = '/models/residencias_caroni_model.glb';
 
 /**
  * Valida la firma binaria glTF 2.0 ('glTF' + versión 2 + tamaño consistente)

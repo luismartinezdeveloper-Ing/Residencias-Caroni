@@ -127,7 +127,7 @@ export function setupLiveVoiceWebSocket(server: http.Server) {
                   }
 
                   // 2. Transcriptions
-                  const outText = message.serverContent?.outputAudioTranscription?.text;
+                  const outText = message.serverContent?.outputTranscription?.text;
                   if (outText) {
                     clientWs.send(
                       JSON.stringify({
@@ -137,7 +137,7 @@ export function setupLiveVoiceWebSocket(server: http.Server) {
                     );
                   }
 
-                  const inText = message.serverContent?.inputAudioTranscription?.text;
+                  const inText = message.serverContent?.inputTranscription?.text;
                   if (inText) {
                     clientWs.send(
                       JSON.stringify({

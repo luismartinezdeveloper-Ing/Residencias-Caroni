@@ -1,6 +1,6 @@
 import React, { useId, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { ShieldCheck, X, FileText, CheckCircle2, Building, Sparkles } from 'lucide-react';
+import { X, FileText, CheckCircle2, Building } from 'lucide-react';
 import { useConfidentiality } from '../../context/ConfidentialityContext';
 import { useModalA11y } from '../../hooks/useModalA11y';
 
@@ -38,7 +38,12 @@ export const ConfidentialityModal: React.FC = () => {
 
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6 bg-[#1B1813]/60 backdrop-blur-xs">
+      <div
+        className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6 bg-[#0A0908]/75 backdrop-blur-md"
+        onClick={(e) => {
+          if (e.target === e.currentTarget) closeAuthModal();
+        }}
+      >
         <motion.div
           ref={panelRef}
           role="dialog"
@@ -48,13 +53,17 @@ export const ConfidentialityModal: React.FC = () => {
           initial={{ opacity: 0, scale: 0.96, y: 12 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.96, y: 12 }}
-          transition={{ duration: 0.25, ease: 'easeOut' }}
-          className="relative w-full max-w-lg bg-[#FAF8F5] border border-[#C9C4B5] shadow-2xl p-5 sm:p-8 max-h-[92vh] overflow-y-auto"
+          transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
+          className="relative w-full max-w-lg bg-[#FAF8F5] border border-[#C9C4B5] rounded-3xl shadow-[0_24px_80px_rgba(27,24,19,0.35)] p-5 sm:p-8 max-h-[92vh] overflow-y-auto"
         >
+          {/* Subtle Golden Hairline Top */}
+          <div className="absolute top-0 left-1/4 right-1/4 h-[2px] bg-gradient-to-r from-transparent via-[#8C7452] to-transparent" />
+
           {/* Close button */}
           <button
+            type="button"
             onClick={closeAuthModal}
-            className="absolute top-4 right-4 p-2 text-[#8C8678] hover:text-[#1B1813] transition-colors cursor-pointer"
+            className="absolute top-4 right-4 p-2 rounded-full text-[#8C8678] hover:text-[#1B1813] hover:bg-[#1B1813]/5 transition-colors cursor-pointer"
             aria-label="Cerrar"
             title="Cerrar"
           >
@@ -62,8 +71,8 @@ export const ConfidentialityModal: React.FC = () => {
           </button>
 
           {/* Header */}
-          <div className="flex items-center space-x-3 mb-6 border-b border-[#C9C4B5] pb-4">
-            <div className="w-9 h-9 bg-[#1B1813] text-[#EFEBE0] flex items-center justify-center">
+          <div className="flex items-center space-x-3 mb-6 border-b border-[#C9C4B5] pb-4 pr-8">
+            <div className="w-9 h-9 rounded-full bg-[#1B1813] text-[#EFEBE0] flex items-center justify-center shrink-0">
               <Building className="w-4 h-4 text-[#8C7452]" />
             </div>
             <div>
@@ -71,7 +80,7 @@ export const ConfidentialityModal: React.FC = () => {
                 Atención Privada
               </span>
               <h2 id={titleId} className="font-serif text-xl sm:text-2xl text-[#1B1813] font-normal">
-                .Solicitud de Información & Cita Privada
+                Solicitud de Información & Cita Privada
               </h2>
             </div>
           </div>
@@ -102,7 +111,7 @@ export const ConfidentialityModal: React.FC = () => {
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="Ej. Familia Rodríguez / Dr. Carlos Mendoza"
-                    className="w-full bg-[#FFFFFF] border border-[#C9C4B5] px-3.5 py-2.5 text-xs text-[#1B1813] focus:outline-hidden focus:border-[#8C7452] transition-colors rounded-lg"
+                    className="w-full bg-[#FFFFFF] border border-[#C9C4B5] px-3.5 py-2.5 text-xs text-[#1B1813] focus:outline-hidden focus:border-[#8C7452] transition-colors rounded-xl"
                   />
                 </div>
 
@@ -115,7 +124,7 @@ export const ConfidentialityModal: React.FC = () => {
                     value={org}
                     onChange={(e) => setOrg(e.target.value)}
                     placeholder="Ej. Inversiones Altamira C.A."
-                    className="w-full bg-[#FFFFFF] border border-[#C9C4B5] px-3.5 py-2.5 text-xs text-[#1B1813] focus:outline-hidden focus:border-[#8C7452] transition-colors rounded-lg"
+                    className="w-full bg-[#FFFFFF] border border-[#C9C4B5] px-3.5 py-2.5 text-xs text-[#1B1813] focus:outline-hidden focus:border-[#8C7452] transition-colors rounded-xl"
                   />
                 </div>
 
@@ -133,12 +142,12 @@ export const ConfidentialityModal: React.FC = () => {
                     value={code}
                     onChange={(e) => setCode(e.target.value)}
                     placeholder="Ingrese su código de invitación"
-                    className="w-full bg-[#FFFFFF] border border-[#C9C4B5] px-3.5 py-2.5 text-xs font-mono tracking-wider text-[#1B1813] uppercase focus:outline-hidden focus:border-[#8C7452] transition-colors rounded-lg"
+                    className="w-full bg-[#FFFFFF] border border-[#C9C4B5] px-3.5 py-2.5 text-xs font-mono tracking-wider text-[#1B1813] uppercase focus:outline-hidden focus:border-[#8C7452] transition-colors rounded-xl"
                   />
                 </div>
 
                 {error && (
-                  <p className="text-[11px] text-[#8C7452] font-meta bg-[#EFEBE0] p-2.5 border-l-2 border-[#8C7452]">
+                  <p role="alert" className="text-[11px] text-[#8C7452] font-meta bg-[#EFEBE0] p-3 rounded-xl border border-[#8C7452]/40">
                     {error}
                   </p>
                 )}

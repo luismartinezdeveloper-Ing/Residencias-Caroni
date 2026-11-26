@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { ArrowLeft, Check, Globe, Layers, ShieldAlert, Sparkles, Activity } from 'lucide-react';
 import { BRAND_COLORS, BRAND_INFO, UNITS_DATA } from '../../data/brandData';
-import { CaroniIsotype } from '../ui/ArchitecturalDrawings';
+import { CaroniIsotype } from '../ui/CaroniIsotype';
 import { OptimizedPicture } from '../ui/OptimizedPicture';
 import { useLocale } from '../../i18n/I18nProvider';
 import { getFunnelSummary } from '../../services/analyticsService';
@@ -59,7 +59,7 @@ export const ComponentCatalog: React.FC = () => {
             <button
               type="button"
               onClick={handleReturnToExperience}
-              className="btn-apple btn-apple-dark inline-flex items-center gap-1.5 px-4 py-1.5 font-meta text-[10px] uppercase tracking-widest cursor-pointer"
+              className="btn-apple btn-apple-ink inline-flex items-center gap-1.5 px-4 py-1.5 font-meta text-[10px] uppercase tracking-widest cursor-pointer"
             >
               <ArrowLeft className="w-3.5 h-3.5 text-[#C9A86A]" />
               <span>{locale === 'en' ? 'Back to Site' : 'Volver a la Obra'}</span>
@@ -171,7 +171,7 @@ export const ComponentCatalog: React.FC = () => {
             </div>
 
             <div className="flex flex-wrap items-center gap-3 pt-2">
-              <button type="button" className="btn-apple btn-apple-dark px-5 py-2.5 text-xs font-meta uppercase tracking-widest">
+              <button type="button" className="btn-apple btn-apple-ink px-5 py-2.5 text-xs font-meta uppercase tracking-widest">
                 <Sparkles className="w-3.5 h-3.5 text-[#C9A86A] mr-2 inline" />
                 Explorar Maqueta 3D
               </button>

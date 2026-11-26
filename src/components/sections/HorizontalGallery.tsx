@@ -179,6 +179,7 @@ interface AppleCircularLoupeImageProps {
   zoomAlt: string;
   loupeHint: string;
   priority?: boolean;
+  children?: React.ReactNode;
 }
 
 const AppleCircularLoupeImage: React.FC<AppleCircularLoupeImageProps> = ({
@@ -187,6 +188,7 @@ const AppleCircularLoupeImage: React.FC<AppleCircularLoupeImageProps> = ({
   zoomAlt,
   loupeHint,
   priority = false,
+  children,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const [isHovering, setIsHovering] = useState(false);
@@ -249,20 +251,22 @@ const AppleCircularLoupeImage: React.FC<AppleCircularLoupeImageProps> = ({
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
-      className="relative w-full h-[44vh] sm:h-[50vh] md:h-[66vh] rounded-2xl overflow-hidden border border-[#1B1813]/10 shadow-[0_15px_35px_rgba(27,24,19,0.08)] bg-[#EFEBE0] group cursor-crosshair select-none"
+      className="relative w-full h-full bg-[#EFEBE0] group cursor-crosshair select-none overflow-hidden"
     >
-      {/* Imagen Arquitectónica Optimizada (IntersectionObserver + AVIF/WebP + Prefetch Horizontal) */}
+      {/* Imagen Arquitectónica HD Full-Bleed (IntersectionObserver + AVIF/WebP + Prefetch Horizontal) */}
       <OptimizedPicture
         src={src}
         alt={alt}
         priority={priority}
         rootMargin="300px 700px"
         wrapperClassName="relative w-full h-full"
-        className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.01]"
+        className="absolute inset-0 w-full h-full object-cover object-center contrast-[1.03] saturate-[1.05] brightness-[1.02]"
       />
 
       {/* Sutil halo interior para acabado editorial */}
-      <div className="absolute inset-0 shadow-[inset_0_0_0_1px_rgba(27,24,19,0.06)] pointer-events-none rounded-2xl" />
+      <div className="absolute inset-0 shadow-[inset_0_0_0_1px_rgba(27,24,19,0.06)] pointer-events-none" />
+
+      {children}
 
       {/* Lupa Circular Clásica Estilo Apple */}
       <div
@@ -319,7 +323,7 @@ const AppleCircularLoupeImage: React.FC<AppleCircularLoupeImageProps> = ({
       {/* Pista de la lupa: solo con puntero (no en táctil) y se oculta al usarla */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute bottom-3 right-3 z-20 hidden [@media(hover:hover)]:block px-3 py-1 rounded-full bg-white/80 backdrop-blur-xl border border-white/80 text-[10.5px] font-mono tracking-wider text-[#5A554A] shadow-[0_4px_16px_rgba(27,24,19,0.1)] transition-opacity duration-200"
+        className="pointer-events-none absolute top-4 right-4 z-20 hidden [@media(hover:hover)]:block px-3 py-1 rounded-full bg-white/80 backdrop-blur-xl border border-white/85 text-[10.5px] font-mono tracking-wider text-[#1B1813] shadow-[0_8px_24px_rgba(27,24,19,0.12)] transition-opacity duration-200"
         style={{ opacity: isHovering ? 0 : 1 }}
       >
         {loupeHint}
@@ -450,43 +454,40 @@ export const HorizontalGallery = () => {
               return (
                 <div
                   key={slide.id}
-                  className="relative w-screen h-screen flex items-center justify-center px-4 sm:px-10 md:px-16 pt-10 sm:pt-12 pb-32 sm:pb-28"
+                  className="relative w-screen h-screen flex items-center justify-center px-3 sm:px-8 md:px-14 pt-12 sm:pt-14 pb-32 sm:pb-36"
                 >
-                  <div className="w-full max-w-7xl flex flex-col lg:flex-row items-center gap-8 lg:gap-14 bg-white/80 backdrop-blur-2xl border border-[#1B1813]/10 rounded-3xl p-6 sm:p-10 shadow-[0_25px_60px_-15px_rgba(27,24,19,0.06)]">
-                    {/* Columna Editorial (Apple Glass Minimalist Claro) */}
-                    <div className="w-full lg:w-5/12 flex flex-col space-y-4 sm:space-y-6 lg:pr-4">
-                      <div className="flex items-center space-x-2.5">
-                        <span className="px-3 py-1 rounded-full bg-[#1B1813]/[0.04] backdrop-blur-md border border-[#1B1813]/10 text-[10px] sm:text-[10px] font-mono tracking-[0.22em] text-[#75603F] uppercase font-semibold">
-                          {translatedBadge}
-                        </span>
-                        <span className="text-[#1B1813]/25 text-xs font-mono">·</span>
-                        <span className="text-[10px] font-mono tracking-widest text-[#5A554A] uppercase font-medium">
-                          {translatedTag}
-                        </span>
+                  <div className="relative w-full max-w-7xl h-[58vh] sm:h-[64vh] md:h-[68vh] rounded-3xl overflow-hidden border border-[#1B1813]/10 shadow-[0_24px_60px_-15px_rgba(27,24,19,0.14)] bg-[#EFEBE0]">
+                    <AppleCircularLoupeImage
+                      src={slide.image}
+                      alt={translatedTitle}
+                      zoomAlt={intl.formatMessage(
+                        { id: 'gallery.zoomAlt' },
+                        { title: translatedTitle }
+                      )}
+                      loupeHint={intl.formatMessage({ id: 'gallery.loupeHint' })}
+                      priority={index === activeSlideIndex || index === activeSlideIndex + 1}
+                    >
+                      {/* Contenido Editorial en Cristal Líquido Claro Dentro de la Imagen (sin oscurecer la foto) */}
+                      <div className="pointer-events-none absolute left-4 right-4 sm:right-auto bottom-4 sm:left-7 sm:bottom-7 z-20 max-w-lg rounded-2xl bg-white/75 backdrop-blur-2xl border border-white/85 p-4 sm:p-6 shadow-[0_14px_38px_rgba(27,24,19,0.12),inset_0_1px_1px_rgba(255,255,255,0.9)] flex flex-col space-y-2 sm:space-y-2.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="px-2.5 py-0.5 rounded-full bg-[#1B1813]/[0.06] border border-[#1B1813]/10 text-[10px] font-mono tracking-[0.2em] text-[#75603F] uppercase font-semibold">
+                            {translatedBadge}
+                          </span>
+                          <span className="text-[#1B1813]/25 text-xs font-mono" aria-hidden="true">·</span>
+                          <span className="text-[10px] font-mono tracking-widest text-[#5A554A] uppercase font-medium">
+                            {translatedTag}
+                          </span>
+                        </div>
+
+                        <h2 className="font-display text-xl sm:text-3xl md:text-[2.1rem] text-[#1B1813] leading-[1.1] tracking-tight">
+                          {translatedTitle}
+                        </h2>
+
+                        <p className="font-serif text-xs sm:text-sm text-[#4A453B] leading-relaxed font-light">
+                          {translatedSubtitle}
+                        </p>
                       </div>
-
-                      <h2 className="font-display text-3xl sm:text-4xl md:text-5xl text-[#1B1813] leading-[1.1] tracking-tight">
-                        {translatedTitle}
-                      </h2>
-
-                      <p className="font-serif text-sm sm:text-base md:text-lg text-[#5A554A] leading-relaxed max-w-lg font-light">
-                        {translatedSubtitle}
-                      </p>
-                    </div>
-
-                    {/* Columna de Imagen con Lupa Circular Clásica Estilo Apple */}
-                    <div className="w-full lg:w-7/12">
-                      <AppleCircularLoupeImage
-                        src={slide.image}
-                        alt={translatedTitle}
-                        zoomAlt={intl.formatMessage(
-                          { id: 'gallery.zoomAlt' },
-                          { title: translatedTitle }
-                        )}
-                        loupeHint={intl.formatMessage({ id: 'gallery.loupeHint' })}
-                        priority={index === activeSlideIndex || index === activeSlideIndex + 1}
-                      />
-                    </div>
+                    </AppleCircularLoupeImage>
                   </div>
                 </div>
               );

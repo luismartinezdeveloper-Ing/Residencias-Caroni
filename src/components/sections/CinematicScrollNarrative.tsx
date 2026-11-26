@@ -5,10 +5,8 @@ import { trackConversionEvent } from '../../services/analyticsService';
 import {
   Play,
   Pause,
-  ChevronDown,
   Volume2,
   VolumeX,
-  Sparkles,
 } from 'lucide-react';
 
 /**
@@ -53,6 +51,7 @@ interface ServerSrCalibration {
 
 interface CinematicScrollNarrativeProps {
   onOpen3DModal?: () => void;
+  onPrefetch3D?: () => void;
   onExploreElevation?: () => void;
   onVideoEnded?: () => void;
   onVideoPlay?: () => void;
@@ -73,7 +72,6 @@ export const CinematicScrollNarrative: React.FC<CinematicScrollNarrativeProps> =
     window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const [isPlaying, setIsPlaying] = useState<boolean>(!prefersReducedMotion);
   const [isAudioActive, setIsAudioActive] = useState<boolean>(false);
-  const [isUhdEnhanced, setIsUhdEnhanced] = useState<boolean>(true);
   const [isMobileDevice, setIsMobileDevice] = useState<boolean>(false);
   const [isLightweightStream, setIsLightweightStream] = useState<boolean>(() => shouldPreferLightweightStream());
   const [activeVideoSrc, setActiveVideoSrc] = useState<string>(() =>
@@ -91,7 +89,6 @@ export const CinematicScrollNarrative: React.FC<CinematicScrollNarrativeProps> =
       'Super-Resolution 4K UHD (3840x2160) activa: reducción de artefactos H.264 y realce de micro-texturas arquitectónicas.',
     targetResolution: '3840x2160',
   });
-  const [isProcessingServer4k, setIsProcessingServer4k] = useState<boolean>(false);
 
   // Audio Context Ref (ambient fallback)
   const audioCtxRef = useRef<AudioContext | null>(null);
@@ -146,43 +143,6 @@ export const CinematicScrollNarrative: React.FC<CinematicScrollNarrativeProps> =
       cancelled = true;
     };
   }, []);
-
-  const handleToggleOrTrigger4kSr = async () => {
-    const nextState = !isUhdEnhanced;
-    setIsUhdEnhanced(nextState);
-
-    if (
-      nextState &&
-      !isProcessingServer4k &&
-      typeof fetch === 'function' &&
-      !(typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent || ''))
-    ) {
-      setIsProcessingServer4k(true);
-      try {
-        const res = await fetch('/api/video/upscale/process', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ encodeFull4kClip: false }),
-        });
-        if (res.ok) {
-          const data = await res.json();
-          if (data?.calibration) {
-            setSrCalibration((prev) => ({ ...prev, ...data.calibration }));
-          }
-          if (data?.posterUrl) {
-            setActivePosterSrc(getMediaAssetUrl(data.posterUrl));
-          }
-          if (data?.is4kFileReady && data?.videoUrl) {
-            setActiveVideoSrc(getMediaAssetUrl(data.videoUrl));
-          }
-        }
-      } catch {
-        // Fallback silencioso a la matriz óptica local
-      } finally {
-        setIsProcessingServer4k(false);
-      }
-    }
-  };
 
   // Pausar automáticamente el video cuando el hero sale del viewport para liberar decodificación GPU/CPU
   // al explorar la Galería, Planos o la Maqueta 3D, y reanudarlo suavemente al volver.
@@ -344,15 +304,6 @@ export const CinematicScrollNarrative: React.FC<CinematicScrollNarrativeProps> =
     }
   };
 
-  const handleScrollToNext = () => {
-    const galeriaElem = document.getElementById('galeria');
-    if (galeriaElem) {
-      const yOffset = -72;
-      const y = galeriaElem.getBoundingClientRect().top + window.pageYOffset + yOffset;
-      window.scrollTo({ top: y, behavior: 'smooth' });
-    }
-  };
-
   const handleVideoEnded = () => {
     setIsPlaying(false);
     onVideoEnded?.();
@@ -387,12 +338,10 @@ export const CinematicScrollNarrative: React.FC<CinematicScrollNarrativeProps> =
     }
   };
 
-  // Clases de post-procesado Super-Resolution calibradas por IA en el servidor
-  const videoOpticalClass = isUhdEnhanced
-    ? isMobileDevice
-      ? 'contrast-[1.04] saturate-[1.05] brightness-[1.01] will-change-transform'
-      : 'contrast-[1.04] saturate-[1.05] brightness-[1.01] [filter:url(#caroni-cinema-sharpen)_contrast(1.03)_saturate(1.04)] will-change-transform'
-    : '';
+  // Clases de post-procesado óptico calibradas silenciosamente para el master film
+  const videoOpticalClass = isMobileDevice
+    ? 'contrast-[1.04] saturate-[1.05] brightness-[1.01] will-change-transform'
+    : 'contrast-[1.04] saturate-[1.05] brightness-[1.01] [filter:url(#caroni-cinema-sharpen)_contrast(1.03)_saturate(1.04)] will-change-transform';
 
   return (
     <section ref={sectionRef} id="obra" className="relative w-full bg-[#070706] text-[#FAF8F5]">
@@ -444,30 +393,6 @@ export const CinematicScrollNarrative: React.FC<CinematicScrollNarrativeProps> =
 
         {/* Controles Flotantes Discretos de Cine (Esquina Superior Derecha) */}
         <div className="absolute top-4 sm:top-6 right-4 sm:right-6 z-30 flex items-center space-x-2 pointer-events-auto">
-          {/* AI 4K Super-Resolution Toggle */}
-          <button
-            onClick={handleToggleOrTrigger4kSr}
-            className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-full border backdrop-blur-md text-[10px] font-mono tracking-wider uppercase transition-all cursor-pointer shadow-lg ${
-              isUhdEnhanced
-                ? 'bg-black/75 text-[#C9A86A] border-[#C9A86A]/50 hover:border-[#C9A86A]'
-                : 'bg-black/60 text-white/70 border-white/20 hover:text-white hover:bg-black/80'
-            }`}
-            title={srCalibration.diagnosticReport}
-            aria-label={
-              isUhdEnhanced
-                ? intl.formatMessage({ id: 'hero.sr.disableAria' })
-                : intl.formatMessage({ id: 'hero.sr.enableAria' })
-            }
-          >
-            <Sparkles className={`w-3 h-3 ${isProcessingServer4k ? 'animate-spin' : ''}`} />
-            <span className="hidden sm:inline">
-              {isProcessingServer4k
-                ? intl.formatMessage({ id: 'hero.sr.calibrating' })
-                : isUhdEnhanced
-                ? intl.formatMessage({ id: 'hero.sr.on' })
-                : intl.formatMessage({ id: 'hero.sr.off' })}
-            </span>
-          </button>
 
           {/* Audio Toggle */}
           <button
@@ -507,20 +432,6 @@ export const CinematicScrollNarrative: React.FC<CinematicScrollNarrativeProps> =
             }
           >
             {isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-          </button>
-        </div>
-
-        {/* Indicador Inferior de Desplazamiento Suave hacia la Galería */}
-        <div className="absolute bottom-4 inset-x-0 z-20 flex justify-center pointer-events-auto">
-          <button
-            onClick={handleScrollToNext}
-            className="flex flex-col items-center space-y-1 text-white/70 hover:text-[#C9A86A] transition-colors cursor-pointer group py-2 px-4 backdrop-blur-[2px] rounded-full"
-            title={intl.formatMessage({ id: 'hero.exploreGallery.title' })}
-          >
-            <span className="font-meta text-[10px] tracking-[0.28em] uppercase font-semibold">
-              {intl.formatMessage({ id: 'hero.exploreGallery' })}
-            </span>
-            <ChevronDown className="w-4 h-4 text-[#C9A86A] animate-bounce" />
           </button>
         </div>
       </div>

@@ -41,8 +41,10 @@ describe('healthRoutes - Endpoint /api/health de Observabilidad y Telemetría', 
     };
 
     const router = createHealthRouter(mockRepo);
-    const healthLayer = router.stack.find((layer: any) => layer.route?.path === '/api/health');
-    expect(healthLayer).toBeDefined();
+    const healthLayer = router.stack.find((layer) => layer.route?.path === '/api/health');
+    if (!healthLayer?.route) {
+      throw new Error('Route /api/health not found on healthRouter');
+    }
 
     const handler = healthLayer.route.stack[0].handle;
 
@@ -60,7 +62,7 @@ describe('healthRoutes - Endpoint /api/health de Observabilidad y Telemetría', 
       },
     } as any;
 
-    await handler(req, res);
+    await handler(req, res, vi.fn());
 
     expect(statusCode).toBe(200);
     expect(jsonResult.status).toBe('ok');
@@ -82,7 +84,10 @@ describe('healthRoutes - Endpoint /api/health de Observabilidad y Telemetría', 
     };
 
     const router = createHealthRouter(mockRepo);
-    const healthLayer = router.stack.find((layer: any) => layer.route?.path === '/api/health');
+    const healthLayer = router.stack.find((layer) => layer.route?.path === '/api/health');
+    if (!healthLayer?.route) {
+      throw new Error('Route /api/health not found on healthRouter');
+    }
     const handler = healthLayer.route.stack[0].handle;
 
     let statusCode = 0;
@@ -99,7 +104,7 @@ describe('healthRoutes - Endpoint /api/health de Observabilidad y Telemetría', 
       },
     } as any;
 
-    await handler(req, res);
+    await handler(req, res, vi.fn());
 
     expect(statusCode).toBe(500);
     expect(jsonResult.status).toBe('error');

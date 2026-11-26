@@ -67,6 +67,7 @@ interface GltfDocument {
     };
     normalTexture?: { index: number; scale?: number };
     occlusionTexture?: { index: number; strength?: number };
+    emissiveFactor?: number[];
   }>;
   nodes: Array<{ name?: string; mesh?: number; children?: number[]; translation?: number[] }>;
   meshes: Array<{
@@ -140,7 +141,7 @@ function computePositionBounds(gltf: GltfDocument, bin: Buffer): {
 describe('Auditoría Senior Engineer — GLB PBR Residencias Caroní (Model3DElement Ready)', () => {
   const prod = parseGlb(PROD_GLB_PATH);
 
-  it('1. Integridad binaria glTF 2.0, 10 PNGs RGBA8 512px válidos (colorType 6), JSON ASCII puro y 0 huérfanos', () => {
+  it('1. Integridad binaria glTF 2.0, 12 PNGs RGBA8 512px válidos (colorType 6), JSON ASCII puro y 0 huérfanos', () => {
     expect(prod.gltf.asset.version).toBe('2.0');
     expect(prod.gltf.buffers).toHaveLength(1);
     expect(prod.gltf.buffers[0].byteLength).toBe(prod.bin.length);
@@ -152,7 +153,7 @@ describe('Auditoría Senior Engineer — GLB PBR Residencias Caroní (Model3DEle
 
     const pngMagic = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
     const images = prod.gltf.images ?? [];
-    expect(images.length).toBe(10);
+    expect(images.length).toBe(12);
 
     const referencedBvs = new Set<number>();
     for (const acc of prod.gltf.accessors) {
@@ -201,7 +202,7 @@ describe('Auditoría Senior Engineer — GLB PBR Residencias Caroní (Model3DEle
     }
   });
 
-  it('3. Cobertura cromática y texturizado calibrado en los 12 materiales arquitectónicos', () => {
+  it('3. Cobertura cromática y texturizado calibrado en los materiales arquitectónicos + piscinas PBR', () => {
     const byName = new Map(prod.gltf.materials.map((m) => [m.name, m]));
 
     const texturedMaterials = [
@@ -215,6 +216,8 @@ describe('Auditoría Senior Engineer — GLB PBR Residencias Caroní (Model3DEle
       'Caroni_Cesped_Jardin',
       'Caroni_Carbon_Perfiles',
       'Caroni_Piscina_Agua',
+      'Caroni_Piscina_Mosaico',
+      'Caroni_Piscina_Borde',
     ];
 
     for (const name of texturedMaterials) {
@@ -222,6 +225,10 @@ describe('Auditoría Senior Engineer — GLB PBR Residencias Caroní (Model3DEle
       expect(mat, `Material faltante: ${name}`).toBeDefined();
       expect(mat?.pbrMetallicRoughness?.baseColorTexture?.index).toBeTypeOf('number');
     }
+
+    const poolLed = byName.get('Caroni_Piscina_Luces_LED');
+    expect(poolLed).toBeDefined();
+    expect(poolLed?.emissiveFactor).toHaveLength(3);
 
     // Agua opaca texturizada: la lámina translúcida desaparece contra el terreno de Google Maps
     const water = byName.get('Caroni_Piscina_Agua');
@@ -235,22 +242,90 @@ describe('Auditoría Senior Engineer — GLB PBR Residencias Caroní (Model3DEle
     expect(glassBalcony?.pbrMetallicRoughness?.roughnessFactor).toBeLessThanOrEqual(0.08);
   });
 
-  it('4. Invarianza geométrica, UV y geodésica 1:1 respecto al respaldo referente', () => {
+  it('4. Invarianza geodésica, 2 piscinas completas (PB_Sur & PB_Norte), tanque subterráneo limpio y UVs métricas', () => {
     expect(fs.existsSync(REF_GLB_PATH)).toBe(true);
     const ref = parseGlb(REF_GLB_PATH);
 
-    expect(prod.gltf.nodes).toEqual(ref.gltf.nodes);
-    expect(prod.gltf.meshes).toEqual(ref.gltf.meshes);
-    expect(prod.gltf.accessors).toEqual(ref.gltf.accessors);
-    expect(prod.gltf.materials.length).toBe(ref.gltf.materials.length);
+    // Nodos estructurales de nivel preservados frente al referente
+    const requiredTopNodes = [
+      'Estructura_Core',
+      'PB_Norte',
+      'PB_Sur',
+      'Nivel1_Norte',
+      'Nivel1_Sur',
+      'Nivel2_Norte',
+      'Nivel2_Sur',
+      'PH_Norte',
+      'PH_Sur',
+    ];
+    const prodNodeNames = new Set(prod.gltf.nodes.map((n) => n.name));
+    for (const nodeName of requiredTopNodes) {
+      expect(prodNodeNames.has(nodeName), `Nodo faltante: ${nodeName}`).toBe(true);
+    }
 
+    // Caja envolvente global (bbox) idéntica al referente (sin alterar implantación geodésica)
     const refBounds = computePositionBounds(ref.gltf, ref.bin);
     const prodBounds = computePositionBounds(prod.gltf, prod.bin);
-
-    expect(prodBounds.totalVertices).toBe(refBounds.totalVertices);
+    expect(prodBounds.totalVertices).toBeGreaterThanOrEqual(refBounds.totalVertices);
     for (let axis = 0; axis < 3; axis++) {
       expect(prodBounds.min[axis]).toBeCloseTo(refBounds.min[axis], 5);
       expect(prodBounds.max[axis]).toBeCloseTo(refBounds.max[axis], 5);
+    }
+
+    // Ambas piscinas PB_Sur y PB_Norte completas bajo sus respectivos nodos padre
+    const meshByName = new Map(prod.gltf.meshes.map((m) => [m.name, m]));
+    const requiredPoolMeshes = [
+      'PB_Sur_Caroni_Piscina_Agua',
+      'PB_Sur_Caroni_Piscina_Mosaico',
+      'PB_Sur_Caroni_Piscina_Borde',
+      'PB_Sur_Caroni_Piscina_Luces_LED',
+      'PB_Sur_Caroni_Piscina_Deck_Teca',
+      'PB_Norte_Caroni_Piscina_Agua',
+      'PB_Norte_Caroni_Piscina_Mosaico',
+      'PB_Norte_Caroni_Piscina_Borde',
+      'PB_Norte_Caroni_Piscina_Luces_LED',
+    ];
+    for (const meshName of requiredPoolMeshes) {
+      expect(meshByName.has(meshName), `Malla de piscina faltante: ${meshName}`).toBe(true);
+    }
+
+    // Verificar que ambas láminas de agua apunten estrictamente hacia arriba (+Y)
+    for (const waterName of ['PB_Sur_Caroni_Piscina_Agua', 'PB_Norte_Caroni_Piscina_Agua']) {
+      const waterMesh = meshByName.get(waterName)!;
+      const normAcc = prod.gltf.accessors[waterMesh.primitives[0].attributes.NORMAL];
+      const bv = prod.gltf.bufferViews[normAcc.bufferView!];
+      const off = (bv.byteOffset || 0) + (normAcc.byteOffset || 0);
+      for (let i = 0; i < normAcc.count; i++) {
+        expect(prod.bin.readFloatLE(off + i * 12)).toBeCloseTo(0, 5);
+        expect(prod.bin.readFloatLE(off + i * 12 + 4)).toBeCloseTo(1, 5);
+        expect(prod.bin.readFloatLE(off + i * 12 + 8)).toBeCloseTo(0, 5);
+      }
+    }
+
+    // Sin fugas de material Caroni_Piscina_Agua en cisterna/tanque de sótano (solo las 2 piscinas exteriores)
+    const waterMatIdx = prod.gltf.materials.findIndex((m) => m.name === 'Caroni_Piscina_Agua');
+    const meshesUsingWater = prod.gltf.meshes.filter((m) =>
+      m.primitives.some((p) => p.material === waterMatIdx)
+    );
+    expect(meshesUsingWater.map((m) => m.name).sort()).toEqual([
+      'PB_Norte_Caroni_Piscina_Agua',
+      'PB_Sur_Caroni_Piscina_Agua',
+    ]);
+
+    // UVs reproyectadas métricamente en todas las primitivas (eliminando UVs legacy |uv| > 2000)
+    for (const mesh of prod.gltf.meshes) {
+      for (const prim of mesh.primitives) {
+        const uvIdx = prim.attributes.TEXCOORD_0;
+        if (typeof uvIdx !== 'number') continue;
+        const uvAcc = prod.gltf.accessors[uvIdx];
+        const maxUvAbs = Math.max(
+          Math.abs(uvAcc.min?.[0] ?? 0),
+          Math.abs(uvAcc.max?.[0] ?? 0),
+          Math.abs(uvAcc.min?.[1] ?? 0),
+          Math.abs(uvAcc.max?.[1] ?? 0)
+        );
+        expect(maxUvAbs, `UV fuera de rango métrico en ${mesh.name}`).toBeLessThanOrEqual(50);
+      }
     }
   });
 

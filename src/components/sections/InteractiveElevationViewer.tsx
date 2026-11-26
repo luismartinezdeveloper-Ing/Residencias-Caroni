@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useIntl } from 'react-intl';
+import { Box } from 'lucide-react';
 import { UnitData } from '../../types/brand';
 import { OptimizedPicture, getModernImageSources } from '../ui/OptimizedPicture';
 
@@ -17,6 +18,7 @@ interface InteractiveElevationViewerProps {
   onSelectUnit?: (unit: UnitData) => void;
   onInspectUnitDetails?: (unit: UnitData) => void;
   onOpen3DModal?: (initialMode?: 'assembled' | 'exploded' | 'floorplan') => void;
+  onPrefetch3D?: () => void;
 }
 
 type ViewCategoryId = 'elevacion' | 'corte' | 'explotado' | 'perspectiva';
@@ -193,7 +195,10 @@ const ARCHITECTURAL_CATEGORIES: ArchitecturalCategory[] = [
   },
 ];
 
-export const InteractiveElevationViewer: React.FC<InteractiveElevationViewerProps> = () => {
+export const InteractiveElevationViewer: React.FC<InteractiveElevationViewerProps> = ({
+  onOpen3DModal,
+  onPrefetch3D,
+}) => {
   const intl = useIntl();
   const [activeCategory, setActiveCategory] = useState<ViewCategoryId>('elevacion');
   const [activeVariantIndex, setActiveVariantIndex] = useState<number>(0);
@@ -314,18 +319,16 @@ export const InteractiveElevationViewer: React.FC<InteractiveElevationViewerProp
     setIsHoveringImage(false);
   };
 
-  // Keyboard navigation
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'ArrowRight') {
-        handleNextVariant();
-      } else if (e.key === 'ArrowLeft') {
-        handlePrevVariant();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [currentCategoryConfig.variants.length]);
+  // Keyboard navigation acotada al lienzo cuando tiene foco o se interactúa dentro de la sección
+  const handleCanvasKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      handleNextVariant();
+    } else if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      handlePrevVariant();
+    }
+  };
 
   // Dimensiones Lupa
   const LENS_DIAMETER = 210;
@@ -344,7 +347,10 @@ export const InteractiveElevationViewer: React.FC<InteractiveElevationViewerProp
       {/* LIENZO DE LA MESA DE DIBUJO CON RAIL FLOTANTE */}
       <div
         ref={canvasRef}
-        className="relative w-full h-full max-w-7xl mx-auto rounded-3xl overflow-hidden border border-[#1B1813]/12 shadow-[0_25px_70px_rgba(27,24,19,0.08)] bg-[#F5F2EA]/60 flex items-center justify-center group"
+        tabIndex={0}
+        onKeyDown={handleCanvasKeyDown}
+        aria-label={intl.formatMessage({ id: 'elevation.title' })}
+        className="relative w-full h-full max-w-7xl mx-auto rounded-3xl overflow-hidden border border-[#1B1813]/12 shadow-[0_25px_70px_rgba(27,24,19,0.08)] bg-[#F5F2EA]/60 flex items-center justify-center group focus-visible:outline-2 focus-visible:outline-[#8C7452]"
       >
         {/* Marcas de Registro Técnico CAD en las 4 Esquinas */}
         <div className="absolute top-3 left-4 font-mono text-[11px] text-[#1B1813]/20 select-none pointer-events-none">＋</div>
@@ -507,17 +513,34 @@ export const InteractiveElevationViewer: React.FC<InteractiveElevationViewerProp
             })}
               </div>
 
-              {/* Footer del Rail: Cédula de Lámina */}
-              <div className="border-t border-[#1B1813]/10 pt-2.5">
+              {/* Footer del Rail: Cédula de Lámina + Acceso Contextual 3D */}
+              <div className="border-t border-[#1B1813]/10 pt-2.5 space-y-2">
                 {/* Ficha Resumida de la Lámina */}
                 <div className="bg-white/50 backdrop-blur-md rounded-xl p-2.5 border border-white/80 shadow-2xs space-y-1">
                   <div className="font-display text-[13px] text-[#1B1813] font-semibold leading-tight">
                     {currentTag}
                   </div>
-                  <div className="font-serif text-xs text-[#5A554A] font-light leading-snug line-clamp-3 italic">
+                  <div className="font-serif text-xs text-[#5A554A] font-light leading-snug line-clamp-2 italic">
                     «{currentSubtitle}»
                   </div>
                 </div>
+
+                {onOpen3DModal && (
+                  <button
+                    type="button"
+                    onClick={() => onOpen3DModal(activeCategory === 'explotado' ? 'exploded' : 'assembled')}
+                    onMouseEnter={onPrefetch3D}
+                    onFocus={onPrefetch3D}
+                    className="w-full min-h-[38px] px-3.5 py-2 rounded-full bg-[#1B1813] hover:bg-[#2A241C] text-[#FAF9F6] font-meta text-[10px] tracking-[0.16em] uppercase font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8C7452]"
+                  >
+                    <Box className="w-3.5 h-3.5 text-[#C9A86A] shrink-0" aria-hidden="true" />
+                    <span>
+                      {activeCategory === 'explotado'
+                        ? intl.formatMessage({ id: 'elevation.open3dExploded' })
+                        : intl.formatMessage({ id: 'elevation.open3dAssembled' })}
+                    </span>
+                  </button>
+                )}
               </div>
             </div>
 

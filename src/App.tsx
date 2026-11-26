@@ -6,13 +6,11 @@ import { CinematicScrollNarrative } from './components/sections/CinematicScrollN
 import { HorizontalGallery } from './components/sections/HorizontalGallery';
 import { InteractiveElevationViewer } from './components/sections/InteractiveElevationViewer';
 import { PrivateAdvisoryCTA } from './components/sections/PrivateAdvisoryCTA';
-import { ConfidentialityModal } from './components/modals/ConfidentialityModal';
-import { LeadGateModal } from './components/modals/LeadGateModal';
 import { ConfidentialityProvider, useConfidentiality } from './context/ConfidentialityContext';
 import { I18nProvider } from './i18n/I18nProvider';
 import { UnitData } from './types/brand';
 import { UNITS_DATA } from './data/brandData';
-import { CaroniIsotype } from './components/ui/ArchitecturalDrawings';
+import { CaroniIsotype } from './components/ui/CaroniIsotype';
 import { OfflineNotification } from './components/ui/OfflineNotification';
 import { CinematicIntroLoader } from './components/ui/CinematicIntroLoader';
 import { SilentErrorBoundary } from './components/ui/SilentErrorBoundary';
@@ -31,10 +29,16 @@ const AIChatbot = lazy(() =>
 const ComponentCatalog = lazy(() =>
   import('./components/docs/ComponentCatalog').then((m) => ({ default: m.ComponentCatalog }))
 );
+const ConfidentialityModal = lazy(() =>
+  import('./components/modals/ConfidentialityModal').then((m) => ({ default: m.ConfidentialityModal }))
+);
+const LeadGateModal = lazy(() =>
+  import('./components/modals/LeadGateModal').then((m) => ({ default: m.LeadGateModal }))
+);
 
 function MainAppContent() {
   const intl = useIntl();
-  const { openAuthModal, isAccredited } = useConfidentiality();
+  const { openAuthModal, isAccredited, isAuthModalOpen } = useConfidentiality();
   const { isInRecoveryMode, reason, latencyMs, dismissBanner, recheckNow } = useServiceRecoveryMonitor();
   const [activeSection, setActiveSection] = useState<NavSection>('obra');
   const [selectedUnit, setSelectedUnit] = useState<UnitData>(UNITS_DATA[0]);
@@ -204,7 +208,13 @@ function MainAppContent() {
       <CinematicIntroLoader minDurationMs={650} />
 
       {/* Confidentiality & Accreditation Modal */}
-      <ConfidentialityModal />
+      {isAuthModalOpen && (
+        <SilentErrorBoundary>
+          <Suspense fallback={null}>
+            <ConfidentialityModal />
+          </Suspense>
+        </SilentErrorBoundary>
+      )}
 
       {/* Offline Status & PWA Install Notification */}
       <OfflineNotification />
@@ -219,15 +229,21 @@ function MainAppContent() {
       />
 
       {/* Lead Gate Modal (Unlock 3D & Precios Funnel) */}
-      <LeadGateModal
-        isOpen={isLeadGateOpen}
-        onClose={() => setIsLeadGateOpen(false)}
-        onUnlocked={() => {
-          setIsLeadGateOpen(false);
-          setIs3DModalOpen(true);
-        }}
-        sourceTrigger={selectedUnit.name}
-      />
+      {isLeadGateOpen && (
+        <SilentErrorBoundary>
+          <Suspense fallback={null}>
+            <LeadGateModal
+              isOpen={isLeadGateOpen}
+              onClose={() => setIsLeadGateOpen(false)}
+              onUnlocked={() => {
+                setIsLeadGateOpen(false);
+                setIs3DModalOpen(true);
+              }}
+              sourceTrigger={selectedUnit.name}
+            />
+          </Suspense>
+        </SilentErrorBoundary>
+      )}
 
       {/* Top Floating Architectural Institutional Header */}
       <ExperienceHeader
@@ -250,6 +266,10 @@ function MainAppContent() {
               selectedUnit={selectedUnit}
               onSelectUnit={setSelectedUnit}
               initialViewMode={modalInitialViewMode}
+              onRequestVisit={(unit) => {
+                setIs3DModalOpen(false);
+                handleRequestVisit(unit);
+              }}
             />
           </Suspense>
         </SilentErrorBoundary>
@@ -260,6 +280,7 @@ function MainAppContent() {
         {/* 01. LA PIEZA (Experiencia Cinemática Protagónica en Video por Scroll) */}
         <CinematicScrollNarrative
           onOpen3DModal={() => handleOpen3DOrGate('assembled')}
+          onPrefetch3D={handlePrefetch3D}
           onExploreElevation={() => handleNavigate('elevacion')}
           onVideoEnded={() => setIsVideoEnded(true)}
           onVideoPlay={() => setIsVideoEnded(false)}
@@ -283,6 +304,7 @@ function MainAppContent() {
               handleOpen3DOrGate('assembled');
             }}
             onOpen3DModal={(mode) => handleOpen3DOrGate(mode || 'assembled')}
+            onPrefetch3D={handlePrefetch3D}
           />
         </motion.div>
 
@@ -312,14 +334,11 @@ function MainAppContent() {
             aria-label={intl.formatMessage({ id: 'advisor.aria' })}
           >
             <MessageSquare className="w-5 h-5 text-[#8C7452] group-hover:scale-105 transition-transform" />
-            {/* Apple-style ultra-micro pulsing indicator dot */}
+            {/* Minimal static status dot */}
             <span
-              className="absolute top-2 right-2 flex h-1.5 w-1.5 pointer-events-none"
+              className="absolute top-2.5 right-2.5 h-1.5 w-1.5 rounded-full bg-emerald-500 pointer-events-none"
               title={intl.formatMessage({ id: 'advisor.online' })}
-            >
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-              <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-emerald-500" />
-            </span>
+            />
           </button>
         </div>
       )}

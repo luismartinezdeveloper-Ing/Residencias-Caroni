@@ -64,7 +64,7 @@ export const MaintenanceBanner: React.FC<MaintenanceBannerProps> = ({
                 <button
                   type="button"
                   onClick={onRetry}
-                  className="btn-apple btn-apple-dark px-2.5 py-1 font-meta text-[10px] uppercase tracking-wider flex items-center gap-1 cursor-pointer"
+                  className="btn-apple btn-apple-glass-dark px-2.5 py-1 font-meta text-[10px] uppercase tracking-wider flex items-center gap-1 cursor-pointer"
                   title="Verificar estado del servicio"
                   aria-label="Verificar estado del servicio"
                 >

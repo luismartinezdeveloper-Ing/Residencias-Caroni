@@ -75,6 +75,7 @@ describe('diseño actual · axe-core', () => {
     expect(open).toBeTruthy();
     fireEvent.click(open!);
     await settle();
+    await settle();
     const results = await axe.run(document.body, OPTIONS);
     // eslint-disable-next-line no-console
     console.log('AXE_PUERTA ' + JSON.stringify(summarize(results), null, 1));
@@ -88,6 +89,7 @@ describe('diseño actual · axe-core', () => {
     const open = container.querySelector<HTMLElement>('button[title="Abrir Maqueta 3D Interactiva"]')!;
     open.focus();
     fireEvent.click(open);
+    await settle();
     await settle();
     expect(document.querySelector('[role="dialog"]')).toBeTruthy();
     expect(document.body.style.overflow).toBe('hidden');

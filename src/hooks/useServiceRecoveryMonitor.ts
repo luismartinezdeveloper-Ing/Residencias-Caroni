@@ -1,5 +1,15 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { captureTelemetryMessage } from '../services/errorMonitoring';
+
+function reportTelemetrySafe(
+  message: string,
+  level: 'info' | 'warning' | 'error',
+  extras: Record<string, unknown>
+): void {
+  if (!import.meta.env.VITE_SENTRY_DSN) return;
+  void import('../services/errorMonitoring')
+    .then((m) => m.captureTelemetryMessage(message, level, extras))
+    .catch(() => {});
+}
 
 export type RecoveryReason = 'latency' | 'service_error' | null;
 
@@ -175,7 +185,7 @@ export function useServiceRecoveryMonitor(): ServiceRecoveryState {
         setIsInRecoveryMode(true);
         if (!hasReportedDegradationRef.current) {
           hasReportedDegradationRef.current = true;
-          captureTelemetryMessage('Backend /api/health returned error status', 'warning', {
+          reportTelemetrySafe('Backend /api/health returned error status', 'warning', {
             status: response.status,
             latencyMs: elapsed,
           });
@@ -191,7 +201,7 @@ export function useServiceRecoveryMonitor(): ServiceRecoveryState {
         setIsInRecoveryMode(true);
         if (!hasReportedDegradationRef.current) {
           hasReportedDegradationRef.current = true;
-          captureTelemetryMessage('Backend /api/health reported degraded state', 'warning', {
+          reportTelemetrySafe('Backend /api/health reported degraded state', 'warning', {
             latencyMs: elapsed,
           });
         }

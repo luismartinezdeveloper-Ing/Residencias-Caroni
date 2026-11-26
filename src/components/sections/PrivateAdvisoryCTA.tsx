@@ -2,7 +2,7 @@ import React from 'react';
 import { useIntl } from 'react-intl';
 import { Calendar, Mail, MapPin, MessageSquare, ArrowRight, ShieldCheck, Clock } from 'lucide-react';
 import { BRAND_INFO } from '../../data/brandData';
-import { CaroniIsotype } from '../ui/ArchitecturalDrawings';
+import { CaroniIsotype } from '../ui/CaroniIsotype';
 import { trackConversionEvent } from '../../services/analyticsService';
 
 interface PrivateAdvisoryCTAProps {

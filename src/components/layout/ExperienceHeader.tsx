@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'motion/react';
 import { useIntl } from 'react-intl';
-import { CaroniIsotype } from '../ui/ArchitecturalDrawings';
+import { CaroniIsotype } from '../ui/CaroniIsotype';
 import { UnitData } from '../../types/brand';
 import { Sparkles } from 'lucide-react';
 import { useLocale } from '../../i18n/I18nProvider';

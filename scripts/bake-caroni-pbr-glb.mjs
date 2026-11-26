@@ -817,9 +817,9 @@ function generateCarbonAlbedo(size = 256) {
 }
 
 /**
- * 10) Agua de Piscina Caribeña con Caustics / Ondas Suaves (#2791AA, RGBA α=205)
+ * 10) Agua de Piscina Caribeña con Caustics / Ondas Suaves (#26A6C4)
  */
-function generateWaterAlbedo(size = 256) {
+function generateWaterAlbedo(size = 512) {
   const albedo = new Uint8Array(size * size * 3);
   const octaves = [
     createPeriodicValueGrid(6, 7011),
@@ -831,23 +831,165 @@ function generateWaterAlbedo(size = 256) {
     const v = y / size;
     for (let x = 0; x < size; x++) {
       const u = x / size;
-      const caustic =
-        Math.sin((u * 4 + v * 2) * Math.PI * 2) * 0.18 +
-        Math.cos((u * 3 - v * 5) * Math.PI * 2) * 0.14 +
-        (sampleFbm(octaves, u, v) - 0.5) * 0.7;
+      const c1 = sampleFbm(octaves, u, v);
+      const c2 = sampleFbm(octaves, (u + 0.37) % 1, (v + 0.61) % 1);
+      const causticNet = Math.pow(Math.max(0, 1 - Math.abs(c1 - c2) * 3.4), 2.6);
+      const wave =
+        Math.sin((u * 4 + v * 2) * Math.PI * 2) * 0.14 +
+        Math.cos((u * 3 - v * 5) * Math.PI * 2) * 0.12 +
+        (c1 - 0.5) * 0.45;
       const p3 = (y * size + x) * 3;
-      albedo[p3] = clampByte(34 + caustic * 30);
-      albedo[p3 + 1] = clampByte(132 + caustic * 40);
-      albedo[p3 + 2] = clampByte(160 + caustic * 34);
+      albedo[p3] = clampByte(36 + wave * 28 + causticNet * 56);
+      albedo[p3 + 1] = clampByte(158 + wave * 34 + causticNet * 54);
+      albedo[p3 + 2] = clampByte(188 + wave * 30 + causticNet * 48);
     }
   }
 
   return encodeRgbaPngFromRgb(size, size, albedo, 2);
 }
 
+/**
+ * 11) Mosaico Venecita Vítreo Azul Turquesa para Vaso, Playita Húmeda y Escalones de Piscinas
+ */
+function generateMosaicAlbedo(size = 512) {
+  const albedo = new Uint8Array(size * size * 3);
+  const height = new Float32Array(size * size);
+  const rand = createRng(884211);
+  const tiles = 16;
+  const tilePalette = [
+    [22, 134, 168],
+    [32, 154, 188],
+    [42, 174, 204],
+    [26, 142, 178],
+    [54, 188, 214],
+    [18, 118, 152],
+  ];
+  const tileColors = [];
+  for (let i = 0; i < tiles * tiles; i++) {
+    tileColors.push(tilePalette[Math.floor(rand() * tilePalette.length)]);
+  }
+
+  for (let y = 0; y < size; y++) {
+    const v = y / size;
+    const tyF = v * tiles;
+    const row = Math.floor(tyF) % tiles;
+    const ly = tyF - Math.floor(tyF);
+    const eY = Math.min(ly, 1 - ly) * (size / tiles);
+
+    for (let x = 0; x < size; x++) {
+      const u = x / size;
+      const txF = u * tiles;
+      const col = Math.floor(txF) % tiles;
+      const lx = txF - Math.floor(txF);
+      const eX = Math.min(lx, 1 - lx) * (size / tiles);
+
+      const base = tileColors[row * tiles + col];
+      const bevel = Math.min(1, Math.min(eX, eY) / 3.2);
+      const gloss = Math.sin((lx * 0.7 + ly * 0.5) * Math.PI) * 14;
+
+      let r = base[0] * (0.9 + bevel * 0.14) + gloss * 0.6;
+      let g = base[1] * (0.9 + bevel * 0.14) + gloss * 0.9;
+      let b = base[2] * (0.9 + bevel * 0.14) + gloss;
+      let h = 0.68 + bevel * 0.25;
+
+      const edge = Math.min(eX, eY);
+      if (edge < 2.2) {
+        const grout = 1 - edge / 2.2;
+        r = r * (1 - grout * 0.75) + 195 * (grout * 0.75);
+        g = g * (1 - grout * 0.75) + 212 * (grout * 0.75);
+        b = b * (1 - grout * 0.75) + 216 * (grout * 0.75);
+        h = 0.16;
+      }
+
+      const idx = y * size + x;
+      const p3 = idx * 3;
+      albedo[p3] = clampByte(r);
+      albedo[p3 + 1] = clampByte(g);
+      albedo[p3 + 2] = clampByte(b);
+      height[idx] = clamp01(h);
+    }
+  }
+
+  bakeDirectionalReliefIntoAlbedo(size, size, albedo, height, 0.38);
+  return encodeRgbaPngFromRgb(size, size, albedo, 2);
+}
+
+/**
+ * 12) Borde Travertino Romano Antideslizante para Coronación de Piscinas (#DFD9CB)
+ */
+function generateTravertineCopingAlbedo(size = 512) {
+  const albedo = new Uint8Array(size * size * 3);
+  const height = new Float32Array(size * size);
+  const octaves = [
+    createPeriodicValueGrid(6, 9211),
+    createPeriodicValueGrid(16, 9221),
+    createPeriodicValueGrid(32, 9231),
+  ];
+  const rand = createRng(924517);
+  const slabs = 4;
+  const slabTone = [];
+  for (let i = 0; i < slabs * slabs; i++) {
+    slabTone.push((rand() - 0.5) * 10);
+  }
+
+  for (let y = 0; y < size; y++) {
+    const v = y / size;
+    const rowF = v * slabs;
+    const row = Math.floor(rowF) % slabs;
+    const lV = rowF - Math.floor(rowF);
+    const eY = Math.min(lV, 1 - lV) * (size / slabs);
+
+    for (let x = 0; x < size; x++) {
+      const u = x / size;
+      const colF = u * slabs;
+      const col = Math.floor(colF) % slabs;
+      const lU = colF - Math.floor(colF);
+      const eX = Math.min(lU, 1 - lU) * (size / slabs);
+
+      const warp = sampleFbm(octaves, u * 1.2, v * 0.8) - 0.5;
+      const vein = Math.pow(1 - Math.abs(Math.sin((u * 2.4 + warp * 1.8) * Math.PI * 2)), 5);
+      const tDelta = slabTone[row * slabs + col];
+
+      let r = 223 + tDelta + warp * 18 - vein * 22;
+      let g = 216 + tDelta * 0.96 + warp * 17 - vein * 22;
+      let b = 202 + tDelta * 0.9 + warp * 15 - vein * 24;
+      let h = 0.64 + warp * 0.1 - vein * 0.14;
+
+      const edge = Math.min(eX, eY);
+      if (edge < 2.4) {
+        const s = 1 - edge / 2.4;
+        const seam = s * s;
+        r -= seam * 46;
+        g -= seam * 44;
+        b -= seam * 40;
+        h -= seam * 0.45;
+      }
+
+      const idx = y * size + x;
+      const p3 = idx * 3;
+      albedo[p3] = clampByte(r);
+      albedo[p3 + 1] = clampByte(g);
+      albedo[p3 + 2] = clampByte(b);
+      height[idx] = clamp01(h);
+    }
+  }
+
+  bakeDirectionalReliefIntoAlbedo(size, size, albedo, height, 0.34);
+  return encodeRgbaPngFromRgb(size, size, albedo, 2);
+}
+
 // ============================================================================
-// 4. REPROYECCIÓN UV MÉTRICA POR CAJA CON LÍMITES FLOAT32 EXACTOS
+// 4. REPROYECCIÓN UV MÉTRICA ALINEADA AL EDIFICIO + CONSTRUCCIÓN DE 2 PISCINAS
 // ============================================================================
+
+const BU_X = 0.980477;
+const BU_Z = -0.196634;
+const BV_X = 0.196634;
+const BV_Z = 0.980477;
+
+function buildingUvYToWorld(u, y, v) {
+  return [u * BU_X + v * BV_X, y, u * BU_Z + v * BV_Z];
+}
 
 const MATERIAL_UV_TILE_METERS = {
   Caroni_Concreto_Visto: [3.2, 2.4],
@@ -859,6 +1001,8 @@ const MATERIAL_UV_TILE_METERS = {
   Caroni_Piedra_Fluted_Blanca: [2.4, 2.0],
   Caroni_Cesped_Jardin: [3.0, 3.0],
   Caroni_Piscina_Agua: [2.5, 2.5],
+  Caroni_Piscina_Mosaico: [0.75, 0.75],
+  Caroni_Piscina_Borde: [1.6, 1.6],
   Caroni_Carbon_Perfiles: [1.2, 1.2],
   Caroni_Vidrio_Arquitectonico: [2.4, 2.4],
   Caroni_Vidrio_Barandas: [2.4, 2.4],
@@ -950,20 +1094,25 @@ function reprojectMetricBoxUVs(gltf, binBuffer) {
         const ny = binBuffer.readFloatLE(normOff + i * normStride + 4);
         const nz = binBuffer.readFloatLE(normOff + i * normStride + 8);
 
-        const ax = Math.abs(nx);
+        const bu = wx * BU_X + wz * BU_Z;
+        const bv = wx * BV_X + wz * BV_Z;
+        const nu = nx * BU_X + nz * BU_Z;
+        const nv = nx * BV_X + nz * BV_Z;
+
+        const au = Math.abs(nu);
         const ay = Math.abs(ny);
-        const az = Math.abs(nz);
+        const av = Math.abs(nv);
 
         let uRaw;
         let vRaw;
-        if (ay >= ax && ay >= az) {
-          uRaw = wx / tileU;
-          vRaw = wz / tileV;
-        } else if (ax >= az) {
-          uRaw = wz / tileU;
+        if (ay >= au && ay >= av) {
+          uRaw = bu / tileU;
+          vRaw = bv / tileV;
+        } else if (au >= av) {
+          uRaw = bv / tileU;
           vRaw = -wy / tileV;
         } else {
-          uRaw = wx / tileU;
+          uRaw = bu / tileU;
           vRaw = -wy / tileV;
         }
 
@@ -989,6 +1138,325 @@ function reprojectMetricBoxUVs(gltf, binBuffer) {
   }
 
   return reprojectedPrimitives;
+}
+
+/**
+ * Constructor geométrico en coordenadas del edificio (U, Y, V) que emite
+ * primitivas glTF 2.0 limpias con normales exactas y límites Float32 estrictos.
+ */
+class BuildingGeometryBuilder {
+  constructor() {
+    this.positions = [];
+    this.normals = [];
+    this.uvs = [];
+    this.indices = [];
+  }
+
+  addQuad(p0, p1, p2, p3, nLocal) {
+    const base = this.positions.length / 3;
+    const nw = [
+      Math.fround(nLocal[0] * BU_X + nLocal[2] * BV_X),
+      Math.fround(nLocal[1]),
+      Math.fround(nLocal[0] * BU_Z + nLocal[2] * BV_Z),
+    ];
+    for (const pt of [p0, p1, p2, p3]) {
+      const w = buildingUvYToWorld(pt[0], pt[1], pt[2]);
+      this.positions.push(Math.fround(w[0]), Math.fround(w[1]), Math.fround(w[2]));
+      this.normals.push(nw[0], nw[1], nw[2]);
+      this.uvs.push(0, 0);
+    }
+    this.indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  }
+
+  addTopPlane(u0, u1, y, v0, v1) {
+    // CCW visto desde +Y => normal [0, 1, 0]
+    this.addQuad([u0, y, v1], [u1, y, v1], [u1, y, v0], [u0, y, v0], [0, 1, 0]);
+  }
+
+  addBox(u0, u1, y0, y1, v0, v1) {
+    // +Y (top)
+    this.addQuad([u0, y1, v1], [u1, y1, v1], [u1, y1, v0], [u0, y1, v0], [0, 1, 0]);
+    // -Y (bottom)
+    this.addQuad([u0, y0, v0], [u1, y0, v0], [u1, y0, v1], [u0, y0, v1], [0, -1, 0]);
+    // +V (south-facing)
+    this.addQuad([u0, y0, v1], [u1, y0, v1], [u1, y1, v1], [u0, y1, v1], [0, 0, 1]);
+    // -V (north-facing)
+    this.addQuad([u1, y0, v0], [u0, y0, v0], [u0, y1, v0], [u1, y1, v0], [0, 0, -1]);
+    // +U (east-facing)
+    this.addQuad([u1, y0, v1], [u1, y0, v0], [u1, y1, v0], [u1, y1, v1], [1, 0, 0]);
+    // -U (west-facing)
+    this.addQuad([u0, y0, v0], [u0, y0, v1], [u0, y1, v1], [u0, y1, v0], [-1, 0, 0]);
+  }
+
+  buildPrimitive(gltf, chunks, cursorObj, materialIndex) {
+    const vCount = this.positions.length / 3;
+    const posBuf = Buffer.alloc(vCount * 12);
+    const normBuf = Buffer.alloc(vCount * 12);
+    const uvBuf = Buffer.alloc(vCount * 8);
+    const posMin = [Infinity, Infinity, Infinity];
+    const posMax = [-Infinity, -Infinity, -Infinity];
+    const normMin = [Infinity, Infinity, Infinity];
+    const normMax = [-Infinity, -Infinity, -Infinity];
+
+    for (let i = 0; i < vCount; i++) {
+      for (let c = 0; c < 3; c++) {
+        const pv = this.positions[i * 3 + c];
+        const nv = this.normals[i * 3 + c];
+        posBuf.writeFloatLE(pv, i * 12 + c * 4);
+        normBuf.writeFloatLE(nv, i * 12 + c * 4);
+        if (pv < posMin[c]) posMin[c] = pv;
+        if (pv > posMax[c]) posMax[c] = pv;
+        if (nv < normMin[c]) normMin[c] = nv;
+        if (nv > normMax[c]) normMax[c] = nv;
+      }
+      uvBuf.writeFloatLE(this.uvs[i * 2], i * 8);
+      uvBuf.writeFloatLE(this.uvs[i * 2 + 1], i * 8 + 4);
+    }
+
+    const idxCount = this.indices.length;
+    const rawIdxBuf = Buffer.alloc(idxCount * 2);
+    let idxMax = 0;
+    for (let i = 0; i < idxCount; i++) {
+      rawIdxBuf.writeUInt16LE(this.indices[i], i * 2);
+      if (this.indices[i] > idxMax) idxMax = this.indices[i];
+    }
+
+    function pushBv(buf, target) {
+      const padded = padBuffer4(buf, 0x00);
+      const bvIdx = gltf.bufferViews.length;
+      gltf.bufferViews.push({
+        buffer: 0,
+        byteOffset: cursorObj.offset,
+        byteLength: buf.length,
+        target,
+      });
+      chunks.push(padded);
+      cursorObj.offset += padded.length;
+      return bvIdx;
+    }
+
+    const posBv = pushBv(posBuf, 34962);
+    const normBv = pushBv(normBuf, 34962);
+    const uvBv = pushBv(uvBuf, 34962);
+    const idxBv = pushBv(rawIdxBuf, 34963);
+
+    const posAcc = gltf.accessors.length;
+    gltf.accessors.push({
+      bufferView: posBv,
+      componentType: 5126,
+      count: vCount,
+      type: 'VEC3',
+      min: posMin,
+      max: posMax,
+    });
+    const normAcc = gltf.accessors.length;
+    gltf.accessors.push({
+      bufferView: normBv,
+      componentType: 5126,
+      count: vCount,
+      type: 'VEC3',
+      min: normMin,
+      max: normMax,
+    });
+    const uvAcc = gltf.accessors.length;
+    gltf.accessors.push({
+      bufferView: uvBv,
+      componentType: 5126,
+      count: vCount,
+      type: 'VEC2',
+      min: [0, 0],
+      max: [0, 0],
+    });
+    const idxAcc = gltf.accessors.length;
+    gltf.accessors.push({
+      bufferView: idxBv,
+      componentType: 5123,
+      count: idxCount,
+      type: 'SCALAR',
+      min: [0],
+      max: [idxMax],
+    });
+
+    return {
+      attributes: {
+        POSITION: posAcc,
+        NORMAL: normAcc,
+        TEXCOORD_0: uvAcc,
+      },
+      indices: idxAcc,
+      material: materialIndex,
+    };
+  }
+}
+
+function findOrCreateMaterial(gltf, name) {
+  let idx = gltf.materials.findIndex((m) => m.name === name);
+  if (idx === -1) {
+    idx = gltf.materials.length;
+    gltf.materials.push({ name, doubleSided: true });
+  }
+  return idx;
+}
+
+function addChildMeshNode(gltf, parentNodeName, meshName, primitive) {
+  const meshIdx = gltf.meshes.length;
+  gltf.meshes.push({ name: meshName, primitives: [primitive] });
+  const nodeIdx = gltf.nodes.length;
+  gltf.nodes.push({ name: meshName, mesh: meshIdx });
+  const parent = gltf.nodes.find((n) => n.name === parentNodeName);
+  if (parent) {
+    parent.children = parent.children || [];
+    parent.children.push(nodeIdx);
+  }
+  return meshIdx;
+}
+
+function ensureDualPoolsAndCleanTank(gltf, geomBin) {
+  const chunks = [padBuffer4(geomBin, 0x00)];
+  const cursorObj = { offset: chunks[0].length };
+
+  const concreteMatIdx = findOrCreateMaterial(gltf, 'Caroni_Concreto_Visto');
+  const teakMatIdx = findOrCreateMaterial(gltf, 'Caroni_Madera_Teca');
+  const waterMatIdx = findOrCreateMaterial(gltf, 'Caroni_Piscina_Agua');
+  const mosaicMatIdx = findOrCreateMaterial(gltf, 'Caroni_Piscina_Mosaico');
+  const copingMatIdx = findOrCreateMaterial(gltf, 'Caroni_Piscina_Borde');
+  const ledMatIdx = findOrCreateMaterial(gltf, 'Caroni_Piscina_Luces_LED');
+
+  // 1. Limpiar fuga del tanque de agua en sótano (Estructura_Core_Caroni_Piscina_Agua.001)
+  for (const mesh of gltf.meshes || []) {
+    if ((mesh.name || '').startsWith('Estructura_Core_Caroni_Piscina_Agua')) {
+      for (const prim of mesh.primitives || []) {
+        prim.material = concreteMatIdx;
+      }
+      mesh.name = 'Estructura_Core_Caroni_Tanque_Subterraneo';
+    }
+  }
+  for (const node of gltf.nodes || []) {
+    if ((node.name || '').startsWith('Estructura_Core_Caroni_Piscina_Agua')) {
+      node.name = 'Estructura_Core_Caroni_Tanque_Subterraneo';
+    }
+  }
+
+  // 2. Mejorar Piscina 1 — Jardín Sur (PB_Sur: U in [-13.95, -7.29], V in [4.46, 7.07])
+  const p1Water = new BuildingGeometryBuilder();
+  p1Water.addTopPlane(-13.93, -7.31, 4.32, 4.48, 7.05);
+  const existingSurWaterMesh = gltf.meshes.find((m) => m.name === 'PB_Sur_Caroni_Piscina_Agua');
+  if (existingSurWaterMesh) {
+    existingSurWaterMesh.primitives = [p1Water.buildPrimitive(gltf, chunks, cursorObj, waterMatIdx)];
+  } else {
+    addChildMeshNode(
+      gltf,
+      'PB_Sur',
+      'PB_Sur_Caroni_Piscina_Agua',
+      p1Water.buildPrimitive(gltf, chunks, cursorObj, waterMatIdx)
+    );
+  }
+
+  const p1Mosaic = new BuildingGeometryBuilder();
+  // Vaso principal de mosaico venecita (revestimiento interno sobre la caja oscura de corten)
+  p1Mosaic.addBox(-13.94, -7.30, 3.20, 3.28, 4.47, 7.06); // fondo
+  p1Mosaic.addBox(-13.94, -7.30, 3.28, 4.40, 4.47, 4.52); // muro norte
+  p1Mosaic.addBox(-13.94, -7.30, 3.28, 4.40, 7.01, 7.06); // muro sur
+  p1Mosaic.addBox(-13.94, -13.89, 3.28, 4.40, 4.52, 7.01); // muro oeste
+  p1Mosaic.addBox(-7.35, -7.30, 3.28, 4.40, 4.52, 7.01); // muro este
+  // Playita húmeda (wet sun-shelf) + 3 escalones romanos sumergidos
+  p1Mosaic.addBox(-13.89, -12.42, 3.28, 4.14, 4.52, 7.01);
+  p1Mosaic.addBox(-12.42, -12.08, 3.28, 3.92, 4.52, 6.20);
+  p1Mosaic.addBox(-12.08, -11.74, 3.28, 3.70, 4.52, 6.20);
+  p1Mosaic.addBox(-11.74, -11.40, 3.28, 3.48, 4.52, 6.20);
+  addChildMeshNode(
+    gltf,
+    'PB_Sur',
+    'PB_Sur_Caroni_Piscina_Mosaico',
+    p1Mosaic.buildPrimitive(gltf, chunks, cursorObj, mosaicMatIdx)
+  );
+
+  const p1Coping = new BuildingGeometryBuilder();
+  // Coronación perimetral en piedra travertino romana (Y = 4.38..4.465)
+  p1Coping.addBox(-14.17, -7.06, 4.38, 4.465, 4.23, 4.47);
+  p1Coping.addBox(-14.17, -7.06, 4.38, 4.465, 7.06, 7.30);
+  p1Coping.addBox(-14.17, -13.93, 4.38, 4.465, 4.47, 7.06);
+  p1Coping.addBox(-7.30, -7.06, 4.38, 4.465, 4.47, 7.06);
+  addChildMeshNode(
+    gltf,
+    'PB_Sur',
+    'PB_Sur_Caroni_Piscina_Borde',
+    p1Coping.buildPrimitive(gltf, chunks, cursorObj, copingMatIdx)
+  );
+
+  const p1Led = new BuildingGeometryBuilder();
+  // Luminarias LED lineales subacuáticas en paredes norte y sur
+  p1Led.addBox(-13.55, -7.65, 4.19, 4.23, 4.52, 4.55);
+  p1Led.addBox(-13.55, -7.65, 4.19, 4.23, 6.98, 7.01);
+  addChildMeshNode(
+    gltf,
+    'PB_Sur',
+    'PB_Sur_Caroni_Piscina_Luces_LED',
+    p1Led.buildPrimitive(gltf, chunks, cursorObj, ledMatIdx)
+  );
+
+  const p1Deck = new BuildingGeometryBuilder();
+  // Solárium contiguo en madera teca sobre la terraza oeste de PB_Sur
+  p1Deck.addBox(-16.25, -14.22, 4.405, 4.46, 4.38, 7.15);
+  addChildMeshNode(
+    gltf,
+    'PB_Sur',
+    'PB_Sur_Caroni_Piscina_Deck_Teca',
+    p1Deck.buildPrimitive(gltf, chunks, cursorObj, teakMatIdx)
+  );
+
+  // 3. Restaurar Piscina 2 — Jardín Norte (PB_Norte: U in [-20.855, -17.789], V in [-14.551, -7.64])
+  const p2Water = new BuildingGeometryBuilder();
+  p2Water.addTopPlane(-20.835, -17.809, 4.32, -14.53, -7.65);
+  addChildMeshNode(
+    gltf,
+    'PB_Norte',
+    'PB_Norte_Caroni_Piscina_Agua',
+    p2Water.buildPrimitive(gltf, chunks, cursorObj, waterMatIdx)
+  );
+
+  const p2Mosaic = new BuildingGeometryBuilder();
+  p2Mosaic.addBox(-20.84, -17.80, 3.20, 3.28, -14.54, -7.64); // fondo
+  p2Mosaic.addBox(-20.84, -20.79, 3.28, 4.40, -14.54, -7.64); // muro oeste
+  p2Mosaic.addBox(-17.85, -17.80, 3.28, 4.40, -14.54, -7.64); // muro este
+  p2Mosaic.addBox(-20.79, -17.85, 3.28, 4.40, -14.54, -14.49); // muro norte
+  p2Mosaic.addBox(-20.79, -17.85, 3.28, 4.40, -7.69, -7.64); // muro sur
+  // Playita húmeda (wet sun-shelf) + 3 escalones romanos sumergidos
+  p2Mosaic.addBox(-20.79, -17.85, 3.28, 4.14, -9.20, -7.69);
+  p2Mosaic.addBox(-20.79, -18.85, 3.28, 3.92, -9.54, -9.20);
+  p2Mosaic.addBox(-20.79, -18.85, 3.28, 3.70, -9.88, -9.54);
+  p2Mosaic.addBox(-20.79, -18.85, 3.28, 3.48, -10.22, -9.88);
+  addChildMeshNode(
+    gltf,
+    'PB_Norte',
+    'PB_Norte_Caroni_Piscina_Mosaico',
+    p2Mosaic.buildPrimitive(gltf, chunks, cursorObj, mosaicMatIdx)
+  );
+
+  const p2Coping = new BuildingGeometryBuilder();
+  // Coronación perimetral en travertino romano (borde sur extendido hasta -7.24 cubre el arranque de columna en esquina)
+  p2Coping.addBox(-21.08, -20.84, 4.38, 4.465, -14.78, -7.24);
+  p2Coping.addBox(-17.80, -17.56, 4.38, 4.465, -14.78, -7.24);
+  p2Coping.addBox(-20.84, -17.80, 4.38, 4.465, -14.78, -14.54);
+  p2Coping.addBox(-20.84, -17.56, 4.38, 4.465, -7.65, -7.24);
+  addChildMeshNode(
+    gltf,
+    'PB_Norte',
+    'PB_Norte_Caroni_Piscina_Borde',
+    p2Coping.buildPrimitive(gltf, chunks, cursorObj, copingMatIdx)
+  );
+
+  const p2Led = new BuildingGeometryBuilder();
+  p2Led.addBox(-20.79, -20.76, 4.19, 4.23, -14.15, -8.10);
+  p2Led.addBox(-17.88, -17.85, 4.19, 4.23, -14.15, -8.10);
+  addChildMeshNode(
+    gltf,
+    'PB_Norte',
+    'PB_Norte_Caroni_Piscina_Luces_LED',
+    p2Led.buildPrimitive(gltf, chunks, cursorObj, ledMatIdx)
+  );
+
+  return Buffer.concat(chunks);
 }
 
 // ============================================================================
@@ -1074,11 +1542,14 @@ function bakePbrGlb(inputPath = DEFAULT_INPUT, outputPath = DEFAULT_OUTPUT) {
 
   const origBin = raw.subarray(binHeaderOff + 8, binHeaderOff + 8 + binChunkLen);
 
-  // Paso 1: Preservar intactos byte a byte todos los buffers geométricos y TEXCOORD_0 del referente
-  const geomBin = compactGeometryBuffers(gltf, origBin);
+  // Paso 1: Compactar buffers originales, limpiar tanque de sótano, construir ambas piscinas y reproyectar UVs métricas
+  const compactBin = compactGeometryBuffers(gltf, origBin);
+  const geomBin = ensureDualPoolsAndCleanTank(gltf, compactBin);
+  const reprojectedCount = reprojectMetricBoxUVs(gltf, geomBin);
+  console.log(`[CARONI-PBR] UVs métricas alineadas al edificio reproyectadas en ${reprojectedCount} primitivas.`);
 
-  // Paso 2: Generar las 10 texturas opacas RGBA8 de 512 px
-  console.log('[CARONI-PBR] Generando 10 texturas RGBA8 512px para Model3DElement...');
+  // Paso 2: Generar las 12 texturas RGBA8 de 512 px
+  console.log('[CARONI-PBR] Generando 12 texturas RGBA8 512px para Model3DElement & Studio 3D...');
   const texturesPng = {
     Caroni_Concreto_Visto: generateConcreteAlbedo(512),
     Caroni_Madera_Teca: generateTeakAlbedo(512),
@@ -1090,6 +1561,8 @@ function bakePbrGlb(inputPath = DEFAULT_INPUT, outputPath = DEFAULT_OUTPUT) {
     Caroni_Cesped_Jardin: generateLawnAlbedo(512),
     Caroni_Carbon_Perfiles: generateCarbonAlbedo(512),
     Caroni_Piscina_Agua: generateWaterAlbedo(512),
+    Caroni_Piscina_Mosaico: generateMosaicAlbedo(512),
+    Caroni_Piscina_Borde: generateTravertineCopingAlbedo(512),
   };
 
   // Paso 3: Empacar imágenes PNG RGBA al final del chunk BIN (alineación 4-byte)
@@ -1140,7 +1613,7 @@ function bakePbrGlb(inputPath = DEFAULT_INPUT, outputPath = DEFAULT_OUTPUT) {
     return texIndex;
   }
 
-  // Paso 4: Asignar los 12 materiales PBR glTF 2.0 Core (esquema exacto del referente: 9 opacos texturizados + 3 BLEND escalares)
+  // Paso 4: Asignar materiales PBR glTF 2.0 Core (12 opacos texturizados + 1 LED emisivo + 2 vidrios BLEND)
   const MATERIAL_SPECS = {
     Caroni_Concreto_Visto: { label: 'concrete_albedo', metallic: 0.03, roughness: 0.84 },
     Caroni_Madera_Teca: { label: 'teak_albedo', metallic: 0.03, roughness: 0.54 },
@@ -1150,10 +1623,10 @@ function bakePbrGlb(inputPath = DEFAULT_INPUT, outputPath = DEFAULT_OUTPUT) {
     Caroni_Vegetacion_Jardineras: { label: 'foliage_albedo', metallic: 0.0, roughness: 0.82 },
     Caroni_Piedra_Fluted_Blanca: { label: 'white_fluted_albedo', metallic: 0.02, roughness: 0.72 },
     Caroni_Cesped_Jardin: { label: 'lawn_albedo', metallic: 0.0, roughness: 0.88 },
-    Caroni_Carbon_Perfiles: { label: 'gunmetal_albedo', metallic: 0.72, roughness: 0.32 },
-    // Opaca: en Google Maps la lámina translúcida desaparece contra el terreno. El Estudio 3D
-    // la reemplaza por su propio agua física (ArchitecturalModelLoader), así que no le afecta.
-    Caroni_Piscina_Agua: { label: 'pool_water_albedo', metallic: 0.0, roughness: 0.12 },
+    Caroni_Carbon_Perfiles: { label: 'gunmetal_albedo', metallic: 0.78, roughness: 0.28 },
+    Caroni_Piscina_Agua: { label: 'pool_water_albedo', metallic: 0.0, roughness: 0.1 },
+    Caroni_Piscina_Mosaico: { label: 'mosaic_albedo', metallic: 0.06, roughness: 0.2 },
+    Caroni_Piscina_Borde: { label: 'travertine_coping_albedo', metallic: 0.02, roughness: 0.56 },
   };
 
   for (const mat of gltf.materials || []) {
@@ -1163,8 +1636,6 @@ function bakePbrGlb(inputPath = DEFAULT_INPUT, outputPath = DEFAULT_OUTPUT) {
     delete mat.occlusionTexture;
     delete mat.emissiveTexture;
     delete mat.emissiveFactor;
-    // KHR_materials_transmission/ior heredadas del referente sin declarar en extensionsUsed:
-    // glTF inválido y Maps no las soporta.
     delete mat.extensions;
 
     const spec = MATERIAL_SPECS[name];
@@ -1177,6 +1648,14 @@ function bakePbrGlb(inputPath = DEFAULT_INPUT, outputPath = DEFAULT_OUTPUT) {
         metallicFactor: spec.metallic,
         roughnessFactor: spec.roughness,
       };
+    } else if (name === 'Caroni_Piscina_Luces_LED') {
+      delete mat.alphaMode;
+      mat.pbrMetallicRoughness = {
+        baseColorFactor: [0.78, 0.96, 1.0, 1.0],
+        metallicFactor: 0.1,
+        roughnessFactor: 0.18,
+      };
+      mat.emissiveFactor = [0.35, 0.86, 1.0];
     } else if (name === 'Caroni_Vidrio_Arquitectonico') {
       const [lr, lg, lb] = hexToLinearRgb('#5B7A85');
       mat.alphaMode = 'BLEND';

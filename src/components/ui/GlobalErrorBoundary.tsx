@@ -1,6 +1,5 @@
 import React from 'react';
-import { CaroniIsotype } from './ArchitecturalDrawings';
-import { captureHandledException } from '../../services/errorMonitoring';
+import { CaroniIsotype } from './CaroniIsotype';
 
 interface GlobalErrorBoundaryProps {
   children: React.ReactNode;
@@ -50,11 +49,17 @@ export class GlobalErrorBoundary extends React.Component<
       errorInfo?.componentStack
     );
 
-    captureHandledException(error, {
-      boundary: 'GlobalErrorBoundary',
-      componentStack: errorInfo?.componentStack || undefined,
-      tags: { retryCount: String(this.state.retryCount) },
-    });
+    if (import.meta.env.VITE_SENTRY_DSN) {
+      void import('../../services/errorMonitoring')
+        .then((m) =>
+          m.captureHandledException(error, {
+            boundary: 'GlobalErrorBoundary',
+            componentStack: errorInfo?.componentStack || undefined,
+            tags: { retryCount: String(this.state.retryCount) },
+          })
+        )
+        .catch(() => {});
+    }
 
     if (this.state.retryCount < MAX_SILENT_RETRIES && typeof window !== 'undefined') {
       if (this.retryTimer !== null) {

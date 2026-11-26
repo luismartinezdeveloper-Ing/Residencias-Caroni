@@ -2,7 +2,7 @@
 
 export type VoiceNavigationCommand =
   // 3D Building Views
-  | { type: 'SET_VIEW_MODE'; mode: 'assembled' | 'exploded' | 'floorplan' | 'pricing'; label: string }
+  | { type: 'SET_VIEW_MODE'; mode: 'assembled' | 'exploded' | 'floorplan' | 'maps3d'; label: string }
   // Solar / Lighting Simulation
   | { type: 'SET_SOLAR_MODE'; mode: 'morning' | 'golden' | 'night'; label: string }
   // Camera Views
@@ -161,7 +161,7 @@ export class VoiceNavigationController {
       .replace(/[\u0300-\u036f]/g, "") // remove accents for robust matching
       .trim();
 
-    // View Modes: Exploded / Assembled / 360 / Floorplan / Pricing
+    // 1. View Modes: Exploded / Assembled / Floorplan / Maps 3D
     if (
       clean.includes('explosion') ||
       clean.includes('modo explosion') ||
@@ -169,9 +169,10 @@ export class VoiceNavigationController {
       clean.includes('desarmar') ||
       clean.includes('separar pisos') ||
       clean.includes('estratos') ||
+      clean.includes('por niveles') ||
       clean.includes('niveles')
     ) {
-      return { type: 'SET_VIEW_MODE', mode: 'exploded', label: 'Modo Despiece Vertical' };
+      return { type: 'SET_VIEW_MODE', mode: 'exploded', label: 'Vista por Niveles' };
     }
 
     if (
@@ -186,10 +187,9 @@ export class VoiceNavigationController {
       clean.includes('cerrar explosion') ||
       clean.includes('cerrar despiece') ||
       clean.includes('vista general') ||
-      clean.includes('fachada principal') ||
       (clean.includes('fachada') && !clean.includes('sur') && !clean.includes('norte') && !clean.includes('avila'))
     ) {
-      return { type: 'SET_VIEW_MODE', mode: 'assembled', label: 'Modo Monolítico' };
+      return { type: 'SET_VIEW_MODE', mode: 'assembled', label: 'Vista General del Edificio' };
     }
 
     if (
@@ -199,9 +199,20 @@ export class VoiceNavigationController {
       clean.includes('distribucion') ||
       clean.includes('arquitectura')
     ) {
-      return { type: 'SET_VIEW_MODE', mode: 'floorplan', label: 'Planta Arquitectónica 2D' };
+      return { type: 'SET_VIEW_MODE', mode: 'floorplan', label: 'Planos 2D' };
     }
 
+    if (
+      clean.includes('entorno') ||
+      clean.includes('terreno') ||
+      clean.includes('mapa') ||
+      clean.includes('altamira') ||
+      clean.includes('google maps')
+    ) {
+      return { type: 'SET_VIEW_MODE', mode: 'maps3d', label: 'Entorno 3D · Altamira' };
+    }
+
+    // Pricing / advisory queries route cleanly to the private AI advisor (never dead mode)
     if (
       clean.includes('precio') ||
       clean.includes('precios') ||
@@ -209,9 +220,54 @@ export class VoiceNavigationController {
       clean.includes('valor') ||
       clean.includes('cotizacion') ||
       clean.includes('preventa') ||
-      clean.includes('lista de precios')
+      clean.includes('lista de precios') ||
+      clean.includes('asesor') ||
+      clean.includes('asistente') ||
+      clean.includes('ayuda') ||
+      clean.includes('chat') ||
+      clean.includes('preguntar')
     ) {
-      return { type: 'SET_VIEW_MODE', mode: 'pricing', label: 'Portal de Precios & Preventa' };
+      return { type: 'OPEN_ADVISOR', label: 'Consultar con Asesor Privado' };
+    }
+
+    // 2. Specific Units Selection (must match before generic North/South camera presets)
+    const isSur = clean.includes('sur') || clean.includes('valle');
+    if (clean.includes('penthouse') || clean.includes('ph') || clean.includes('mirador')) {
+      return isSur
+        ? { type: 'SELECT_UNIT', unitId: 'mirador-sur', unitName: 'Mirador Sur' }
+        : { type: 'SELECT_UNIT', unitId: 'mirador-norte', unitName: 'Mirador Norte' };
+    }
+
+    if (
+      clean.includes('piso 3') ||
+      clean.includes('nivel 3') ||
+      clean.includes('tercer piso') ||
+      clean.includes('residencia 3') ||
+      clean.includes('residencia 03') ||
+      clean.includes('p3')
+    ) {
+      return isSur
+        ? { type: 'SELECT_UNIT', unitId: 'residencia-03-sur', unitName: 'Residencia 03 Sur' }
+        : { type: 'SELECT_UNIT', unitId: 'residencia-03-norte', unitName: 'Residencia 03 Norte' };
+    }
+
+    if (
+      clean.includes('piso 2') ||
+      clean.includes('nivel 2') ||
+      clean.includes('segundo piso') ||
+      clean.includes('residencia 2') ||
+      clean.includes('residencia 02') ||
+      clean.includes('p2')
+    ) {
+      return isSur
+        ? { type: 'SELECT_UNIT', unitId: 'residencia-02-sur', unitName: 'Residencia 02 Sur' }
+        : { type: 'SELECT_UNIT', unitId: 'residencia-02-norte', unitName: 'Residencia 02 Norte' };
+    }
+
+    if (clean.includes('planta baja') || clean.includes('jardin') || /\bpb\b/.test(clean)) {
+      return isSur
+        ? { type: 'SELECT_UNIT', unitId: 'jardin-sur', unitName: 'Jardín Sur' }
+        : { type: 'SELECT_UNIT', unitId: 'jardin-norte', unitName: 'Jardín Norte' };
     }
 
     // 3. Solar Time Simulation (Mañana, Golden Hour / Tarde / Atardecer, Noche)
@@ -223,7 +279,7 @@ export class VoiceNavigationController {
       clean.includes('10 am') ||
       clean.includes('modo dia')
     ) {
-      return { type: 'SET_SOLAR_MODE', mode: 'morning', label: '10:00 AM · Sol Matutino' };
+      return { type: 'SET_SOLAR_MODE', mode: 'morning', label: '10:00 AM · Luz de Día' };
     }
 
     if (
@@ -235,7 +291,7 @@ export class VoiceNavigationController {
       clean.includes('5:30') ||
       clean.includes('hora dorada')
     ) {
-      return { type: 'SET_SOLAR_MODE', mode: 'golden', label: '5:30 PM · Hora Dorada' };
+      return { type: 'SET_SOLAR_MODE', mode: 'golden', label: '5:45 PM · Atardecer' };
     }
 
     if (
@@ -247,7 +303,7 @@ export class VoiceNavigationController {
       clean.includes('modo noche') ||
       clean.includes('luna')
     ) {
-      return { type: 'SET_SOLAR_MODE', mode: 'night', label: '8:30 PM · Noche de Gala' };
+      return { type: 'SET_SOLAR_MODE', mode: 'night', label: '8:30 PM · Noche' };
     }
 
     // 4. Camera Orientations (Isometric, Norte / Ávila, Sur / Valle, Cenital / Superior)
@@ -284,7 +340,7 @@ export class VoiceNavigationController {
       clean.includes('planta') ||
       clean.includes('desde arriba')
     ) {
-      return { type: 'SET_CAMERA_VIEW', view: 'top', label: 'Vista Cenital / Superior' };
+      return { type: 'SET_CAMERA_VIEW', view: 'top', label: 'Vista Superior' };
     }
 
     if (
@@ -293,7 +349,7 @@ export class VoiceNavigationController {
       clean.includes('diagonal') ||
       clean.includes('angulo principal')
     ) {
-      return { type: 'SET_CAMERA_VIEW', view: 'iso', label: 'Perspectiva Isométrica' };
+      return { type: 'SET_CAMERA_VIEW', view: 'iso', label: 'Vista Isométrica' };
     }
 
     // 5. Rotation & Movement
@@ -304,7 +360,7 @@ export class VoiceNavigationController {
       clean.includes('iniciar rotacion') ||
       clean.includes('dar vuelta')
     ) {
-      return { type: 'TOGGLE_ROTATION', state: true, label: 'Iniciar Rotación Continua' };
+      return { type: 'TOGGLE_ROTATION', state: true, label: 'Iniciar Giro 360°' };
     }
 
     if (
@@ -314,7 +370,7 @@ export class VoiceNavigationController {
       clean.includes('alto') ||
       clean.includes('quieto')
     ) {
-      return { type: 'TOGGLE_ROTATION', state: false, label: 'Detener Rotación' };
+      return { type: 'TOGGLE_ROTATION', state: false, label: 'Detener Giro' };
     }
 
     // 6. Zoom
@@ -326,32 +382,9 @@ export class VoiceNavigationController {
       return { type: 'ZOOM', direction: 'out', label: 'Alejar Cámara (-)' };
     }
 
-    // 7. Virtual Reality Mode
-    if (clean.includes('realidad virtual') || clean.includes('vr') || clean.includes('gafas') || clean.includes('visor')) {
-      return { type: 'TOGGLE_VR', label: 'Realidad Virtual VR' };
-    }
-
-    // 8. Audio Ambiance
-    if (clean.includes('musica') || clean.includes('sonido') || clean.includes('audio') || clean.includes('ambiente') || clean.includes('brisa')) {
-      return { type: 'TOGGLE_AUDIO', label: 'Alternar Sonido Ambiental' };
-    }
-
-    // 9. Reset View & Advisor
+    // 7. Reset View
     if (clean.includes('reiniciar') || clean.includes('restablecer') || clean.includes('inicio') || clean.includes('reset')) {
       return { type: 'RESET_VIEW', label: 'Restablecer Vista Original' };
-    }
-
-    if (clean.includes('asesor') || clean.includes('asistente') || clean.includes('ayuda') || clean.includes('chat') || clean.includes('preguntar')) {
-      return { type: 'OPEN_ADVISOR', label: 'Consultar Asesor Inmobiliario IA' };
-    }
-
-    // 10. Specific Units Selection (P2-A, P3-B, Penthouse, etc.)
-    if (clean.includes('penthouse') || clean.includes('ph') || clean.includes('mirador')) {
-      return { type: 'SELECT_UNIT', unitId: 'PH-A', unitName: 'Penthouse Mirador' };
-    }
-
-    if (clean.includes('planta baja') || clean.includes('jardin') || clean.includes('pb')) {
-      return { type: 'SELECT_UNIT', unitId: 'PB-A', unitName: 'Residencia Jardín PB-A' };
     }
 
     return { type: 'UNKNOWN', transcript: text };
