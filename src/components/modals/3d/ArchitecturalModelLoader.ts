@@ -922,8 +922,9 @@ function enhanceBakedPbrMaterial(
 
   // GLB del estudio: acabados PBR reales (color + rugosidad + normal) y AO horneado en TEXCOORD_1.
   // Se respetan tal cual: sin relieves ni vetas procedurales encima (duplicarían el detalle real).
-  if (mat.normalMap && mat.roughnessMap) {
-    mat.roughness = 1.0;
+  // Los paneles de piedra clara de las fachadas laterales traen color + normal y rugosidad fija.
+  if (mat.normalMap && (mat.roughnessMap || name.includes('panel_piedra'))) {
+    if (mat.roughnessMap) mat.roughness = 1.0;
     mat.metalness = 0.0;
     mat.bumpMap = null;
     mat.envMapIntensity = name.includes('cesped') ? 0.5 : 0.82;
@@ -1093,12 +1094,26 @@ function applyPooledPhotorealMaterial(
       (origMat as unknown as { transmission: number }).transmission > 0.1) ||
     origMat.transparent
   ) {
-    const isBalcony =
-      matName.includes('baranda') || objName.includes('baranda') || objName.includes('grupo#106');
+    // El material manda sobre el nombre del objeto: las ventanas laterales viven en objetos
+    // "…_Vidrio_Barandas" pero el GLB del estudio ya las marca como Vidrio_Arquitectonico.
+    const isBalcony = matName.includes('arquitectonico')
+      ? false
+      : matName.includes('baranda') || objName.includes('baranda') || objName.includes('grupo#106');
     assigned = isBalcony ? pool.glassBalcony : pool.glassMain;
     mesh.renderOrder = 20;
     mesh.castShadow = false;
     mesh.receiveShadow = true;
+  } else if (matName.includes('antracita')) {
+    // Franjas verticales opacas de las fachadas laterales (bandas antracita de los renders):
+    // mate y no metálicas; con el material de perfiles (metal) reflejaban el cielo y se veían azules.
+    if (origMat instanceof THREE.MeshStandardMaterial && !enhancedBakedMaterials.has(origMat)) {
+      origMat.metalness = 0;
+      origMat.roughness = 0.62;
+      origMat.envMapIntensity = 0.35;
+      origMat.needsUpdate = true;
+      enhancedBakedMaterials.add(origMat);
+    }
+    return;
   } else if (origMat.map) {
     // El GLB ya contiene mapas PBR horneados: preservarlos, inyectar bump/roughness y shaders GLSL
     if (!enhancedBakedMaterials.has(origMat)) {
