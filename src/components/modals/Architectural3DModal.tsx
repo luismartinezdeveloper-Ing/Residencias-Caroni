@@ -17,7 +17,7 @@ import {
 import { trackConversionEvent } from '../../services/analyticsService';
 import { useStudio3DEngine } from '../../hooks/useStudio3DEngine';
 import { Studio3DHeader } from './3d/Studio3DHeader';
-import { Studio2DFloorPlanOverlay, Studio3DViewportOverlays } from './3d/Studio3DOverlays';
+import { Studio3DViewportOverlays } from './3d/Studio3DOverlays';
 import { FacadeLoadingBackdrop } from './3d/FacadeLoadingBackdrop';
 import {
   loadSavedStudioWorkspace,
@@ -71,7 +71,6 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
   });
 
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
-  const [planType, setPlanType] = useState<'Social' | 'Privada'>('Social');
   const [isChatOpen, setIsChatOpen] = useState<boolean>(false);
   const [hasOpenedChat, setHasOpenedChat] = useState<boolean>(false);
 
@@ -305,7 +304,7 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.97, y: 10 }}
             transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-            className={`relative w-full bg-[#14120E] text-[#FAF8F5] border border-[#C9A86A]/30 shadow-[0_30px_90px_rgba(0,0,0,0.8)] flex flex-col overflow-hidden transition-all duration-300 ${
+            className={`relative w-full bg-[#14120E] text-[#FAF8F5] border border-white/10 shadow-[0_30px_90px_rgba(0,0,0,0.8)] flex flex-col overflow-hidden transition-all duration-300 ${
               isFullscreen
                 ? 'h-screen max-h-none w-screen max-w-none m-0 border-none rounded-none'
                 : 'w-full h-full max-w-[1800px] rounded-3xl'
@@ -329,15 +328,6 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
             <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 relative min-h-0 overflow-y-auto lg:overflow-hidden">
               <div className="col-span-1 lg:col-span-12 relative h-full min-h-[340px] bg-transparent shrink-0 overflow-hidden">
                 <AnimatePresence>
-                  {viewMode === 'floorplan' && (
-                    <Studio2DFloorPlanOverlay
-                      selectedUnit={selectedUnit}
-                      onSelectUnit={onSelectUnit}
-                      planType={planType}
-                      onChangePlanType={setPlanType}
-                    />
-                  )}
-
                   {viewMode === 'maps3d' && (
                     <motion.div
                       key="maps-3d-view"
@@ -361,7 +351,6 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
                             solarTimeMode={engine.solarTimeMode}
                             onSelectSolarMode={engine.setSolarTimeMode}
                             onSwitchToStudio3D={() => setViewMode('assembled')}
-                            onSwitchToFloorPlan={() => setViewMode('floorplan')}
                           />
                         </Suspense>
                       </SilentErrorBoundary>
@@ -373,7 +362,6 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
                   mountRef={engine.mountRef}
                   tooltipRef={engine.tooltipRef}
                   compassRef={engine.compassRef}
-                  explodedCalloutRefs={engine.explodedCalloutRefs}
                   viewMode={viewMode}
                   hasWebGLError={engine.hasWebGLError}
                   onRetryWebGL={engine.handleRetryWebGL}
@@ -386,7 +374,6 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
                   onSelectUnit={onSelectUnit}
                   onSelectUnitAndFocus={engine.selectUnitAndFocus}
                   onToggleIsolateLevel={engine.toggleIsolateSelectedLevel}
-                  onSwitchToFloorPlan={() => setViewMode('floorplan')}
                   onRequestVisit={onRequestVisit}
                   cameraView={engine.cameraView}
                   onSelectCameraPreset={engine.setCameraPreset}

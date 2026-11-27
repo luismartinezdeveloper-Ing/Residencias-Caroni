@@ -1,6 +1,7 @@
-import React, { useRef, useState, useMemo } from 'react';
+import React, { useRef, useState, useMemo, useEffect } from 'react';
 import { motion, AnimatePresence, useScroll, useTransform, useMotionValueEvent } from 'motion/react';
 import { useIntl } from 'react-intl';
+import { ZoomIn } from 'lucide-react';
 import { OptimizedPicture } from '../ui/OptimizedPicture';
 
 type GalleryCategoryId = 'exteriores' | 'pb-norte' | 'pb-sur' | 'penthouse';
@@ -36,7 +37,8 @@ const ALL_SLIDES: GallerySlide[] = [
     tag: 'FACHADA PRINCIPAL',
     title: 'El Ávila como Testigo',
     subtitle: 'Implantación al pie del Parque Nacional en Altamira. Ocho residencias concebidas como un solo volumen escultórico que dialoga con la tradición moderna caraqueña.',
-    image: '/imagen/exterior/RC-exterior.frontal.jpeg',
+    // Demo opción 5: versión panorámica 16:9 en alta (2560 px) ampliada con IA desde el render cuadrado 1080 px
+    image: '/imagen/exterior/RC-exterior.frontal-16x9.jpeg',
     dockLabel: 'Frontal',
   },
   {
@@ -45,7 +47,8 @@ const ALL_SLIDES: GallerySlide[] = [
     tag: 'IMPLANTACIÓN URBANA',
     title: 'Presencia en la 8va Transversal',
     subtitle: 'Relación armónica con el perfil urbano de Altamira. El edificio se retranquea generando un zócalo vegetal que aporta privacidad absoluta a las residencias de cota baja.',
-    image: '/imagen/exterior/RC-exterior.frontal-lejos.jpeg',
+    // Versión panorámica 16:9 (2560 px) ampliada con IA desde el render cuadrado 1080 px
+    image: '/imagen/exterior/RC-exterior.frontal-lejos-16x9.jpeg',
     dockLabel: 'Urbana',
   },
   {
@@ -191,13 +194,14 @@ const AppleCircularLoupeImage: React.FC<AppleCircularLoupeImageProps> = ({
   children,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
-  const [isHovering, setIsHovering] = useState(false);
+  // La lupa se activa/desactiva con clic (o toque) sobre la imagen
+  const [isLoupeActive, setIsLoupeActive] = useState(false);
   const [coords, setCoords] = useState({ x: 0, y: 0 });
   const [dimensions, setDimensions] = useState({ width: 0, height: 0 });
 
   const LENS_DIAMETER = 190; // Diámetro óptico lupa circular clásica Apple
   const LENS_RADIUS = LENS_DIAMETER / 2;
-  const ZOOM_FACTOR = 2.5;
+  const ZOOM_FACTOR = 2;
 
   const updateCoordinates = (clientX: number, clientY: number) => {
     if (!containerRef.current) return;
@@ -207,60 +211,65 @@ const AppleCircularLoupeImage: React.FC<AppleCircularLoupeImageProps> = ({
     setCoords({ x, y });
   };
 
-  const handleMouseEnter = (e: React.MouseEvent<HTMLDivElement>) => {
+  // Al desplazar la galería la imagen se mueve bajo el cursor: se apaga la lupa
+  useEffect(() => {
+    if (!isLoupeActive) return;
+    const deactivate = () => setIsLoupeActive(false);
+    window.addEventListener('scroll', deactivate, { passive: true, once: true });
+    return () => window.removeEventListener('scroll', deactivate);
+  }, [isLoupeActive]);
+
+  const handleClick = (e: React.MouseEvent<HTMLDivElement>) => {
     if (!containerRef.current) return;
     const rect = containerRef.current.getBoundingClientRect();
     setDimensions({ width: rect.width, height: rect.height });
     updateCoordinates(e.clientX, e.clientY);
-    setIsHovering(true);
+    setIsLoupeActive((active) => !active);
   };
 
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    updateCoordinates(e.clientX, e.clientY);
+    if (isLoupeActive) updateCoordinates(e.clientX, e.clientY);
   };
 
   const handleMouseLeave = () => {
-    setIsHovering(false);
-  };
-
-  const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
-    if (!containerRef.current || e.touches.length === 0) return;
-    const rect = containerRef.current.getBoundingClientRect();
-    setDimensions({ width: rect.width, height: rect.height });
-    const touch = e.touches[0];
-    updateCoordinates(touch.clientX, touch.clientY);
-    setIsHovering(true);
+    setIsLoupeActive(false);
   };
 
   const handleTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
-    if (e.touches.length === 0) return;
+    if (!isLoupeActive || e.touches.length === 0) return;
     const touch = e.touches[0];
     updateCoordinates(touch.clientX, touch.clientY);
-  };
-
-  const handleTouchEnd = () => {
-    setIsHovering(false);
   };
 
   return (
     <div
       ref={containerRef}
-      onMouseEnter={handleMouseEnter}
+      onClick={handleClick}
       onMouseMove={handleMouseMove}
       onMouseLeave={handleMouseLeave}
-      onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
-      onTouchEnd={handleTouchEnd}
-      className="relative w-full h-full bg-[#EFEBE0] group cursor-crosshair select-none overflow-hidden"
+      className={`relative w-full h-full bg-[#1B1813] group select-none overflow-hidden ${
+        isLoupeActive ? 'cursor-zoom-out' : 'cursor-zoom-in'
+      }`}
     >
-      {/* Imagen Arquitectónica HD Full-Bleed (IntersectionObserver + AVIF/WebP + Prefetch Horizontal) */}
+      {/* Fondo difuminado de la misma foto: rellena los bordes cuando la imagen no es panorámica */}
+      <OptimizedPicture
+        src={src}
+        alt=""
+        priority={priority}
+        rootMargin="300px 700px"
+        wrapperClassName="absolute inset-0"
+        className="absolute inset-0 w-full h-full object-cover object-center scale-110 blur-2xl brightness-[0.85] saturate-[1.1]"
+      />
+
+      {/* Imagen Arquitectónica HD completa, sin recortes (IntersectionObserver + AVIF/WebP + Prefetch Horizontal) */}
       <OptimizedPicture
         src={src}
         alt={alt}
         priority={priority}
         rootMargin="300px 700px"
         wrapperClassName="relative w-full h-full"
-        className="absolute inset-0 w-full h-full object-cover object-center contrast-[1.03] saturate-[1.05] brightness-[1.02]"
+        className="absolute inset-0 w-full h-full object-contain object-center contrast-[1.03] saturate-[1.05] brightness-[1.02]"
       />
 
       {/* Sutil halo interior para acabado editorial */}
@@ -277,14 +286,14 @@ const AppleCircularLoupeImage: React.FC<AppleCircularLoupeImageProps> = ({
           left: `${coords.x}px`,
           top: `${coords.y}px`,
           transform: 'translate(-50%, -50%)',
-          opacity: isHovering ? 1 : 0,
+          opacity: isLoupeActive ? 1 : 0,
           boxShadow:
             '0 25px 60px -10px rgba(27,24,19,0.45), 0 10px 20px -5px rgba(27,24,19,0.25), inset 0 0 15px rgba(255,255,255,0.45)',
           border: '2.5px solid rgba(255, 255, 255, 0.95)',
         }}
       >
-        {/* Renderizado Aumentado a 2.5x montado bajo demanda al activar la lupa */}
-        {isHovering && dimensions.width > 0 && (
+        {/* Renderizado Aumentado a 2x montado bajo demanda al activar la lupa */}
+        {isLoupeActive && dimensions.width > 0 && (
           <OptimizedPicture
             src={src}
             alt={zoomAlt}
@@ -296,7 +305,7 @@ const AppleCircularLoupeImage: React.FC<AppleCircularLoupeImageProps> = ({
               height: `${dimensions.height * ZOOM_FACTOR}px`,
               left: `${LENS_RADIUS - coords.x * ZOOM_FACTOR}px`,
               top: `${LENS_RADIUS - coords.y * ZOOM_FACTOR}px`,
-              objectFit: 'cover',
+              objectFit: 'contain',
             }}
           />
         )}
@@ -316,17 +325,22 @@ const AppleCircularLoupeImage: React.FC<AppleCircularLoupeImageProps> = ({
 
         {/* Micro-Píldora Flotante Superior en Lupa */}
         <div className="absolute top-2.5 left-1/2 -translate-x-1/2 px-2.5 py-0.5 rounded-full bg-[#1B1813]/85 backdrop-blur-md border border-white/25 text-[10px] font-mono tracking-widest text-[#FAF9F6] uppercase whitespace-nowrap shadow-md">
-          2.5×
+          2×
         </div>
       </div>
 
-      {/* Pista de la lupa: solo con puntero (no en táctil) y se oculta al usarla */}
+      {/* Pista de la lupa: icono en cristal que despliega su etiqueta al pasar sobre la imagen */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute top-4 right-4 z-20 hidden [@media(hover:hover)]:block px-3 py-1 rounded-full bg-white/80 backdrop-blur-xl border border-white/85 text-[10.5px] font-mono tracking-wider text-[#1B1813] shadow-[0_8px_24px_rgba(27,24,19,0.12)] transition-opacity duration-200"
-        style={{ opacity: isHovering ? 0 : 1 }}
+        className="pointer-events-none absolute top-4 right-4 sm:top-5 sm:right-5 z-20 flex items-center h-10 pl-2.5 pr-2.5 group-hover:pr-4 rounded-full bg-[#1B1813]/45 backdrop-blur-xl border border-white/25 text-[#FAF9F6] shadow-[0_10px_28px_rgba(27,24,19,0.28),inset_0_1px_0_rgba(255,255,255,0.18)] transition-all duration-300 ease-out"
+        style={{ opacity: isLoupeActive ? 0 : 1 }}
       >
-        {loupeHint}
+        <span className="flex items-center justify-center w-5 h-5 text-[#E6D3AE]">
+          <ZoomIn className="w-[18px] h-[18px]" strokeWidth={1.6} />
+        </span>
+        <span className="max-w-0 group-hover:max-w-[180px] group-hover:ml-2 overflow-hidden whitespace-nowrap font-meta text-[10px] transition-all duration-300 ease-out">
+          {loupeHint}
+        </span>
       </div>
     </div>
   );
@@ -454,9 +468,9 @@ export const HorizontalGallery = () => {
               return (
                 <div
                   key={slide.id}
-                  className="relative w-screen h-screen flex items-center justify-center px-3 sm:px-8 md:px-14 pt-12 sm:pt-14 pb-32 sm:pb-36"
+                  className="relative w-screen h-screen flex items-center justify-center px-3 sm:px-6 md:px-10 pt-14 pb-28 sm:pb-32"
                 >
-                  <div className="relative w-full max-w-7xl h-[58vh] sm:h-[64vh] md:h-[68vh] rounded-3xl overflow-hidden border border-[#1B1813]/10 shadow-[0_24px_60px_-15px_rgba(27,24,19,0.14)] bg-[#EFEBE0]">
+                  <div className="relative w-full max-w-[1600px] h-[62vh] sm:h-[70vh] md:h-[74vh] rounded-3xl overflow-hidden border border-[#1B1813]/10 shadow-[0_24px_60px_-15px_rgba(27,24,19,0.14)] bg-[#EFEBE0]">
                     <AppleCircularLoupeImage
                       src={slide.image}
                       alt={translatedTitle}
@@ -467,23 +481,26 @@ export const HorizontalGallery = () => {
                       loupeHint={intl.formatMessage({ id: 'gallery.loupeHint' })}
                       priority={index === activeSlideIndex || index === activeSlideIndex + 1}
                     >
-                      {/* Contenido Editorial en Cristal Líquido Claro Dentro de la Imagen (sin oscurecer la foto) */}
-                      <div className="pointer-events-none absolute left-4 right-4 sm:right-auto bottom-4 sm:left-7 sm:bottom-7 z-20 max-w-lg rounded-2xl bg-white/75 backdrop-blur-2xl border border-white/85 p-4 sm:p-6 shadow-[0_14px_38px_rgba(27,24,19,0.12),inset_0_1px_1px_rgba(255,255,255,0.9)] flex flex-col space-y-2 sm:space-y-2.5">
+                      {/* Velo inferior suave: da legibilidad al texto sin tapar la foto */}
+                      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 z-10 bg-gradient-to-t from-[#1B1813]/70 via-[#1B1813]/25 to-transparent" />
+
+                      {/* Contenido Editorial transparente sobre la imagen */}
+                      <div className="pointer-events-none absolute left-4 right-4 sm:right-auto bottom-4 sm:left-8 sm:bottom-8 z-20 max-w-xl flex flex-col space-y-2 sm:space-y-2.5 [text-shadow:0_1px_12px_rgba(27,24,19,0.45)]">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="px-2.5 py-0.5 rounded-full bg-[#1B1813]/[0.06] border border-[#1B1813]/10 text-[10px] font-mono tracking-[0.2em] text-[#75603F] uppercase font-semibold">
+                          <span className="px-2.5 py-0.5 rounded-full bg-white/10 border border-white/30 text-[10px] font-mono tracking-[0.2em] text-[#E6D3AE] uppercase font-semibold">
                             {translatedBadge}
                           </span>
-                          <span className="text-[#1B1813]/25 text-xs font-mono" aria-hidden="true">·</span>
-                          <span className="text-[10px] font-mono tracking-widest text-[#5A554A] uppercase font-medium">
+                          <span className="text-white/40 text-xs font-mono" aria-hidden="true">·</span>
+                          <span className="text-[10px] font-mono tracking-widest text-white/80 uppercase font-medium">
                             {translatedTag}
                           </span>
                         </div>
 
-                        <h2 className="font-display text-xl sm:text-3xl md:text-[2.1rem] text-[#1B1813] leading-[1.1] tracking-tight">
+                        <h2 className="font-display text-xl sm:text-3xl md:text-[2.1rem] text-[#FAF9F6] leading-[1.1] tracking-tight">
                           {translatedTitle}
                         </h2>
 
-                        <p className="font-serif text-xs sm:text-sm text-[#4A453B] leading-relaxed font-light">
+                        <p className="font-serif text-xs sm:text-sm text-[#FAF9F6]/85 leading-relaxed font-light">
                           {translatedSubtitle}
                         </p>
                       </div>

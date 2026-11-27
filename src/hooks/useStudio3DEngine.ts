@@ -9,6 +9,7 @@ import {
   SolarTimeMode,
 } from '../components/modals/3d/ArchitecturalScene';
 import { createAltamiraModelContext } from '../components/modals/3d/AltamiraModelContext';
+import { applyStudioSky } from '../components/modals/3d/studioSky';
 import { loadArchitecturalBuilding } from '../components/modals/3d/ArchitecturalModelLoader';
 import type { HqRenderer } from '../components/modals/3d/hqRender';
 import {
@@ -18,6 +19,7 @@ import {
   Progressive3DPipelineInstance,
 } from '../components/modals/3d/Progressive3DAssetPipeline';
 import {
+  applyStudioComposition,
   applyStudioPresetToControls,
   applyUnitFocusToControls,
   createInitialStudioControlsState,
@@ -45,7 +47,6 @@ function getLevelKeyForUnitId(unitId: string): 'pb' | 'p2' | 'p3' | 'mirador' {
   return 'mirador';
 }
 
-const _calloutScratch = new THREE.Vector3();
 const _invLevelMatScratch = new THREE.Matrix4();
 const _meshLocalMatScratch = new THREE.Matrix4();
 const _meshBoxScratch = new THREE.Box3();
@@ -95,14 +96,6 @@ export function useStudio3DEngine({
   const mountRef = useRef<HTMLDivElement>(null);
   const tooltipRef = useRef<HTMLDivElement>(null);
   const compassRef = useRef<SVGSVGElement | null>(null);
-  const explodedCalloutRefs = useRef<
-    Record<'pb' | 'p2' | 'p3' | 'mirador', HTMLButtonElement | null>
-  >({
-    pb: null,
-    p2: null,
-    p3: null,
-    mirador: null,
-  });
 
   const [isRotating, setIsRotating] = useState<boolean>(false);
   const [isTourActive, setIsTourActive] = useState<boolean>(false);
@@ -330,18 +323,14 @@ export function useStudio3DEngine({
     };
   }, [isOpen, persistWorkspaceNow]);
 
-  // Sync explosion target and auto-frame level separation when viewMode changes
+  // Al volver a la maqueta se redibuja; al pasar al Entorno 3D se detiene el recorrido guiado.
+  // (El despiece "Por niveles" se unificó en la vista general: el edificio siempre va ensamblado.)
   useEffect(() => {
-    const ctrl = controlsStateRef.current;
-    ctrl.targetExplosion = viewMode === 'exploded' ? 1.0 : 0.0;
-    if (viewMode === 'exploded' && !isTourActiveRef.current) {
-      ctrl.targetZoom = Math.max(ctrl.targetZoom, 132);
-      ctrl.targetLookAtY = 17.5;
-      requestRender();
-    } else if (viewMode === 'assembled') {
+    controlsStateRef.current.targetExplosion = 0.0;
+    if (viewMode === 'assembled') {
       requestRender();
     }
-    if ((viewMode === 'floorplan' || viewMode === 'maps3d') && isTourActiveRef.current) {
+    if (viewMode === 'maps3d' && isTourActiveRef.current) {
       isTourActiveRef.current = false;
       setIsTourActive(false);
       if (tourTimerRef.current) {
@@ -360,19 +349,7 @@ export function useStudio3DEngine({
       updateEnvMapRef.current(solarTimeMode);
     }
     if (sceneRef.current) {
-      if (solarTimeMode === 'morning') {
-        const bgCol = new THREE.Color('#9AC2E6');
-        sceneRef.current.background = bgCol;
-        sceneRef.current.fog = new THREE.FogExp2(bgCol.getHex(), 0.0011);
-      } else if (solarTimeMode === 'golden') {
-        const bgCol = new THREE.Color('#342117');
-        sceneRef.current.background = bgCol;
-        sceneRef.current.fog = new THREE.FogExp2(bgCol.getHex(), 0.0022);
-      } else {
-        const bgCol = new THREE.Color('#0B0E16');
-        sceneRef.current.background = bgCol;
-        sceneRef.current.fog = new THREE.FogExp2(bgCol.getHex(), 0.0026);
-      }
+      applyStudioSky(sceneRef.current, solarTimeMode);
     }
     if (rendererRef.current) {
       rendererRef.current.shadowMap.needsUpdate = true;
@@ -444,14 +421,12 @@ export function useStudio3DEngine({
       frame.visible = true;
     };
 
-    if (isSceneReady) {
-      updateFrameHighlight(selectedFrameRef.current, selectedUnit.id, 0.24);
-      updateFrameHighlight(
-        hoverFrameRef.current,
-        hoveredUnitId && hoveredUnitId !== selectedUnit.id ? hoveredUnitId : null,
-        0.34
-      );
-    }
+    // Los recuadros de líneas alrededor de la residencia seleccionada / bajo el cursor se retiraron:
+    // cortaban la arquitectura como una caja de alambre. La identificación queda en la ficha y el
+    // tooltip. (updateFrameHighlight se conserva por si se recupera un resaltado más sutil.)
+    void updateFrameHighlight;
+    if (selectedFrameRef.current) selectedFrameRef.current.visible = false;
+    if (hoverFrameRef.current) hoverFrameRef.current.visible = false;
 
     if (unitMeshesRef.current) {
       (Object.entries(unitMeshesRef.current) as [string, THREE.Mesh[]][]).forEach(([unitId, meshes]) => {
@@ -514,22 +489,12 @@ export function useStudio3DEngine({
 
     // 1. SCENE
     scene = new THREE.Scene();
-    const initialBgHex =
-      solarModeRef.current === 'morning'
-        ? '#9AC2E6'
-        : solarModeRef.current === 'golden'
-        ? '#342117'
-        : '#0B0E16';
-    const initialBgCol = new THREE.Color(initialBgHex);
-    scene.background = initialBgCol;
-    scene.fog = new THREE.FogExp2(
-      initialBgCol.getHex(),
-      solarModeRef.current === 'morning' ? 0.0011 : solarModeRef.current === 'golden' ? 0.0022 : 0.0026
-    );
+    applyStudioSky(scene, solarModeRef.current);
     sceneRef.current = scene;
 
     // 2. CAMERA
     camera = new THREE.PerspectiveCamera(38, width / height, 0.5, 5000);
+    applyStudioComposition(camera, width);
     camera.position.set(0, 20, DEFAULT_ZOOM);
     cameraRef.current = camera;
 
@@ -626,9 +591,20 @@ export function useStudio3DEngine({
       if (existing) return existing;
       try {
         const envTex = createArchitecturalEnvironmentMap(mode);
-        const renderTarget = pmremGen.fromEquirectangular(envTex);
+        // Mismo tamaño que los HDRI (1024×512): el mapa PMREM resultante tiene igual resolución y
+        // al pasar del cielo procedural al HDRI no se recompilan todos los shaders de la escena.
+        const src = envTex.image as HTMLCanvasElement;
+        const scaled = document.createElement('canvas');
+        scaled.width = 1024;
+        scaled.height = 512;
+        scaled.getContext('2d')?.drawImage(src, 0, 0, scaled.width, scaled.height);
+        const scaledTex = new THREE.CanvasTexture(scaled);
+        scaledTex.mapping = envTex.mapping;
+        scaledTex.colorSpace = envTex.colorSpace;
+        const renderTarget = pmremGen.fromEquirectangular(scaledTex);
         envMapCache.set(mode, renderTarget.texture);
         envTex.dispose();
+        scaledTex.dispose();
         return renderTarget.texture;
       } catch (err) {
         console.warn('Failed to generate env map for mode:', mode, err);
@@ -636,13 +612,51 @@ export function useStudio3DEngine({
       }
     };
 
+    // Cielos HDRI reales (Poly Haven, CC0) para los reflejos de vidrio, perfiles y agua. Mientras
+    // se descargan (o si fallan) se usa el mapa procedural; la noche se queda con el procedural.
+    const HDRI_BY_MODE: Partial<Record<SolarTimeMode, string>> = {
+      morning: '/env/sky_morning_1k.hdr',
+      golden: '/env/sky_golden_1k.hdr',
+    };
+    const HDRI_INTENSITY: Record<SolarTimeMode, number> = { morning: 0.85, golden: 0.75, night: 0.55 };
+    const hdriCache = new Map<SolarTimeMode, THREE.Texture>();
+    const hdriPending = new Set<SolarTimeMode>();
+    const loadHdri = (mode: SolarTimeMode) => {
+      const url = HDRI_BY_MODE[mode];
+      if (!url || hdriCache.has(mode) || hdriPending.has(mode)) return;
+      hdriPending.add(mode);
+      import('three/examples/jsm/loaders/HDRLoader.js')
+        .then(({ HDRLoader }) => new HDRLoader().loadAsync(url))
+        .then((hdr) => {
+          if (isEnvDisposed || !scene) return;
+          const rt = pmremGen.fromEquirectangular(hdr);
+          hdr.dispose();
+          hdriCache.set(mode, rt.texture);
+          if (solarModeRef.current === mode) {
+            scene.environment = rt.texture;
+            scene.environmentIntensity = HDRI_INTENSITY[mode];
+            needsRenderRef.current = true;
+          }
+        })
+        .catch((err) => console.warn('HDRI no disponible, se mantiene el cielo procedural:', err))
+        .finally(() => hdriPending.delete(mode));
+    };
+    let isEnvDisposed = false;
+
     const updateEnvMap = (mode: SolarTimeMode) => {
       if (!scene) return;
+      const hdri = hdriCache.get(mode);
+      if (hdri) {
+        scene.environment = hdri;
+        scene.environmentIntensity = HDRI_INTENSITY[mode];
+        return;
+      }
       const cached = getOrCreateEnvMap(mode);
       if (cached) {
         scene.environment = cached;
-        scene.environmentIntensity = mode === 'morning' ? 0.95 : mode === 'golden' ? 1.05 : 0.55;
+        scene.environmentIntensity = mode === 'morning' ? 0.95 : mode === 'golden' ? 0.7 : 0.55;
       }
+      loadHdri(mode);
     };
     updateEnvMapRef.current = updateEnvMap;
     updateEnvMap(solarModeRef.current);
@@ -704,6 +718,9 @@ export function useStudio3DEngine({
     const allSelectableMeshes: THREE.Mesh[] = [];
 
     let isDisposed = false;
+    // Mientras los shaders se compilan en paralelo (KHR_parallel_shader_compile) no se dibuja:
+    // el primer cuadro ya no congela la página ~18 s compilando ~80 programas de golpe.
+    let isCompilingShaders = false;
     let isProgressiveLoadComplete = false;
     let warmupFrameId: number | null = null;
 
@@ -830,6 +847,16 @@ export function useStudio3DEngine({
       connLinesGroup.visible = false;
       scene.add(connLinesGroup);
       connectionLinesGroupRef.current = connLinesGroup;
+
+      isCompilingShaders = true;
+      try {
+        await renderer.compileAsync(scene, camera);
+      } catch (err) {
+        console.warn('[Estudio 3D] compilación anticipada de shaders no disponible:', err);
+      } finally {
+        isCompilingShaders = false;
+      }
+      if (isDisposed || !scene || !camera || !renderer) return;
 
       needsRenderRef.current = true;
       setIsSceneReady(true);
@@ -1210,6 +1237,7 @@ export function useStudio3DEngine({
         : Math.min(window.devicePixelRatio || 1, 1.0);
 
       camera.aspect = w / h;
+      applyStudioComposition(camera, w);
       if (getAvilaFurthestDistanceRef.current) {
         const maxDist = getAvilaFurthestDistanceRef.current(camera.position);
         camera.far = maxDist * 1.5;
@@ -1244,10 +1272,11 @@ export function useStudio3DEngine({
     const animate = () => {
       animationFrameRef.current = requestAnimationFrame(animate);
 
-      if (viewModeRef.current === 'floorplan' || viewModeRef.current === 'maps3d') {
+      if (viewModeRef.current === 'maps3d') {
         renderedPrevFrame = false;
         return;
       }
+      if (isCompilingShaders) return;
 
       const currentTime = performance.now();
       const deltaTime = currentTime - lastTime;
@@ -1403,58 +1432,6 @@ export function useStudio3DEngine({
       camera.lookAt(panX, lookAtY, panZ);
       if (compassRef.current) compassRef.current.style.transform = `rotate(${((rY * 180) / Math.PI).toFixed(1)}deg)`;
 
-      // Proyección GPU-light de etiquetas de estrato en modo Por Niveles (sin re-renders ni allocations)
-      const calloutKeys: ReadonlyArray<'pb' | 'p2' | 'p3' | 'mirador'> = ['pb', 'p2', 'p3', 'mirador'];
-      const showCallouts =
-        viewModeRef.current === 'exploded' &&
-        activeFloorFilterRef.current === 'ALL' &&
-        exp > 0.25 &&
-        Boolean(mountRef.current);
-      if (showCallouts && mountRef.current) {
-        const rectW = mountRef.current.clientWidth || 800;
-        const rectH = mountRef.current.clientHeight || 500;
-        const baseYByLevel: Record<'pb' | 'p2' | 'p3' | 'mirador', number> = {
-          pb: 4.5,
-          p2: 10.2,
-          p3: 14.5,
-          mirador: 20.5,
-        };
-        for (let idx = 0; idx < calloutKeys.length; idx++) {
-          const levelKey = calloutKeys[idx];
-          const el = explodedCalloutRefs.current[levelKey];
-          const grp = groups?.[levelKey];
-          if (!el || !grp || !grp.visible) {
-            if (el) {
-              el.style.opacity = '0';
-              el.style.pointerEvents = 'none';
-            }
-            continue;
-          }
-          _calloutScratch.set(22, baseYByLevel[levelKey] + grp.position.y, 0);
-          _calloutScratch.project(camera);
-          if (_calloutScratch.z > 1 || _calloutScratch.z < -1) {
-            el.style.opacity = '0';
-            el.style.pointerEvents = 'none';
-            continue;
-          }
-          const rawX = (_calloutScratch.x * 0.5 + 0.5) * rectW;
-          const rawY = (-_calloutScratch.y * 0.5 + 0.5) * rectH;
-          const clampedX = Math.max(14, Math.min(rectW - 156, rawX));
-          const clampedY = Math.max(46, Math.min(rectH - 104, rawY));
-          el.style.transform = `translate3d(${clampedX.toFixed(1)}px, ${clampedY.toFixed(1)}px, 0)`;
-          el.style.opacity = String(Math.min(1, Math.max(0, (exp - 0.25) / 0.45)));
-          el.style.pointerEvents = 'auto';
-        }
-      } else {
-        for (let idx = 0; idx < calloutKeys.length; idx++) {
-          const el = explodedCalloutRefs.current[calloutKeys[idx]];
-          if (el && el.style.opacity !== '0') {
-            el.style.opacity = '0';
-            el.style.pointerEvents = 'none';
-          }
-        }
-      }
-
       if (getAvilaFurthestDistanceRef.current && isSceneMoving) {
         const maxDist = getAvilaFurthestDistanceRef.current(camera.position);
         const dynamicFar = maxDist * 1.5;
@@ -1532,7 +1509,7 @@ export function useStudio3DEngine({
         onCloseRef.current();
         return;
       }
-      if (viewModeRef.current !== 'assembled' && viewModeRef.current !== 'exploded') return;
+      if (viewModeRef.current !== 'assembled') return;
       const target = e.target as HTMLElement | null;
       if (
         target &&
@@ -1585,6 +1562,7 @@ export function useStudio3DEngine({
 
     return () => {
       isDisposed = true;
+      isEnvDisposed = true;
       cancelActiveTourFromScene();
       selectedFrameRef.current = null;
       hoverFrameRef.current = null;
@@ -1614,6 +1592,7 @@ export function useStudio3DEngine({
       if (pmremGenRef.current) {
         try {
           envMapCache.forEach((tex) => tex.dispose());
+          hdriCache.forEach((tex) => tex.dispose());
           envMapCache.clear();
           pmremGenRef.current.dispose();
         } catch {
@@ -1700,7 +1679,7 @@ export function useStudio3DEngine({
       setTourStepIndex(safeIdx);
       setIsRotating(false);
       setActiveFloorFilter('ALL');
-      if (viewModeRef.current === 'floorplan' || viewModeRef.current === 'maps3d') {
+      if (viewModeRef.current === 'maps3d') {
         setViewMode('assembled');
       }
 
@@ -1866,7 +1845,6 @@ export function useStudio3DEngine({
     mountRef,
     tooltipRef,
     compassRef,
-    explodedCalloutRefs,
     isRotating,
     setIsRotating,
     isTourActive,

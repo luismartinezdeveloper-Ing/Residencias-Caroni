@@ -44,7 +44,12 @@ const KTX2_BINARY_CONTAINER_CACHE = new Map<string, Uint8Array>();
 const GLB_BINARY_CACHE = new Map<string, ArrayBuffer>();
 const GLB_INFLIGHT_REQUESTS = new Map<string, Promise<ArrayBuffer>>();
 
+/** GLB básico (glTF 2.0 sin extensiones, < 5 MB): lo comparten el estudio de respaldo y Google Maps. */
 export const DEFAULT_ARCHITECTURAL_GLB_URL = '/models/residencias_caroni_model.glb';
+/** GLB de alta calidad solo para el Estudio 3D (scripts/blender/caroni_studio_materials.py). */
+export const STUDIO_ARCHITECTURAL_GLB_URL = '/models/residencias_caroni_studio.glb';
+/** Atlas de oclusión ambiental horneado del GLB del estudio (TEXCOORD_1). */
+export const STUDIO_ARCHITECTURAL_AO_URL = '/models/residencias_caroni_studio_ao.webp';
 
 /**
  * Valida la firma binaria glTF 2.0 ('glTF' + versión 2 + tamaño consistente)

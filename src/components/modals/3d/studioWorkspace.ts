@@ -1,7 +1,8 @@
 import { UnitData } from '../../../types/brand';
 import type { SolarTimeMode } from './ArchitecturalScene';
 
-export type StudioPrimaryViewMode = 'assembled' | 'exploded' | 'floorplan' | 'maps3d';
+// Maqueta 3D (antes "Vista general" + "Por niveles", unificadas) y Entorno 3D. Los Planos 2D se retiraron.
+export type StudioPrimaryViewMode = 'assembled' | 'maps3d';
 export type StudioViewMode = StudioPrimaryViewMode;
 export type StudioCameraView = 'iso' | 'north' | 'south' | 'east' | 'west' | 'top';
 export type StudioFloorFilter = 'ALL' | 'PB' | 'P2' | 'P3' | 'MIRADOR';
@@ -70,7 +71,7 @@ export const STUDIO_GUIDED_TOUR_STOPS: ReadonlyArray<StudioTourStop> = [
  * Exposición por momento del día para AgX (más neutro que ACES: no vira los verdes a lima
  * ni quema los blancos del concreto). Calibrada contra los renders oficiales.
  */
-export const EXPOSURE_BY_SOLAR_MODE = { morning: 1.18, golden: 1.24, night: 1.0 } as const;
+export const EXPOSURE_BY_SOLAR_MODE = { morning: 1.06, golden: 1.1, night: 1.0 } as const;
 
 /**
  * Altura de enfoque por estrato (m), a mitad de cada unidad según las losas reales del modelo:
@@ -85,7 +86,7 @@ export const FLOOR_FOCUS_Y: Record<StudioFloorFilter, number> = {
 };
 
 // Calibrado para la huella real de 52.54m × 31.7m × 46.19m apoyada en Y=0
-export const DEFAULT_ZOOM = 108;
+export const DEFAULT_ZOOM = 98;
 export const MAX_ZOOM = 195;
 export const MIN_ZOOM = 20;
 export const MAX_PAN = 42;
@@ -136,8 +137,6 @@ export interface StudioControlsState {
 
 export const VALID_VIEW_MODES: ReadonlyArray<StudioPrimaryViewMode> = [
   'assembled',
-  'exploded',
-  'floorplan',
   'maps3d',
 ];
 
@@ -233,11 +232,12 @@ export function createInitialStudioControlsState(
     dragMode: 'orbit',
     prevMouseX: 0,
     prevMouseY: 0,
-    rotationX: saved?.camera.rotationX ?? 0.32,
-    rotationY: saved?.camera.rotationY ?? -0.74,
+    // Entrada cinematográfica: la cámara llega en un barrido amplio desde el poniente y alto
+    rotationX: saved?.camera.rotationX ?? 0.46,
+    rotationY: saved?.camera.rotationY ?? -1.2,
     targetRotationX: saved?.camera.rotationX ?? 0.2,
     targetRotationY: saved?.camera.rotationY ?? -0.34,
-    zoom: saved?.camera.zoom ?? 128,
+    zoom: saved?.camera.zoom ?? 150,
     targetZoom: saved?.camera.zoom ?? DEFAULT_ZOOM,
     panX: saved?.camera.panX ?? 0,
     targetPanX: saved?.camera.panX ?? 0,
@@ -315,4 +315,27 @@ export function applyStudioPresetToControls(
     ctrl.targetZoom = 76;
     ctrl.targetLookAtY = activeFloorFilter === 'ALL' ? 12.0 : FLOOR_FOCUS_Y[activeFloorFilter];
   }
+}
+
+/**
+ * Composición del encuadre: en escritorio la ficha de la residencia ocupa ~300 px
+ * sobre el lienzo. Desplazamos la imagen óptica (film offset, como un descentrable de cámara de
+ * arquitectura) para que el edificio quede centrado en el área libre, sin mover la órbita.
+ */
+export const STUDIO_LEFT_COLUMN_PX = 304;
+
+export function applyStudioComposition(
+  camera: { aspect: number; fov: number; zoom: number; filmOffset: number; getFilmWidth: () => number },
+  viewportWidthPx: number
+): void {
+  // En vertical (móvil) el FOV de 38° es vertical: el edificio se recorta a los lados. Abrimos el
+  // encuadre en proporción al aspecto para que entre completo, sin tocar la distancia de órbita.
+  camera.zoom = camera.aspect < 1 ? Math.max(0.5, camera.aspect * 0.95) : 1;
+  if (viewportWidthPx < 900) {
+    camera.filmOffset = 0;
+    return;
+  }
+  const shiftPx = STUDIO_LEFT_COLUMN_PX / 2;
+  const halfTan = Math.tan((camera.fov * Math.PI) / 360);
+  camera.filmOffset = -(shiftPx / viewportWidthPx) * camera.getFilmWidth() * 2 * halfTan * camera.aspect;
 }

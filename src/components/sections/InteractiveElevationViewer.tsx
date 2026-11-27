@@ -17,7 +17,7 @@ interface InteractiveElevationViewerProps {
   selectedUnit?: UnitData;
   onSelectUnit?: (unit: UnitData) => void;
   onInspectUnitDetails?: (unit: UnitData) => void;
-  onOpen3DModal?: (initialMode?: 'assembled' | 'exploded' | 'floorplan') => void;
+  onOpen3DModal?: (initialMode?: 'assembled') => void;
   onPrefetch3D?: () => void;
 }
 
@@ -528,16 +528,14 @@ export const InteractiveElevationViewer: React.FC<InteractiveElevationViewerProp
                 {onOpen3DModal && (
                   <button
                     type="button"
-                    onClick={() => onOpen3DModal(activeCategory === 'explotado' ? 'exploded' : 'assembled')}
+                    onClick={() => onOpen3DModal('assembled')}
                     onMouseEnter={onPrefetch3D}
                     onFocus={onPrefetch3D}
                     className="w-full min-h-[38px] px-3.5 py-2 rounded-full bg-[#1B1813] hover:bg-[#2A241C] text-[#FAF9F6] font-meta text-[10px] tracking-[0.16em] uppercase font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8C7452]"
                   >
                     <Box className="w-3.5 h-3.5 text-[#C9A86A] shrink-0" aria-hidden="true" />
                     <span>
-                      {activeCategory === 'explotado'
-                        ? intl.formatMessage({ id: 'elevation.open3dExploded' })
-                        : intl.formatMessage({ id: 'elevation.open3dAssembled' })}
+                      {intl.formatMessage({ id: 'elevation.open3dAssembled' })}
                     </span>
                   </button>
                 )}

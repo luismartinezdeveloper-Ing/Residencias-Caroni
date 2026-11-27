@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { useIntl } from 'react-intl';
-import { Calendar, ChevronDown, ChevronUp, FileText, Layers } from 'lucide-react';
+import { Calendar, ChevronDown, ChevronUp, Layers } from 'lucide-react';
 import { UnitData } from '../../../types/brand';
 import { UNITS_DATA } from '../../../data/brandData';
 import { getUnitFloorFilter, type StudioFloorFilter } from './studioWorkspace';
@@ -17,7 +17,6 @@ interface StudioUnitInspectorCardProps {
   activeFloorFilter: StudioFloorFilter;
   onSelectUnitAndFocus: (unit: UnitData) => void;
   onToggleIsolateLevel: (unit: UnitData) => void;
-  onSwitchToFloorPlan: () => void;
   onRequestVisit?: (unit: UnitData) => void;
 }
 
@@ -37,7 +36,6 @@ export const StudioUnitInspectorCard: React.FC<StudioUnitInspectorCardProps> = (
   activeFloorFilter,
   onSelectUnitAndFocus,
   onToggleIsolateLevel,
-  onSwitchToFloorPlan,
   onRequestVisit,
 }) => {
   const intl = useIntl();
@@ -62,7 +60,7 @@ export const StudioUnitInspectorCard: React.FC<StudioUnitInspectorCardProps> = (
   return (
     <section
       aria-label={intl.formatMessage({ id: 'studio3d.unitCard.activeLabel' })}
-      className={`w-[244px] sm:w-[274px] rounded-2xl sm:rounded-3xl overflow-hidden ${LIQUID_GLASS_DOCK_SURFACE}`}
+      className={`w-full sm:w-[284px] rounded-2xl sm:rounded-3xl overflow-hidden ${LIQUID_GLASS_DOCK_SURFACE}`}
     >
       <button
         type="button"
@@ -203,7 +201,7 @@ export const StudioUnitInspectorCard: React.FC<StudioUnitInspectorCardProps> = (
 
           <div className={LIQUID_GLASS_DIVIDER_H} aria-hidden="true" />
 
-          {/* Acciones contextuales: Aislar nivel · Plano 2D · Agendar visita */}
+          {/* Acciones contextuales: Aislar nivel · Agendar visita */}
           <div className="flex flex-wrap gap-1.5">
             <button
               type="button"
@@ -223,20 +221,12 @@ export const StudioUnitInspectorCard: React.FC<StudioUnitInspectorCardProps> = (
               </span>
             </button>
 
-            <button
-              type="button"
-              onClick={onSwitchToFloorPlan}
-              className={`min-h-[34px] px-3 rounded-full text-[11px] flex items-center gap-1.5 cursor-pointer transition-all duration-200 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8C7452] ${LIQUID_GLASS_BTN_SUBTLE_SURFACE}`}
-            >
-              <FileText className="w-3.5 h-3.5 shrink-0 text-[#75603F]" aria-hidden="true" />
-              <span>{intl.formatMessage({ id: 'studio3d.unitCard.viewPlan' })}</span>
-            </button>
 
             {onRequestVisit && (
               <button
                 type="button"
                 onClick={() => onRequestVisit(selectedUnit)}
-                className={`flex-1 min-h-[34px] px-3.5 rounded-full text-[11px] flex items-center justify-center gap-1.5 cursor-pointer transition-all duration-200 whitespace-nowrap hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B1813] ${LIQUID_GLASS_BTN_ACTIVE_BRONZE}`}
+                className={`basis-full min-h-[38px] px-3.5 rounded-full text-[12px] flex items-center justify-center gap-1.5 cursor-pointer transition-all duration-200 whitespace-nowrap hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B1813] ${LIQUID_GLASS_BTN_ACTIVE_BRONZE}`}
               >
                 <Calendar className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>{intl.formatMessage({ id: 'studio3d.unitCard.bookVisit' })}</span>

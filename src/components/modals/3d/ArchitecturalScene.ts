@@ -5831,18 +5831,20 @@ export function createArchitecturalLightingRig(materials?: SceneMaterials | null
   const fillPosNight = new THREE.Vector3(-28, 22, 24);
 
   const colSunMorning = new THREE.Color(0xFFF9EE);
-  const colSunGolden = new THREE.Color(0xFF9238);
+  // Naranjas saturados viran a salmón con AgX: sol dorado suave + relleno frío = atardecer natural
+  const colSunGolden = new THREE.Color(0xFFC690);
   const colSunNight = new THREE.Color(0x5B78B2);
-  const colSunsetGrazing = new THREE.Color(0xFF6E24);
+  const colSunsetGrazing = new THREE.Color(0xFFB070);
 
   const colAmbMorning = new THREE.Color(0xFFFBF4);
-  const colAmbGolden = new THREE.Color(0xF6CCA2);
+  const colAmbGolden = new THREE.Color(0xB8C0D4);
   const colAmbNight = new THREE.Color(0x1E283B);
 
   const colHemiSkyMorning = new THREE.Color(0xB4D8FA);
   const colHemiGndMorning = new THREE.Color(0x8F8474);
-  const colHemiSkyGolden = new THREE.Color(0xFF9E52);
-  const colHemiGndGolden = new THREE.Color(0x4E3222);
+  // Atardecer: sol cálido rasante contra cielo azul crepuscular (contraste, no filtro sepia)
+  const colHemiSkyGolden = new THREE.Color(0x9AA8CC);
+  const colHemiGndGolden = new THREE.Color(0x6A5646);
   const colHemiSkyNight = new THREE.Color(0x1C2B48);
   const colHemiGndNight = new THREE.Color(0x14100C);
 
@@ -5893,14 +5895,14 @@ export function createArchitecturalLightingRig(materials?: SceneMaterials | null
       sunLight.shadow.radius = THREE.MathUtils.lerp(sunLight.shadow.radius, 2.6, t);
 
       sunsetGrazingLight.color.lerp(colSunsetGrazing, t);
-      sunsetGrazingLight.intensity = THREE.MathUtils.lerp(sunsetGrazingLight.intensity, 0.85, t);
+      sunsetGrazingLight.intensity = THREE.MathUtils.lerp(sunsetGrazingLight.intensity, 0.3, t);
 
       ambientLight.color.lerp(colAmbGolden, t);
       ambientLight.intensity = THREE.MathUtils.lerp(ambientLight.intensity, 0.34, t);
 
       hemiLight.color.lerp(colHemiSkyGolden, t);
       hemiLight.groundColor.lerp(colHemiGndGolden, t);
-      hemiLight.intensity = THREE.MathUtils.lerp(hemiLight.intensity, 0.42, t);
+      hemiLight.intensity = THREE.MathUtils.lerp(hemiLight.intensity, 0.8, t);
 
       fillLight.position.lerp(fillPosGolden, t);
       fillLight.color.lerp(colFillGolden, t);

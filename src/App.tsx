@@ -45,7 +45,7 @@ function MainAppContent() {
   const [is3DModalOpen, setIs3DModalOpen] = useState<boolean>(false);
   const [isLeadGateOpen, setIsLeadGateOpen] = useState<boolean>(false);
   const [isVoiceAdvisorOpen, setIsVoiceAdvisorOpen] = useState<boolean>(false);
-  const [modalInitialViewMode, setModalInitialViewMode] = useState<'assembled' | 'exploded' | 'floorplan' | 'maps3d'>('assembled');
+  const [modalInitialViewMode, setModalInitialViewMode] = useState<'assembled' | 'maps3d'>('assembled');
   const [isVideoEnded, setIsVideoEnded] = useState<boolean>(false);
   const [gmpQuotaExceeded, setGmpQuotaExceeded] = useState<boolean>(false);
   const lastTrackedSectionRef = useRef<NavSection>('obra');
@@ -71,7 +71,7 @@ function MainAppContent() {
     hasPrefetched3DRef.current = true;
     void import('./components/modals/Architectural3DModal').catch(() => {});
     void import('./components/modals/3d/Progressive3DAssetPipeline')
-      .then((m) => m.prefetchArchitecturalModelBuffer())
+      .then((m) => m.prefetchArchitecturalModelBuffer(m.STUDIO_ARCHITECTURAL_GLB_URL))
       .catch(() => {
         hasPrefetched3DRef.current = false;
       });
@@ -102,14 +102,12 @@ function MainAppContent() {
   // Lead Gate / 3D Access Funnel Trigger
   const handleOpen3DOrGate = (mode?: string | unknown) => {
     handlePrefetch3D();
-    const validModes: Array<'assembled' | 'exploded' | 'floorplan' | 'maps3d'> = [
+    const validModes: Array<'assembled' | 'maps3d'> = [
       'assembled',
-      'exploded',
-      'floorplan',
       'maps3d',
     ];
     const safeMode = typeof mode === 'string' && (validModes as string[]).includes(mode)
-      ? (mode as 'assembled' | 'exploded' | 'floorplan' | 'maps3d')
+      ? (mode as 'assembled' | 'maps3d')
       : 'assembled';
 
     setModalInitialViewMode(safeMode);

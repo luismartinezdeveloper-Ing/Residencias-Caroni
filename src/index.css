@@ -1,4 +1,8 @@
-@import "tailwindcss";
+/* Escaneo de clases limitado a src/ e index.html: evita que el escáner de Tailwind
+   recorra videos, modelos y builds (consumo de memoria al arrancar el servidor). */
+@import "tailwindcss" source(none);
+@source "../src";
+@source "../index.html";
 
 @theme {
   --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;

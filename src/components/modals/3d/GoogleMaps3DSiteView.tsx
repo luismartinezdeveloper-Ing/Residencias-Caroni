@@ -77,7 +77,6 @@ interface GoogleMaps3DSiteViewProps {
   solarTimeMode?: SolarTimeMode;
   onSelectSolarMode?: (mode: SolarTimeMode) => void;
   onSwitchToStudio3D: () => void;
-  onSwitchToFloorPlan: () => void;
 }
 
 export const GoogleMaps3DSiteView: React.FC<GoogleMaps3DSiteViewProps> = ({
@@ -85,7 +84,6 @@ export const GoogleMaps3DSiteView: React.FC<GoogleMaps3DSiteViewProps> = ({
   solarTimeMode = 'morning',
   onSelectSolarMode,
   onSwitchToStudio3D,
-  onSwitchToFloorPlan,
 }) => {
   const intl = useIntl();
   const isEn = intl.locale === 'en';
@@ -1083,12 +1081,6 @@ export const GoogleMaps3DSiteView: React.FC<GoogleMaps3DSiteViewProps> = ({
           >
             {intl.formatMessage({ id: 'maps3d.webgl.backStudio' })}
           </button>
-          <button
-            onClick={onSwitchToFloorPlan}
-            className="font-meta text-[10px] px-4 py-2 rounded-full border border-[#C9A86A]/40 text-[#FAF8F5] hover:bg-white/5 cursor-pointer"
-          >
-            {intl.formatMessage({ id: 'maps3d.webgl.viewPlans' })}
-          </button>
         </div>
       </div>
     );
@@ -1395,7 +1387,6 @@ export const GoogleMaps3DSiteView: React.FC<GoogleMaps3DSiteViewProps> = ({
           onSelectTourStep={(idx) => flyToTourStep(idx, true)}
           onCloseHotspot={() => setActiveHotspotId(null)}
           onSwitchToStudio3D={onSwitchToStudio3D}
-          onSwitchToFloorPlan={onSwitchToFloorPlan}
         />
       )}
 
