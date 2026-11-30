@@ -62,7 +62,7 @@ FINISHES = {
     "Caroni_Cesped_Jardin": dict(set="leafy_grass", res=1024, tint=(0.52, 0.86, 0.40), rough_scale=1.0, normal_strength=1.0, uv_scale=2.5),
 }
 # No se hornean ni reciben AO: transparentes o emisivos (el estudio los sustituye por sus shaders)
-NO_AO_MATERIALS = ("Caroni_Vidrio_Arquitectonico", "Caroni_Vidrio_Barandas", "Caroni_Piscina_Agua", "Caroni_Piscina_Luces_LED")
+NO_AO_MATERIALS = ("Caroni_Vidrio_Arquitectonico", "Caroni_Vidrio_Barandas", "Caroni_Vidrio_Ventana_Lateral", "Caroni_Piscina_Agua", "Caroni_Piscina_Luces_LED")
 
 AO_UV = "AO"
 AO_IMAGE_NAME = "Caroni_AO_Atlas"
@@ -234,6 +234,7 @@ log("piscinas trasplantadas desde producción:", sorted(o.name for o in pool_obj
 #     exportan con EXT_mesh_gpu_instancing: el navegador las dibuja en muy pocas llamadas.
 # --------------------------------------------------------------------------------------
 import bmesh, random, math
+import mathutils.geometry
 from mathutils import Vector, Matrix, Euler
 
 VEG_MAT = "Caroni_Vegetacion_Jardineras"
@@ -456,6 +457,24 @@ def glass_panes(o, mat_name):
     return panes
 
 
+def wall_hit_through(dg, origin, d, max_d):
+    """Como wall_hit, pero atraviesa los marcos (Carbon): el parteluz del centro de una ventana
+    tapaba el muro y la ventana quedaba sin abrir."""
+    travelled = 0.0
+    o = origin.copy()
+    while travelled < max_d:
+        h = wall_hit(dg, o, d, max_d - travelled)
+        if not h:
+            return None
+        if "Carbon" in h["mat"]:
+            step = (h["loc"] - o).length + 0.002
+            travelled += step
+            o = h["loc"] + d * 0.002
+            continue
+        return h
+    return None
+
+
 def wall_hit(dg, origin, d, max_d):
     ok, loc, nor, idx, ob, _ = bpy.context.scene.ray_cast(dg, origin, d, distance=max_d)
     if not ok:
@@ -540,9 +559,17 @@ def build_cladding_material(px=1024):
 
 wall = bpy.data.objects.get(WALL_OBJECT)
 main_glass = bpy.data.materials.get(GLASS_MAIN)
+# Z2/Z3 · vidrio propio para las ventanas de las fachadas laterales (el estudio lo pinta oscuro y
+# reflectante como en los renders; los ventanales de terraza conservan Vidrio_Arquitectonico)
+lateral_glass = None
+if main_glass:
+    lateral_glass = bpy.data.materials.get("Caroni_Vidrio_Ventana_Lateral") or main_glass.copy()
+    lateral_glass.name = "Caroni_Vidrio_Ventana_Lateral"
 if wall and main_glass:
     dg = bpy.context.evaluated_depsgraph_get()
     cuts, recolored, spandrels = [], 0, 0
+    other_cuts = []  # vanos en piezas distintas del muro principal (p. ej. piedra laja)
+    band_strips = []  # franjas de varios pisos de la banda negra (vidrio -> antracita)
     # Banda antracita mate (no metálica): con el material de perfiles (metal) reflejaba el cielo azul
     dark_mat = bpy.data.materials.get("Caroni_Antracita_Franjas") or bpy.data.materials.new("Caroni_Antracita_Franjas")
     dark_mat.use_nodes = True
@@ -570,23 +597,47 @@ if wall and main_glass:
             width, height = max(ts_) - min(ts_), max(zs_) - min(zs_)
             if not p["rail"] and (width < 0.3 or height < 0.5):
                 continue  # junquillos y cantos de vidrio
+            if p["rail"] and height < 1.2:
+                continue  # barandas de balcón (~0,9 m) delante de la jardinera: no son ventanas
             hit = None
+            # varios puntos del vidrio (el centro puede caer sobre el parteluz del marco)
+            # (solo vidrios de baranda/ventana lateral; los ventanales conservan el rayo central)
+            probes = [c] + ([q * 0.6 + c * 0.4 for q in p["pts"][:4]] if p["rail"] else [])
             for d in (p["n"], -p["n"]):
-                h = wall_hit(dg, c + d * 0.005, d, 0.45)
-                if h and abs(h["nor"].dot(d)) > 0.9 and ("Concreto" in h["mat"] or "Laja" in h["mat"]):
-                    hit = (d, h)
+                for pr in probes:
+                    h = (wall_hit_through if p["rail"] else wall_hit)(dg, pr + d * 0.005, d, 0.45)
+                    if h and abs(h["nor"].dot(d)) > 0.9 and ("Concreto" in h["mat"] or "Laja" in h["mat"]):
+                        hit = (d, h)
+                        break
+                if hit:
                     break
             if not hit:
                 continue  # ventana real: detrás ya hay interior
             d, h = hit
-            if height > 6.0 or h["ob"].name != WALL_OBJECT:
-                # Franjas verticales de varios pisos (y vidrios sobre piedra laja): en los renders son
-                # bandas oscuras de antracita, no ventanas. Vidrio opaco oscuro en lugar de abrir el muro.
+            if not p["rail"] and (height > 6.0 or h["ob"].name != WALL_OBJECT):
+                # Franjas de ventanal (vidrio arquitectónico) de varios pisos sobre muro o laja: banda
+                # antracita opaca, como en los renders.
                 if dark_mat:
                     set_pane_material(o, p, dark_mat)
                     spandrels += 1
                 continue
-            set_pane_material(o, p, main_glass)  # el vidrio de baranda pasa a vidrio de ventana
+            if h["ob"].name != WALL_OBJECT:
+                # Vidrios sobre piedra laja u otro muro. Las franjas de varios pisos son la BANDA NEGRA
+                # de la fachada: quedan antracita y solo se abren las ventanas que el modelo trae
+                # enmarcadas (más abajo). Los vidrios de un piso se abren como cualquier ventana.
+                tall_strip = height > 6.0
+                set_pane_material(o, p, dark_mat if tall_strip else lateral_glass)
+                recolored += 0 if tall_strip else 1
+                t = Vector((0, 0, 1)).cross(d).normalized()
+                ts = [(q - c).dot(t) for q in p["pts"]]
+                zs = [q.z for q in p["pts"]]
+                front = (h["loc"] - c).dot(d)
+                bh = wall_hit(dg, h["loc"] + d * 0.005, d, 0.9)
+                back = (bh["loc"] - c).dot(d) if bh and bh["ob"] == h["ob"] and abs(bh["nor"].dot(d)) > 0.95 else front + 0.12
+                kk = dict(c=c, d=d, t=t, t0=min(ts), t1=max(ts), z0=min(zs), z1=max(zs), s0=front, s1=back)
+                (band_strips.append((o, kk)) if tall_strip else other_cuts.append((h["ob"], kk)))
+                continue
+            set_pane_material(o, p, lateral_glass)  # el vidrio de baranda pasa a vidrio de ventana lateral
             recolored += 1
             t = Vector((0, 0, 1)).cross(d).normalized()
             ts = [(q - c).dot(t) for q in p["pts"]]
@@ -595,6 +646,152 @@ if wall and main_glass:
             back_hit = wall_hit(dg, h["loc"] + d * 0.005, d, 0.9)
             back = (back_hit["loc"] - c).dot(d) if back_hit and back_hit["ob"] == wall and abs(back_hit["nor"].dot(d)) > 0.95 else front + 0.25
             cuts.append(dict(c=c, d=d, t=t, t0=min(ts), t1=max(ts), z0=min(zs), z1=max(zs), s0=front, s1=back))
+
+    # Segunda lámina: las ventanas tienen dos vidrios paralelos. Solo el que toca el muro pasó a
+    # vidrio lateral; el de delante (baranda, claro) quedaba encima. Se convierte todo vidrio de
+    # baranda pegado (< 30 cm) a un vidrio lateral. Solo cambia el material, no la geometría.
+    if lateral_glass:
+        dg = bpy.context.evaluated_depsgraph_get()
+        layered = 0
+        for o in glass_objs:
+            for p in glass_panes(o, GLASS_RAIL):
+                c = sum(p["pts"], Vector()) / len(p["pts"])
+                for d in (p["n"], -p["n"]):
+                    h = wall_hit(dg, c + d * 0.003, d, 0.3)
+                    if h and h["mat"] == lateral_glass.name:
+                        set_pane_material(o, p, lateral_glass)
+                        layered += 1
+                        break
+        log(f"segundas láminas de vidrio pasadas a vidrio lateral: {layered}")
+
+    def open_in_object(obj, k, tol=0.004, reveals=True):
+        """Abre el vano k (coordenadas de mundo) en una pieza cualquiera, con sus derrames."""
+        b2 = bmesh.new(); b2.from_mesh(obj.data); m2 = obj.matrix_world; b2.transform(m2)
+        def in_slab2(f):
+            if abs(f.normal.dot(k["d"])) < 0.97:
+                return False
+            s_ = (f.calc_center_median() - k["c"]).dot(k["d"])
+            return k["s0"] - 0.03 <= s_ <= k["s1"] + 0.03
+        def overlaps2(f):
+            ts_ = [(v.co - k["c"]).dot(k["t"]) for v in f.verts]; zs_ = [v.co.z for v in f.verts]
+            return max(ts_) > k["t0"] and min(ts_) < k["t1"] and max(zs_) > k["z0"] and min(zs_) < k["z1"]
+        for co, no in ((k["c"] + k["t"] * k["t0"], k["t"]), (k["c"] + k["t"] * k["t1"], k["t"]),
+                       (Vector((0, 0, k["z0"])), Vector((0, 0, 1))), (Vector((0, 0, k["z1"])), Vector((0, 0, 1)))):
+            fs = [f for f in b2.faces if in_slab2(f) and overlaps2(f)]
+            if not fs:
+                break
+            bmesh.ops.bisect_plane(b2, geom=fs + list({e for f in fs for e in f.edges}) + list({v for f in fs for v in f.verts}), plane_co=co, plane_no=no, dist=0.0005)
+        def inside2(f):
+            return all(k["t0"] - tol <= (v.co - k["c"]).dot(k["t"]) <= k["t1"] + tol and k["z0"] - tol <= v.co.z <= k["z1"] + tol for v in f.verts)
+        gone = [f for f in b2.faces if in_slab2(f) and inside2(f)]
+        bmesh.ops.delete(b2, geom=gone, context="FACES_ONLY")
+        corners = [(k["t0"], k["z0"]), (k["t1"], k["z0"]), (k["t1"], k["z1"]), (k["t0"], k["z1"])]
+        def pt2(tz, s_):
+            q = k["c"] + k["t"] * tz[0] + k["d"] * s_; q.z = tz[1]; return q
+        for i in range(4 if reveals else 0):
+            a0, a1 = corners[i], corners[(i + 1) % 4]
+            b2.faces.new([b2.verts.new(pt2(a0, k["s0"])), b2.verts.new(pt2(a1, k["s0"])), b2.verts.new(pt2(a1, k["s1"])), b2.verts.new(pt2(a0, k["s1"]))])
+        b2.transform(m2.inverted()); b2.normal_update(); b2.to_mesh(obj.data); b2.free(); obj.data.update()
+        return len(gone)
+
+    for obj, k in other_cuts:
+        open_in_object(obj, k)
+    if other_cuts:
+        log(f"vanos abiertos en piedra laja u otras piezas: {len(other_cuts)}")
+
+    # Banda negra junto a las celosías (Z2). El .skp la modela como dos franjas de vidrio de varios
+    # pisos (PB y PH) con marcos de perfilería por piso, y un tramo macizo de concreto + laja en los
+    # niveles 1 y 2. Resultado: banda antracita de arriba abajo; ventanas transparentes solo dentro de
+    # los marcos originales (PB y PH); el tramo macizo se cierra en antracita, sin ventanas.
+    FRAMED_ROWS = [(5.0, 7.7), (8.6, 11.35), (20.8, 23.55), (24.6, 27.4)]  # marcos del .skp en la banda
+    wall_like = [ob_ for ob_ in bpy.context.scene.objects if ob_.type == "MESH" and not ob_.name.startswith(PLANT_PREFIX)
+                 and any(s_.material and ("Concreto" in s_.material.name or "Laja" in s_.material.name) for s_ in ob_.material_slots)]
+
+    def band_quad(name, mat, k, z0, z1):
+        me_ = bpy.data.meshes.new(name); b_ = bmesh.new()
+        def gp(tv, zv):
+            q = k["c"] + k["t"] * tv; q.z = zv; return q
+        fq = b_.faces.new([b_.verts.new(gp(k["t0"], z0)), b_.verts.new(gp(k["t1"], z0)), b_.verts.new(gp(k["t1"], z1)), b_.verts.new(gp(k["t0"], z1))])
+        fq.normal_update()
+        if fq.normal.dot(-k["d"]) < 0:  # d apunta hacia el muro: la cara debe mirar hacia afuera
+            fq.normal_flip()
+        b_.to_mesh(me_); b_.free()
+        ob_ = bpy.data.objects.new(name, me_); me_.materials.append(mat)
+        bpy.context.scene.collection.objects.link(ob_)
+        if wall.parent:
+            ob_.parent = wall.parent
+            ob_.matrix_parent_inverse = wall.parent.matrix_world.inverted()
+
+    frame_mat = next((m for m in bpy.data.materials if "Carbon_Perfiles" in m.name), None)
+
+    def band_frame(k, z0, z1, w=0.06, depth=0.05):
+        """Marco negro (perfil de 6 cm, 5 cm de fondo) alrededor de una ventana de la banda, igual
+        que la perfilería de las demás ventanas: sin él el vidrio suelto se lee como un hueco."""
+        if not frame_mat:
+            return
+        me_ = bpy.data.meshes.new("Estructura_Core_Caroni_Carbon_Perfiles_Banda"); b_ = bmesh.new()
+        out = -k["d"]
+        def gp(tv, zv, dv):
+            q = k["c"] + k["t"] * tv + out * dv; q.z = zv; return q
+        t0, t1 = k["t0"], k["t1"]
+        bars = [(t0, t0 + w, z0, z1), (t1 - w, t1, z0, z1), (t0, t1, z0, z0 + w), (t0, t1, z1 - w, z1)]
+        for a0, a1, c0, c1 in bars:
+            vs = [[b_.verts.new(gp(tv, zv, dv)) for tv, zv in ((a0, c0), (a1, c0), (a1, c1), (a0, c1))] for dv in (0.0, depth)]
+            fr, bk = vs[1], vs[0]
+            b_.faces.new(fr)
+            for j in range(4):
+                b_.faces.new([bk[j], bk[(j + 1) % 4], fr[(j + 1) % 4], fr[j]])
+        bmesh.ops.recalc_face_normals(b_, faces=b_.faces[:])
+        b_.to_mesh(me_); b_.free()
+        ob_ = bpy.data.objects.new(me_.name, me_); me_.materials.append(frame_mat)
+        bpy.context.scene.collection.objects.link(ob_)
+        if wall.parent:
+            ob_.parent = wall.parent
+            ob_.matrix_parent_inverse = wall.parent.matrix_world.inverted()
+
+    columns = []
+    for o_, k in band_strips:
+        col = next((cl for cl in columns if abs(cl["k"]["t0"] - k["t0"]) < 0.15 and ((k["c"] - cl["k"]["c"]).dot(k["d"])) ** 2 < 0.01), None)
+        if col:
+            col["strips"].append((o_, k))
+        else:
+            columns.append(dict(k=k, strips=[(o_, k)]))
+    band_gaps = band_windows = 0
+    for col in columns:
+        k = col["k"]
+        zlo = min(kk["z0"] for _o, kk in col["strips"]); zhi = max(kk["z1"] for _o, kk in col["strips"])
+        covered = sorted((kk["z0"], kk["z1"]) for _o, kk in col["strips"])
+        # ventanas originales: filas enmarcadas que caen dentro de una franja de vidrio
+        rows = [(max(a_, sz0), min(b_, sz1)) for a_, b_ in FRAMED_ROWS for sz0, sz1 in covered
+                if min(b_, sz1) - max(a_, sz0) > 1.5]
+        for r0, r1 in rows:
+            wk = dict(k, z0=r0, z1=r1, s0=k["s0"] - 0.12, s1=k["s0"] + 0.45)
+            first = True
+            for obj in wall_like:
+                if open_in_object(obj, wk, reveals=first):
+                    first = False
+            for o_, sk in col["strips"]:
+                if sk["z0"] < r1 and sk["z1"] > r0:
+                    open_in_object(o_, dict(sk, z0=r0, z1=r1, s0=0.0, s1=0.0), reveals=False)
+            band_quad("Estructura_Core_Caroni_Vidrio_Ventana_Lateral_Banda", lateral_glass, k, r0, r1)
+            band_frame(k, r0, r1)
+            band_windows += 1
+        # tramo macizo entre franjas: pared negra
+        gaps, z = [], zlo
+        for a_, b_ in covered:
+            if a_ > z + 0.05:
+                gaps.append((z, a_))
+            z = max(z, b_)
+        for g0, g1 in gaps:
+            wk = dict(k, z0=g0, z1=g1, s0=k["s0"] - 0.12, s1=k["s0"] + 0.45)
+            first = True
+            for obj in wall_like:
+                if open_in_object(obj, wk, reveals=first):
+                    first = False
+            band_quad("Estructura_Core_Caroni_Antracita_Banda", dark_mat, k, g0, g1)
+            band_gaps += 1
+    if columns:
+        log(f"banda negra: {len(columns)} columna(s) · ventanas originales: {band_windows} · tramos negros: {band_gaps}")
 
     bm = bmesh.new(); bm.from_mesh(wall.data)
     mw = wall.matrix_world
@@ -777,10 +974,40 @@ def remove_degenerate_faces():
 remove_degenerate_faces()
 
 
+# Paños de perfilería sueltos del .skp: triángulos verticales de "Carbon" de ~1 m² que cruzan una
+# ventana en diagonal (PH Norte, fachada Ávila) y la dejan tapada a la mitad. Un perfil real nunca
+# mide más de unos centímetros de ancho, así que se eliminan las caras verticales de perfilería
+# entre 0,8 y 5 m² (las mayores son tapas ocultas dentro del núcleo y no se tocan).
+def remove_stray_frame_panels():
+    removed = 0
+    for o in [o for o in bpy.context.scene.objects if o.type == "MESH" and not o.name.startswith(PLANT_PREFIX)]:
+        mats = [s_.material for s_ in o.material_slots]
+        if not any(m and "Carbon" in m.name for m in mats):
+            continue
+        rot = o.matrix_world.to_3x3()
+        sc_ = o.matrix_world.to_scale(); k_area = abs(sc_.x * sc_.y * sc_.z) ** (2 / 3)
+        bm = bmesh.new(); bm.from_mesh(o.data)
+        bad = [f for f in bm.faces
+               if mats[f.material_index] and "Carbon" in mats[f.material_index].name
+               and abs((rot @ f.normal).normalized().z) < 0.1 and 0.8 < f.calc_area() * k_area < 5.0]
+        if bad:
+            removed += len(bad)
+            bmesh.ops.delete(bm, geom=bad, context="FACES")
+            bm.to_mesh(o.data); o.data.update()
+        bm.free()
+    log(f"paños sueltos de perfilería eliminados: {removed}")
+
+
+remove_stray_frame_panels()
+
+
 # Caras coincidentes del .skp: dos caras en el mismo plano y en el mismo sitio (con la misma
 # orientación, o la misma tras corregir las invertidas). Cada una recibe su propia sombra horneada
 # y la GPU alterna entre ambas (mancha ondulada en las franjas de la fachada del Ávila). Se conserva
 # la mayor y se eliminan las menores que quedan encima.
+NOAO_COPIES = {}  # material -> copia "_SinAO" para las caras hundidas por solape parcial
+
+
 def remove_coincident_faces():
     from mathutils.bvhtree import BVHTree
     removed = 0
@@ -792,7 +1019,7 @@ def remove_coincident_faces():
         bm.faces.ensure_lookup_table()
         tree = BVHTree.FromBMesh(bm)
         doomed = set()
-        sunk = set()
+        sunk = {}  # índice de la cara parcialmente tapada -> índice de la cara que la tapa
         for f in bm.faces:
             if f.index in doomed:
                 continue
@@ -812,29 +1039,41 @@ def remove_coincident_faces():
                     continue
                 ag = g.calc_area()
                 # Se elimina solo si queda ENTERA sobre UNA sola cara mayor (todos sus vértices sobre g).
-                # Si la cubren varias caras o el solape es parcial, se hunde 1 cm: nunca abre huecos.
+                # Si la cubren varias caras o el solape es parcial, se hunde 3 mm (1 cm dejaba un escalón visible como línea negra): nunca abre huecos.
                 covered = all(any(i2 == idx for (_l, _n, i2, _d) in tree.find_nearest_range(v.co, 0.002)) for v in f.verts)
                 if af < ag or (af == ag and f.index > idx):
                     if covered:
                         doomed.add(f.index)
                     else:
-                        sunk.add(f.index)  # solape parcial: se hunde 1 cm detrás de la mayor
+                        sunk[f.index] = idx  # solape parcial: se hunde tras el AO (abajo)
                     break
+        # Solape parcial: la menor se hunde 3 mm detrás de la mayor (sin z-fighting y sin abrir huecos).
+        # Su parte tapada queda negra en el horneado AO y el filtrado de textura sangraba ese negro como
+        # líneas en el borde del solape (franja B, fachada del Ávila). Por eso la cara hundida pasa a una
+        # copia de su material marcada "_SinAO": el visor no le aplica el atlas AO (es pared plana).
+        sunk_refs = [bm.faces[i] for i in sunk if i not in doomed]
         moved = {}
-        for i in sunk - doomed:
-            fc = bm.faces[i]
+        for fc in sunk_refs:
             for v in fc.verts:
                 moved.setdefault(v.index, (v, fc.normal.copy()))
+            mat_ = o.material_slots[fc.material_index].material if o.material_slots else None
+            if mat_ and not mat_.name.endswith("_SinAO"):
+                cp = NOAO_COPIES.get(mat_.name)
+                if cp is None:
+                    cp = mat_.copy(); cp.name = mat_.name + "_SinAO"; NOAO_COPIES[mat_.name] = cp
+                slot = next((j for j, s_ in enumerate(o.material_slots) if s_.material == cp), None)
+                if slot is None:
+                    o.data.materials.append(cp); slot = len(o.data.materials) - 1
+                fc.material_index = slot
         for v, n in moved.values():
-            v.co -= n * 0.01
-        if sunk:
-            sunk_total[0] += len(sunk)
-        if doomed or sunk:
+            v.co -= n * 0.003
+        sunk_total[0] += len(sunk_refs)
+        if doomed or sunk_refs:
             bmesh.ops.delete(bm, geom=[bm.faces[i] for i in doomed], context="FACES")
             bm.to_mesh(o.data); o.data.update()
             removed += len(doomed)
         bm.free()
-    log(f"triángulos coincidentes eliminados: {removed} · hundidos 1 cm por solape parcial: {sunk_total[0]}")
+    log(f"triángulos coincidentes eliminados: {removed} · hundidos 3 mm (sin AO) por solape parcial: {sunk_total[0]}")
 
 
 remove_coincident_faces()

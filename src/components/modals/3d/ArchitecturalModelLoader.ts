@@ -116,6 +116,8 @@ const UNIT_NODE_MAPPING: Record<
 interface PhotorealMaterialPool {
   glassMain: THREE.MeshPhysicalMaterial;
   glassBalcony: THREE.MeshPhysicalMaterial;
+  /** Z2/Z3 · ventanas de las fachadas laterales: vidrio oscuro reflectante, como en los renders. */
+  glassLateral: THREE.MeshPhysicalMaterial;
   poolWater: THREE.MeshPhysicalMaterial;
   wood: THREE.MeshStandardMaterial;
   metal: THREE.MeshStandardMaterial;
@@ -753,6 +755,24 @@ function createPhotorealMaterialPool(
       envMapIntensity: isLowPower ? 1.35 : 1.55,
       depthWrite: false,
     }),
+    glassLateral: new THREE.MeshPhysicalMaterial({
+      name: 'Caroni_Vidrio_Ventana_Lateral',
+      // Transparente como los ventanales (decisión del cliente): se ve el interior de la residencia
+      color: new THREE.Color(0x3f5560),
+      transmission: 0,
+      opacity: 0.58,
+      transparent: true,
+      roughness: 0.03,
+      metalness: 0.15,
+      ior: 1.52,
+      thickness: 0,
+      specularIntensity: 1.0,
+      specularColor: new THREE.Color(0xf6fbff),
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.025,
+      envMapIntensity: isLowPower ? 1.35 : 1.55,
+      depthWrite: false,
+    }),
     glassBalcony: new THREE.MeshPhysicalMaterial({
       name: 'Caroni_Vidrio_Barandas',
       color: new THREE.Color(0x88a4b2),
@@ -877,6 +897,7 @@ function createPhotorealMaterialPool(
   // Inyectar shaders PBR GLSL (vidrio reflejante Fresnel, agua con cáusticas, mármol/travertino y concreto obra limpia)
   pbrShaders.applyReflectiveGlassShader(pool.glassMain, 'curtainWall');
   pbrShaders.applyReflectiveGlassShader(pool.glassBalcony, 'balcony');
+  pbrShaders.applyReflectiveGlassShader(pool.glassLateral, 'curtainWall');
   pbrShaders.applyPoolWaterShader(pool.poolWater);
   pbrShaders.applyMarbleShader(pool.whiteFluted, 'travertine');
   pbrShaders.applyMarbleShader(pool.granite, 'granite');
@@ -1085,6 +1106,20 @@ function applyPooledPhotorealMaterial(
     mesh.castShadow = false;
     mesh.receiveShadow = false;
     return;
+  } else if (matName.includes('antracita')) {
+    // Franjas verticales opacas de las fachadas laterales (bandas antracita de los renders):
+    // mate y no metálicas. Va ANTES de la rama de vidrio: estas franjas viven en objetos
+    // "…_Vidrio_Barandas" y por el nombre del objeto recibían el vidrio azulado de baranda.
+    if (origMat instanceof THREE.MeshStandardMaterial && !enhancedBakedMaterials.has(origMat)) {
+      origMat.metalness = 0;
+      origMat.roughness = 0.62;
+      origMat.envMapIntensity = 0.35;
+      origMat.transparent = false;
+      origMat.opacity = 1;
+      origMat.needsUpdate = true;
+      enhancedBakedMaterials.add(origMat);
+    }
+    return;
   } else if (
     matName.includes('vidrio') ||
     matName.includes('glass') ||
@@ -1099,21 +1134,14 @@ function applyPooledPhotorealMaterial(
     const isBalcony = matName.includes('arquitectonico')
       ? false
       : matName.includes('baranda') || objName.includes('baranda') || objName.includes('grupo#106');
-    assigned = isBalcony ? pool.glassBalcony : pool.glassMain;
+    assigned = matName.includes('ventana_lateral')
+      ? pool.glassLateral
+      : isBalcony
+        ? pool.glassBalcony
+        : pool.glassMain;
     mesh.renderOrder = 20;
     mesh.castShadow = false;
     mesh.receiveShadow = true;
-  } else if (matName.includes('antracita')) {
-    // Franjas verticales opacas de las fachadas laterales (bandas antracita de los renders):
-    // mate y no metálicas; con el material de perfiles (metal) reflejaban el cielo y se veían azules.
-    if (origMat instanceof THREE.MeshStandardMaterial && !enhancedBakedMaterials.has(origMat)) {
-      origMat.metalness = 0;
-      origMat.roughness = 0.62;
-      origMat.envMapIntensity = 0.35;
-      origMat.needsUpdate = true;
-      enhancedBakedMaterials.add(origMat);
-    }
-    return;
   } else if (origMat.map) {
     // El GLB ya contiene mapas PBR horneados: preservarlos, inyectar bump/roughness y shaders GLSL
     if (!enhancedBakedMaterials.has(origMat)) {
@@ -1260,11 +1288,32 @@ async function applyStudioAmbientOcclusion(root: THREE.Object3D, maxAnisotropy: 
     for (const m of mats) {
       const std = m as THREE.MeshStandardMaterial;
       if (!std || !std.isMeshStandardMaterial || std.transparent || done.has(std)) continue;
+      // caras hundidas por solape parcial (pipeline Blender): su zona tapada sale negra en el atlas
+      if (std.name.toLowerCase().endsWith('_sinao')) continue;
       std.aoMap = aoTex;
       std.aoMapIntensity = 1.0;
       std.needsUpdate = true;
       done.add(std);
     }
+  });
+  // Mallas sin atlas AO (TEXCOORD_1) que comparten material con otras que sí lo tienen: sin uv1 el
+  // shader muestrea el atlas en (0,0) y la malla sale negra. Llevan una copia del material sin aoMap.
+  const noAoCopies = new Map<THREE.Material, THREE.Material>();
+  root.traverse((obj) => {
+    const mesh = obj as THREE.Mesh;
+    if (!mesh.isMesh || mesh.geometry?.attributes?.uv1) return;
+    const swap = (m: THREE.Material) => {
+      const std = m as THREE.MeshStandardMaterial;
+      if (!std?.isMeshStandardMaterial || std.aoMap !== aoTex) return m;
+      let copy = noAoCopies.get(std);
+      if (!copy) {
+        const c = std.clone();
+        c.aoMap = null;
+        noAoCopies.set(std, (copy = c));
+      }
+      return copy;
+    };
+    mesh.material = Array.isArray(mesh.material) ? mesh.material.map(swap) : swap(mesh.material);
   });
 }
 
