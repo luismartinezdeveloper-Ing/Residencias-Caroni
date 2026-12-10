@@ -16,9 +16,9 @@ import {
  * Desarrollo & Experiencia Interactiva: Ing. Luis Martinez (luismartinez.developer@gmail.com)
  */
 
-const MASTER_FILM_SRC = getMediaAssetUrl('/videos/residencias_caroni_master_film.mp4?v=residencias_caroni_hero_v8');
-const MOBILE_ADAPTIVE_FILM_SRC = getMediaAssetUrl('/videos/residencias_caroni_master_film_mobile.mp4?v=residencias_caroni_hero_v8');
-const MASTER_FILM_POSTER = getMediaAssetUrl('/videos/residencias_caroni_master_film_poster.webp');
+const MASTER_FILM_SRC = getMediaAssetUrl('/videos/residencias_caroni_master_film.mp4?v=residencias_caroni_hero_v9');
+const MOBILE_ADAPTIVE_FILM_SRC = getMediaAssetUrl('/videos/residencias_caroni_master_film_mobile.mp4?v=residencias_caroni_hero_v9');
+const MASTER_FILM_POSTER = getMediaAssetUrl('/videos/residencias_caroni_4k_poster.webp?v=sr_4k_v2');
 
 interface NetworkInformationLike {
   saveData?: boolean;
@@ -33,20 +33,9 @@ function shouldPreferLightweightStream(): boolean {
   if (conn) {
     if (conn.saveData) return true;
     if (conn.effectiveType && /^(slow-2g|2g|3g)$/i.test(conn.effectiveType)) return true;
-    if (typeof conn.downlink === 'number' && conn.downlink > 0 && conn.downlink < 2.5) return true;
+    if (typeof conn.downlink === 'number' && conn.downlink > 0 && conn.downlink < 1.5) return true;
   }
-  return typeof window !== 'undefined' && window.innerWidth < 768;
-}
-
-interface ServerSrCalibration {
-  casStrength: number;
-  unsharpLuma: number;
-  contrast: number;
-  saturation: number;
-  svgKernelMatrix: string;
-  aiModelUsed: string;
-  diagnosticReport: string;
-  targetResolution: string;
+  return false;
 }
 
 interface CinematicScrollNarrativeProps {
@@ -72,76 +61,20 @@ export const CinematicScrollNarrative: React.FC<CinematicScrollNarrativeProps> =
     window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const [isPlaying, setIsPlaying] = useState<boolean>(!prefersReducedMotion);
   const [isAudioActive, setIsAudioActive] = useState<boolean>(false);
-  const [isMobileDevice, setIsMobileDevice] = useState<boolean>(false);
   const [isLightweightStream, setIsLightweightStream] = useState<boolean>(() => shouldPreferLightweightStream());
   const [activeVideoSrc, setActiveVideoSrc] = useState<string>(() =>
     shouldPreferLightweightStream() ? MOBILE_ADAPTIVE_FILM_SRC : MASTER_FILM_SRC
   );
-  const [activePosterSrc, setActivePosterSrc] = useState<string>(MASTER_FILM_POSTER);
-  const [srCalibration, setSrCalibration] = useState<ServerSrCalibration>({
-    casStrength: 0.65,
-    unsharpLuma: 0.75,
-    contrast: 1.04,
-    saturation: 1.05,
-    svgKernelMatrix: '0 -0.16 0 -0.16 1.64 -0.16 0 -0.16 0',
-    aiModelUsed: 'lanczos-cas-4k',
-    diagnosticReport:
-      'Super-Resolution 4K UHD (3840x2160) activa: reducción de artefactos H.264 y realce de micro-texturas arquitectónicas.',
-    targetResolution: '3840x2160',
-  });
 
   // Audio Context Ref (ambient fallback)
   const audioCtxRef = useRef<AudioContext | null>(null);
   const gainNodeRef = useRef<GainNode | null>(null);
 
   useEffect(() => {
-    if (typeof navigator !== 'undefined') {
-      const mobile =
-        /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobile/i.test(
-          navigator.userAgent || ''
-        ) || (typeof navigator.maxTouchPoints === 'number' && navigator.maxTouchPoints > 1);
-      setIsMobileDevice(mobile);
-    }
-
     const preferEco = shouldPreferLightweightStream();
     trackConversionEvent('video_adaptive_stream', {
       tier: preferEco ? 'eco_540p' : 'hd_1080p',
     });
-  }, []);
-
-  // Sincronización con el servicio de pre-procesamiento Super-Resolution 4K por IA en el servidor
-  useEffect(() => {
-    if (typeof window === 'undefined' || typeof fetch !== 'function') return;
-    if (typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent || '')) return;
-
-    let cancelled = false;
-    fetch('/api/video/upscale/status', {
-      method: 'GET',
-      headers: { Accept: 'application/json' },
-    })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (cancelled || !data) return;
-        if (data.calibration) {
-          setSrCalibration((prev) => ({
-            ...prev,
-            ...data.calibration,
-          }));
-        }
-        if (data.posterUrl) {
-          setActivePosterSrc(getMediaAssetUrl(data.posterUrl));
-        }
-        if (!shouldPreferLightweightStream() && data.is4kFileReady && data.videoUrl) {
-          setActiveVideoSrc(getMediaAssetUrl(data.videoUrl));
-        }
-      })
-      .catch(() => {
-        // Mantiene silenciosamente la calibración Super-Resolution local
-      });
-
-    return () => {
-      cancelled = true;
-    };
   }, []);
 
   // Pausar automáticamente el video cuando el hero sale del viewport para liberar decodificación GPU/CPU
@@ -338,38 +271,20 @@ export const CinematicScrollNarrative: React.FC<CinematicScrollNarrativeProps> =
     }
   };
 
-  // Clases de post-procesado óptico calibradas silenciosamente para el master film
-  const videoOpticalClass = isMobileDevice
-    ? 'contrast-[1.04] saturate-[1.05] brightness-[1.01] will-change-transform'
-    : 'contrast-[1.04] saturate-[1.05] brightness-[1.01] [filter:url(#caroni-cinema-sharpen)_contrast(1.03)_saturate(1.04)] will-change-transform';
-
   return (
     <section ref={sectionRef} id="obra" className="relative w-full bg-[#070706] text-[#FAF8F5]">
       {/* Encabezado principal solo para lectores de pantalla y buscadores: no altera el diseño */}
       <h1 className="sr-only">{intl.formatMessage({ id: 'hero.srOnlyTitle' })}</h1>
 
-      {/* Filtro SVG de convolución óptica calibrado dinámicamente por el servicio IA Super-Resolution del servidor */}
-      <svg className="sr-only pointer-events-none" width="0" height="0" aria-hidden="true">
-        <defs>
-          <filter id="caroni-cinema-sharpen" colorInterpolationFilters="sRGB">
-            <feConvolveMatrix
-              order="3 3"
-              preserveAlpha="true"
-              kernelMatrix={srCalibration.svgKernelMatrix}
-            />
-          </filter>
-        </defs>
-      </svg>
-
       {/* ========================================================================= */}
-      {/* HERO CINEMÁTICO — ADAPTATIVO RESPONSIVE (MÓVIL 62dvh · DESKTOP 16:9 MAX 100dvh) */}
+      {/* HERO CINEMÁTICO — ANCHO TOTAL DE BORDE A BORDE · PROPORCIÓN 16:9 NATURAL */}
       {/* ========================================================================= */}
-      <div className="relative w-full h-[64dvh] sm:h-[72dvh] md:h-auto md:aspect-video max-h-[100dvh] bg-[#070706] overflow-hidden select-none">
-        {/* Master Film adaptativo (540p faststart para redes lentas/móvil · 1080p/4K para fibra/escritorio) */}
+      <div className="relative w-full aspect-video bg-[#070706] overflow-hidden select-none">
+        {/* Master Film 1080p HD con aceleración GPU nativa (sin filtros SVG que degraden el códec) */}
         <video
           ref={videoRef}
           src={activeVideoSrc}
-          poster={activePosterSrc}
+          poster={MASTER_FILM_POSTER}
           autoPlay={!prefersReducedMotion}
           loop
           muted={!isAudioActive}
@@ -384,7 +299,7 @@ export const CinematicScrollNarrative: React.FC<CinematicScrollNarrativeProps> =
               setActiveVideoSrc(MASTER_FILM_SRC);
             }
           }}
-          className={`w-full h-full object-cover object-center block transform-gpu transition-[filter] duration-500 ${videoOpticalClass}`}
+          className="w-full h-full object-cover object-center block"
         />
 
         {/* Sutil viñeta inferior para fundir de forma elegante con la sección siguiente */}

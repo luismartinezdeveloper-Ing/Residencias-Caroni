@@ -19,8 +19,8 @@ export default defineConfig(() => {
       },
     },
     build: {
-      // server.ts sirve public/ directamente en producción; evita duplicar ~50 MB de medios dentro de dist/
-      copyPublicDir: process.env.COPY_PUBLIC_DIR === 'true',
+      // server.ts sirve public/ directamente en Cloud Run; en Vercel (VERCEL=1) se copia public/ dentro de dist/
+      copyPublicDir: process.env.COPY_PUBLIC_DIR === 'true' || process.env.VERCEL === '1',
       sourcemap: false,
       rollupOptions: {
         output: {

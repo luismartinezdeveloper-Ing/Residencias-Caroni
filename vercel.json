@@ -21,11 +21,28 @@
       "destination": "/api/verify-code"
     },
     {
-      "source": "/((?!api/|videos/|imagen/|planos/|decoders/|models/|renders/|assets/|favicon.ico|icon.svg|manifest.webmanifest).*)",
+      "source": "/((?!api/|videos/|imagen/|planos/|decoders/|models/|renders/|assets/|sw.js|favicon.ico|icon.svg|manifest.webmanifest).*)",
       "destination": "/index.html"
     }
   ],
   "headers": [
+    {
+      "source": "/videos/(.*)\\.mp4",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "video/mp4"
+        },
+        {
+          "key": "Accept-Ranges",
+          "value": "bytes"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
     {
       "source": "/videos/(.*)",
       "headers": [
