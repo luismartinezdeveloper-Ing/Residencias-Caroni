@@ -64,7 +64,6 @@ export {
   Shape,
   SphereGeometry,
   Texture,
-  TextureLoader,
   UnsignedByteType,
   Vector2,
   Vector3,

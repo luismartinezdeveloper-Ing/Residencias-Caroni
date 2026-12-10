@@ -5800,16 +5800,6 @@ export function createArchitecturalLightingRig(materials?: SceneMaterials | null
   fillLight.position.set(-34, 26, 30);
   lightsGroup.add(fillLight);
 
-  // Z1 · Rebote del suelo: luz suave que SUBE desde el terreno. Solo ilumina caras que miran hacia
-  // abajo (cara inferior del alero, fondo de losas de terraza), que en la realidad reciben la luz
-  // reflejada por el suelo y las fachadas; sin ella se veían negras. Sin sombras: costo mínimo.
-  const groundBounceLight = new THREE.DirectionalLight(0xD6CBB8, 0.85);
-  groundBounceLight.position.set(0, -40, 0);
-  groundBounceLight.target.position.set(0, 0, 0);
-  groundBounceLight.castShadow = false;
-  lightsGroup.add(groundBounceLight.target);
-  lightsGroup.add(groundBounceLight);
-
   // Luz rasante cálida de Hora Dorada (Atardecer en el oeste del valle de Caracas)
   const sunsetGrazingLight = new THREE.DirectionalLight(0xFF7B2E, 0.0);
   sunsetGrazingLight.position.set(-54, 14, 26);
@@ -5841,30 +5831,24 @@ export function createArchitecturalLightingRig(materials?: SceneMaterials | null
   const fillPosNight = new THREE.Vector3(-28, 22, 24);
 
   const colSunMorning = new THREE.Color(0xFFF9EE);
-  // Naranjas saturados viran a salmón con AgX: sol dorado suave + relleno frío = atardecer natural
-  const colSunGolden = new THREE.Color(0xFFC690);
+  const colSunGolden = new THREE.Color(0xFF9238);
   const colSunNight = new THREE.Color(0x5B78B2);
-  const colSunsetGrazing = new THREE.Color(0xFFB070);
+  const colSunsetGrazing = new THREE.Color(0xFF6E24);
 
   const colAmbMorning = new THREE.Color(0xFFFBF4);
-  const colAmbGolden = new THREE.Color(0xB8C0D4);
+  const colAmbGolden = new THREE.Color(0xF6CCA2);
   const colAmbNight = new THREE.Color(0x1E283B);
 
   const colHemiSkyMorning = new THREE.Color(0xB4D8FA);
   const colHemiGndMorning = new THREE.Color(0x8F8474);
-  // Atardecer: sol cálido rasante contra cielo azul crepuscular (contraste, no filtro sepia)
-  const colHemiSkyGolden = new THREE.Color(0x9AA8CC);
-  const colHemiGndGolden = new THREE.Color(0x6A5646);
+  const colHemiSkyGolden = new THREE.Color(0xFF9E52);
+  const colHemiGndGolden = new THREE.Color(0x4E3222);
   const colHemiSkyNight = new THREE.Color(0x1C2B48);
   const colHemiGndNight = new THREE.Color(0x14100C);
 
   const colFillMorning = new THREE.Color(0xC6DEF6);
   const colFillGolden = new THREE.Color(0x788CC4);
   const colFillNight = new THREE.Color(0x3A5078);
-
-  const colBounceMorning = new THREE.Color(0xD6CBB8);
-  const colBounceGolden = new THREE.Color(0xD9B48E);
-  const colBounceNight = new THREE.Color(0x2A3245);
 
   const updateLightingMode = (mode: SolarTimeMode, immediate: boolean = false) => {
     targetSolarMode = mode;
@@ -5900,9 +5884,6 @@ export function createArchitecturalLightingRig(materials?: SceneMaterials | null
       fillLight.color.lerp(colFillMorning, t);
       fillLight.intensity = THREE.MathUtils.lerp(fillLight.intensity, 0.48, t);
 
-      groundBounceLight.color.lerp(colBounceMorning, t);
-      groundBounceLight.intensity = THREE.MathUtils.lerp(groundBounceLight.intensity, 0.85, t);
-
       warmFacadeGlow.intensity = THREE.MathUtils.lerp(warmFacadeGlow.intensity, 0.0, t);
       poolUnderwaterLight.intensity = THREE.MathUtils.lerp(poolUnderwaterLight.intensity, 0.0, t);
     } else if (mode === 'golden') {
@@ -5912,21 +5893,18 @@ export function createArchitecturalLightingRig(materials?: SceneMaterials | null
       sunLight.shadow.radius = THREE.MathUtils.lerp(sunLight.shadow.radius, 2.6, t);
 
       sunsetGrazingLight.color.lerp(colSunsetGrazing, t);
-      sunsetGrazingLight.intensity = THREE.MathUtils.lerp(sunsetGrazingLight.intensity, 0.3, t);
+      sunsetGrazingLight.intensity = THREE.MathUtils.lerp(sunsetGrazingLight.intensity, 0.85, t);
 
       ambientLight.color.lerp(colAmbGolden, t);
       ambientLight.intensity = THREE.MathUtils.lerp(ambientLight.intensity, 0.34, t);
 
       hemiLight.color.lerp(colHemiSkyGolden, t);
       hemiLight.groundColor.lerp(colHemiGndGolden, t);
-      hemiLight.intensity = THREE.MathUtils.lerp(hemiLight.intensity, 0.8, t);
+      hemiLight.intensity = THREE.MathUtils.lerp(hemiLight.intensity, 0.42, t);
 
       fillLight.position.lerp(fillPosGolden, t);
       fillLight.color.lerp(colFillGolden, t);
       fillLight.intensity = THREE.MathUtils.lerp(fillLight.intensity, 0.38, t);
-
-      groundBounceLight.color.lerp(colBounceGolden, t);
-      groundBounceLight.intensity = THREE.MathUtils.lerp(groundBounceLight.intensity, 0.6, t);
 
       warmFacadeGlow.intensity = THREE.MathUtils.lerp(warmFacadeGlow.intensity, 3.1, t);
       poolUnderwaterLight.intensity = THREE.MathUtils.lerp(poolUnderwaterLight.intensity, 2.4, t);
@@ -5948,9 +5926,6 @@ export function createArchitecturalLightingRig(materials?: SceneMaterials | null
       fillLight.position.lerp(fillPosNight, t);
       fillLight.color.lerp(colFillNight, t);
       fillLight.intensity = THREE.MathUtils.lerp(fillLight.intensity, 0.46, t);
-
-      groundBounceLight.color.lerp(colBounceNight, t);
-      groundBounceLight.intensity = THREE.MathUtils.lerp(groundBounceLight.intensity, 0.15, t);
 
       warmFacadeGlow.intensity = THREE.MathUtils.lerp(warmFacadeGlow.intensity, 5.6, t);
       poolUnderwaterLight.intensity = THREE.MathUtils.lerp(poolUnderwaterLight.intensity, 5.0, t);

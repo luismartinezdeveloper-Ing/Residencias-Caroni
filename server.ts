@@ -2,11 +2,10 @@ import express from "express";
 import http from "http";
 import path from "path";
 import dotenv from "dotenv";
-import { createServer as createViteServer } from "vite";
 import { JsonFileLeadRepository } from "./src/services/leadRepository";
 import { startLeadSyncWorker } from "./src/services/leadSyncWorker";
 import { authRouter } from "./server/routes/authRoutes";
-import { getJwtSecret } from "./server/security/auth";
+import { hasConfiguredJwtSecret, isProductionEnv } from "./server/security/auth";
 import { createLeadRouter } from "./server/routes/leadRoutes";
 import { chatRouter } from "./server/routes/chatRoutes";
 import { createHealthRouter } from "./server/routes/healthRoutes";
@@ -22,8 +21,8 @@ dotenv.config();
 async function startServer() {
   const app = express();
   const server = http.createServer(app);
-  // Fixed port 3000 required by development environment & container reverse proxy
-  const PORT = 3000;
+  // Respect Cloud Run PORT environment variable, defaulting to 3000 for AI Studio preview
+  const PORT = Number(process.env.PORT) || 3000;
 
   // Trust proxy for secure HTTPS detection in Cloud Run / Reverse Proxies
   app.set('trust proxy', 1);
@@ -48,12 +47,9 @@ async function startServer() {
   });
 
 
-  // Production security fail-fast: prevent running in production with insecure fallback secret
-  try {
-    getJwtSecret();
-  } catch {
-    console.error('[SECURITY CRITICAL] Servidor bloqueado: JWT_SECRET no configurado o inseguro en producción.');
-    process.exit(1);
+  // Non-fatal notice in production when using ephemeral in-memory JWT signing key
+  if (isProductionEnv() && !hasConfiguredJwtSecret()) {
+    console.warn('[SECURITY NOTICE] JWT_SECRET no configurado; usando clave efímera aleatoria en memoria para esta instancia.');
   }
 
   app.use(express.json({ limit: '64kb' }));
@@ -149,6 +145,7 @@ async function startServer() {
 
   // Vite middleware for development vs static serve for production
   if (process.env.NODE_ENV !== "production") {
+    const { createServer: createViteServer } = await import("vite");
     const vite = await createViteServer({
       server: { middlewareMode: true, hmr: false },
       appType: "spa",
@@ -168,6 +165,17 @@ async function startServer() {
         etag: true,
         setHeaders: (res, filePath) => {
           if (filePath.endsWith('index.html') || filePath.endsWith('sw.js')) {
+            res.setHeader('Cache-Control', 'no-cache');
+          }
+        },
+      })
+    );
+    // Servir archivos raíz de public/ (manifest, icon.svg, sw.js, favicon.ico) sin duplicarlos dentro de dist/
+    app.use(
+      express.static(publicDir, {
+        etag: true,
+        setHeaders: (res, filePath) => {
+          if (filePath.endsWith('sw.js')) {
             res.setHeader('Cache-Control', 'no-cache');
           }
         },

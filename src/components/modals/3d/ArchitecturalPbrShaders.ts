@@ -322,12 +322,11 @@ ${GLSL_WORLD_NOISE_LIB}
   envRefl += uSkyHorizon * horizonGlint;
 
   // Tinte Low-E verdoso-plata arquitectónico mezclado con reflexión Fresnel
-  // El reflejo real lo aporta el cielo HDRI (IBL + clearcoat); el degradado solo matiza el tinte
   float reflStrength = mix(0.45, 0.92, fresnel);
-  diffuseColor.rgb = mix(diffuseColor.rgb, envRefl, reflStrength * 0.32);
+  diffuseColor.rgb = mix(diffuseColor.rgb, envRefl, reflStrength * 0.78);
 
   // Aumento físico de opacidad aparente al mirar el cristal en ángulo rasante
-  diffuseColor.a = clamp(mix(diffuseColor.a, min(0.94, diffuseColor.a + 0.36), fresnel), 0.36, 0.95);
+  diffuseColor.a = clamp(mix(diffuseColor.a, min(0.92, diffuseColor.a + 0.44), fresnel), 0.22, 0.94);
 }
 `
       );
@@ -344,7 +343,7 @@ ${GLSL_WORLD_NOISE_LIB}
   // Reflexión especular viva del cielo sobre el cristal
   vec3 R = reflect(-V, N);
   vec3 skyReflect = mix(uSkyHorizon, uSkyZenith, smoothstep(-0.05, 0.55, R.y));
-  totalEmissiveRadiance += skyReflect * fresnel * (0.07 + uIsCurtainWall * 0.04);
+  totalEmissiveRadiance += skyReflect * fresnel * (0.24 + uIsCurtainWall * 0.10);
 
   // Calidez interior arquitectónica estratificada por entrepiso (~3.8 m) visible de frente
   if (uIsCurtainWall > 0.5) {
@@ -435,7 +434,7 @@ ${GLSL_WORLD_NOISE_LIB}
    * red de cáusticas orgánicas en espacio mundo y resplandor submarino al anochecer.
    */
   const applyPoolWaterShader = (material: THREE.MeshPhysicalMaterial): void => {
-    const cacheKey = 'caroni-pbr-pool-water-v2';
+    const cacheKey = 'caroni-pbr-pool-water-v1';
     if (material.userData?.caroniPbrShaderKey === cacheKey) return;
     material.userData = {
       ...(material.userData || {}),
@@ -483,16 +482,13 @@ ${GLSL_WORLD_NOISE_LIB}
   vec3 R = reflect(-V, N);
   vec3 skyReflect = mix(uSkyHorizon, uSkyZenith, smoothstep(-0.05, 0.65, R.y));
 
-  // Agua profunda de piscina de autor: turquesa oscuro con vetas de cáustica, sin celeste plano.
-  // El reflejo de cielo lo aporta el HDRI (IBL + clearcoat); el degradado solo entra en rasante.
-  // Albedo muy bajo: el sol del estudio (≈3× irradiancia) volvía celeste cualquier tinte medio
-  vec3 deepAqua = vec3(0.004, 0.045, 0.062);
-  vec3 brightAqua = vec3(0.014, 0.12, 0.15);
-  vec3 waterTint = mix(deepAqua, brightAqua, clamp(0.25 + causticNet * 0.75, 0.0, 1.0));
+  vec3 deepAqua = vec3(0.04, 0.44, 0.56);
+  vec3 brightAqua = vec3(0.16, 0.78, 0.88);
+  vec3 waterTint = mix(deepAqua, brightAqua, clamp(0.45 + causticNet * 0.65, 0.0, 1.0));
 
-  diffuseColor.rgb = mix(waterTint, skyReflect, clamp(fresnel * 0.45, 0.0, 0.5));
-  // Más cuerpo: el fondo de la piscina no está modelado, así que el agua debe leerse densa
-  diffuseColor.a = clamp(mix(0.78, 0.94, fresnel), 0.76, 0.95);
+  diffuseColor.rgb = mix(waterTint, skyReflect, clamp(fresnel * 0.78, 0.0, 0.82));
+  // Transparencia adaptativa: cristalina en picada (revela mosaico y escalones), reflectante en rasante
+  diffuseColor.a = clamp(mix(0.52, 0.86, fresnel), 0.48, 0.88);
 }
 `
       );
@@ -505,7 +501,7 @@ ${GLSL_WORLD_NOISE_LIB}
   float c2 = caroniFbm3(vCaroniWorldPos * vec3(1.85, 0.5, 1.85) + vec3(3.7, 0.0, 7.4));
   float causticSpark = pow(clamp(1.0 - abs(c1 - c2) * 4.0, 0.0, 1.0), 3.5);
   // Resplandor turquesa submarino sutil (se intensifica con las luminarias LED al atardecer y noche)
-  totalEmissiveRadiance += vec3(0.12, 0.72, 0.84) * (0.015 + causticSpark * 0.05 + uInteriorGlow * 0.34);
+  totalEmissiveRadiance += vec3(0.12, 0.72, 0.84) * (0.08 + causticSpark * 0.16 + uInteriorGlow * 0.34);
 }
 `
       );

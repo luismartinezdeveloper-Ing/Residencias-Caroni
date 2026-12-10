@@ -1,8 +1,14 @@
 import React, { useState } from 'react';
 import { useIntl } from 'react-intl';
+import { motion } from 'motion/react';
 import {
+  ArrowDown,
+  ArrowUp,
+  BookmarkCheck,
   Box,
   Building2,
+  Camera,
+  Check,
   ChevronLeft,
   ChevronRight,
   Focus,
@@ -16,6 +22,7 @@ import {
   Play,
   Plus,
   RotateCw,
+  Sparkles,
   Square,
   Sun,
   Sunrise,
@@ -26,6 +33,7 @@ import {
 import { UnitData } from '../../../types/brand';
 import { UNITS_DATA } from '../../../data/brandData';
 import { ArchitecturalElevation } from '../../ui/drawings/ArchitecturalElevation';
+import { FloorPlanSchema } from '../../ui/drawings/FloorPlanSchema';
 import type { SolarTimeMode } from './ArchitecturalScene';
 import type { ProgressiveLoadStageInfo } from './Progressive3DAssetPipeline';
 import { FacadeLoadingBackdrop } from './FacadeLoadingBackdrop';
@@ -38,19 +46,135 @@ import {
 import { StudioUnitInspectorCard } from './StudioUnitInspectorCard';
 import {
   LIQUID_GLASS_BTN_ACTIVE_BRONZE,
+  LIQUID_GLASS_BTN_ACTIVE_INK,
   LIQUID_GLASS_BTN_INACTIVE,
   LIQUID_GLASS_BTN_SUBTLE_SURFACE,
   LIQUID_GLASS_DIVIDER_H,
   LIQUID_GLASS_DOCK_SURFACE,
-  DARK_GLASS_BTN_ACTIVE,
-  DARK_GLASS_BTN_INACTIVE,
-  DARK_GLASS_DOCK,
 } from './liquidGlassTokens';
+
+interface Studio2DFloorPlanOverlayProps {
+  selectedUnit: UnitData;
+  onSelectUnit: (unit: UnitData) => void;
+  planType: 'Social' | 'Privada';
+  onChangePlanType: (plan: 'Social' | 'Privada') => void;
+}
+
+export const Studio2DFloorPlanOverlay: React.FC<Studio2DFloorPlanOverlayProps> = ({
+  selectedUnit,
+  onSelectUnit,
+  planType,
+  onChangePlanType,
+}) => {
+  const intl = useIntl();
+
+  return (
+    <motion.div
+      key="2d-view"
+      initial={{ opacity: 0, scale: 0.98 }}
+      animate={{ opacity: 1, scale: 1 }}
+      exit={{ opacity: 0, scale: 0.98 }}
+      transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
+      className="absolute inset-0 z-20 bg-[#FAF9F6] flex flex-col pt-[102px] sm:pt-[76px] pb-6 px-4 sm:px-10 lg:px-16 overflow-y-auto"
+    >
+      {/* Selector directo de las 8 residencias */}
+      <div className="max-w-4xl mx-auto w-full mb-4 z-30 pointer-events-auto">
+        <div className="text-center font-meta text-[10px] tracking-[0.18em] uppercase text-[#8C7452] mb-2">
+          {intl.formatMessage({ id: 'studio3d.floorplan.selectUnitLabel' })}
+        </div>
+        <div
+          role="group"
+          aria-label={intl.formatMessage({ id: 'studio3d.floorplan.selectUnitLabel' })}
+          className="flex flex-wrap items-center justify-center gap-1.5"
+        >
+          {UNITS_DATA.map((unit) => {
+            const isActive = unit.id === selectedUnit.id;
+            return (
+              <button
+                key={unit.id}
+                type="button"
+                onClick={() => {
+                  onSelectUnit(unit);
+                  onChangePlanType('Social');
+                }}
+                aria-pressed={isActive}
+                className={`font-meta text-[10px] px-3 py-1.5 rounded-full whitespace-nowrap transition-colors cursor-pointer min-h-[30px] border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8C7452] ${
+                  isActive
+                    ? 'bg-[#1B1813] text-[#FAF8F5] border-[#1B1813] font-semibold shadow-2xs'
+                    : 'bg-white text-[#1B1813] border-[#C9C4B5] hover:border-[#8C7452] hover:text-[#8C7452]'
+                }`}
+              >
+                {unit.name}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Selector de planta Social / Privada para unidades dúplex */}
+      <div className="flex justify-center mb-5 z-30 pointer-events-auto relative">
+        <div className="flex items-center border border-[#1B1813] bg-white p-1 rounded-full shadow-sm overflow-x-auto max-w-full">
+          {selectedUnit.typology !== 'Residencia' ? (
+            <>
+              <button
+                type="button"
+                onClick={() => onChangePlanType('Social')}
+                className={`font-meta text-[10px] px-3.5 sm:px-4.5 py-1.5 rounded-full whitespace-nowrap transition-colors cursor-pointer min-h-[30px] flex items-center justify-center ${
+                  planType === 'Social'
+                    ? 'bg-[#1B1813] text-[#EFEBE0] font-semibold shadow-2xs'
+                    : 'text-[#1B1813] hover:text-[#8C7452] hover:bg-[#FAF9F6]'
+                }`}
+              >
+                {intl.formatMessage({
+                  id:
+                    selectedUnit.typology === 'Jardín'
+                      ? 'studio3d.floorplan.jardinSocial'
+                      : 'studio3d.floorplan.phSocial',
+                })}
+              </button>
+              <button
+                type="button"
+                onClick={() => onChangePlanType('Privada')}
+                className={`font-meta text-[10px] px-3.5 sm:px-4.5 py-1.5 rounded-full whitespace-nowrap transition-colors cursor-pointer min-h-[30px] flex items-center justify-center ${
+                  planType === 'Privada'
+                    ? 'bg-[#1B1813] text-[#EFEBE0] font-semibold shadow-2xs'
+                    : 'text-[#1B1813] hover:text-[#8C7452] hover:bg-[#FAF9F6]'
+                }`}
+              >
+                {intl.formatMessage({
+                  id:
+                    selectedUnit.typology === 'Jardín'
+                      ? 'studio3d.floorplan.jardinPrivate'
+                      : 'studio3d.floorplan.phPrivate',
+                })}
+              </button>
+            </>
+          ) : (
+            <span className="font-meta text-[10px] px-3.5 sm:px-4.5 py-1.5 rounded-full whitespace-nowrap bg-[#1B1813] text-[#EFEBE0] font-semibold min-h-[30px] flex items-center justify-center">
+              {intl.formatMessage({ id: 'studio3d.floorplan.singleLevel' })}
+            </span>
+          )}
+        </div>
+      </div>
+
+      <div className="max-w-4xl mx-auto w-full flex-1 flex flex-col justify-center my-auto">
+        <FloorPlanSchema
+          typology={selectedUnit.typology as 'Jardín' | 'Residencia' | 'Mirador'}
+          orientation={selectedUnit.orientation as 'Norte' | 'Sur'}
+          planType={planType}
+        />
+      </div>
+    </motion.div>
+  );
+};
 
 interface Studio3DViewportOverlaysProps {
   mountRef: React.RefObject<HTMLDivElement | null>;
   tooltipRef: React.RefObject<HTMLDivElement | null>;
   compassRef: React.RefObject<SVGSVGElement | null>;
+  explodedCalloutRefs: React.RefObject<
+    Record<'pb' | 'p2' | 'p3' | 'mirador', HTMLButtonElement | null>
+  >;
   viewMode: StudioViewMode;
   hasWebGLError: boolean;
   onRetryWebGL: () => void;
@@ -63,6 +187,7 @@ interface Studio3DViewportOverlaysProps {
   onSelectUnit: (unit: UnitData) => void;
   onSelectUnitAndFocus: (unit: UnitData) => void;
   onToggleIsolateLevel: (unit: UnitData) => void;
+  onSwitchToFloorPlan: () => void;
   onRequestVisit?: (unit: UnitData) => void;
   cameraView: StudioCameraView;
   onSelectCameraPreset: (preset: StudioCameraView) => void;
@@ -92,6 +217,18 @@ interface Studio3DViewportOverlaysProps {
   onDismissGestureHint: () => void;
 }
 
+const FLOOR_OPTIONS: ReadonlyArray<{
+  id: StudioFloorFilter;
+  labelId: string;
+  detailId: string | null;
+}> = [
+  { id: 'ALL', labelId: 'studio3d.floors.all', detailId: null },
+  { id: 'PB', labelId: 'studio3d.floors.pb', detailId: 'studio3d.floors.twoLevels' },
+  { id: 'P2', labelId: 'studio3d.floors.p2', detailId: 'studio3d.floors.oneLevel' },
+  { id: 'P3', labelId: 'studio3d.floors.p3', detailId: 'studio3d.floors.oneLevel' },
+  { id: 'MIRADOR', labelId: 'studio3d.floors.mirador', detailId: 'studio3d.floors.twoLevels' },
+];
+
 const CAMERA_PRESETS: ReadonlyArray<{
   id: StudioCameraView;
   labelId: string;
@@ -108,19 +245,36 @@ const CAMERA_PRESETS: ReadonlyArray<{
 const SOLAR_MODES: ReadonlyArray<{
   id: SolarTimeMode;
   titleId: string;
-  shortId: string;
   icon: LucideIcon;
 }> = [
-  { id: 'morning', titleId: 'studio3d.solar.morning.title', shortId: 'studio3d.solar.morning.short', icon: Sun },
-  { id: 'golden', titleId: 'studio3d.solar.golden.title', shortId: 'studio3d.solar.golden.short', icon: Sunset },
-  { id: 'night', titleId: 'studio3d.solar.night.title', shortId: 'studio3d.solar.night.short', icon: Moon },
+  { id: 'morning', titleId: 'studio3d.solar.morning.title', icon: Sun },
+  { id: 'golden', titleId: 'studio3d.solar.golden.title', icon: Sparkles },
+  { id: 'night', titleId: 'studio3d.solar.night.title', icon: Moon },
 ];
 
+const HERO_GLASS_DOCK =
+  'bg-black/30 backdrop-blur-xl border border-white/18 shadow-[0_8px_24px_rgba(0,0,0,0.3)]';
+const HERO_GLASS_BTN_ACTIVE =
+  'bg-[#C9A86A] text-[#070706] border border-[#C9A86A] font-bold shadow-[0_4px_16px_rgba(201,168,106,0.28)]';
+const HERO_GLASS_BTN_INACTIVE =
+  'text-white/85 hover:text-white hover:bg-white/12 border border-transparent hover:border-white/20';
+
+const EXPLODED_CALLOUT_ITEMS: ReadonlyArray<{
+  levelKey: 'pb' | 'p2' | 'p3' | 'mirador';
+  floorFilter: Exclude<StudioFloorFilter, 'ALL'>;
+  labelId: string;
+}> = [
+  { levelKey: 'mirador', floorFilter: 'MIRADOR', labelId: 'studio3d.exploded.mirador' },
+  { levelKey: 'p3', floorFilter: 'P3', labelId: 'studio3d.exploded.p3' },
+  { levelKey: 'p2', floorFilter: 'P2', labelId: 'studio3d.exploded.p2' },
+  { levelKey: 'pb', floorFilter: 'PB', labelId: 'studio3d.exploded.pb' },
+];
 
 export const Studio3DViewportOverlays: React.FC<Studio3DViewportOverlaysProps> = ({
   mountRef,
   tooltipRef,
   compassRef,
+  explodedCalloutRefs,
   viewMode,
   hasWebGLError,
   onRetryWebGL,
@@ -133,6 +287,7 @@ export const Studio3DViewportOverlays: React.FC<Studio3DViewportOverlaysProps> =
   onSelectUnit,
   onSelectUnitAndFocus,
   onToggleIsolateLevel,
+  onSwitchToFloorPlan,
   onRequestVisit,
   cameraView,
   onSelectCameraPreset,
@@ -163,7 +318,8 @@ export const Studio3DViewportOverlays: React.FC<Studio3DViewportOverlaysProps> =
 }) => {
   const intl = useIntl();
   const [isHelpOpen, setIsHelpOpen] = useState<boolean>(false);
-  const is3DVisible = viewMode === 'assembled';
+  const [isBottomDockOpen, setIsBottomDockOpen] = useState<boolean>(false);
+  const is3DVisible = viewMode === 'assembled' || viewMode === 'exploded';
   const localeTag = intl.locale === 'en' ? 'en-US' : 'es-VE';
 
   const stageNum = Math.max(1, Math.min(5, progressiveStage.stageIndex));
@@ -213,6 +369,24 @@ export const Studio3DViewportOverlays: React.FC<Studio3DViewportOverlaysProps> =
             ref={mountRef}
             className="w-full h-full cursor-architectural-orbit relative overflow-hidden"
           />
+
+          {/* Etiquetas de estrato proyectadas en vista Por Niveles */}
+          {EXPLODED_CALLOUT_ITEMS.map(({ levelKey, floorFilter, labelId }) => (
+            <button
+              key={levelKey}
+              ref={(el) => {
+                if (explodedCalloutRefs.current) {
+                  explodedCalloutRefs.current[levelKey] = el;
+                }
+              }}
+              type="button"
+              onClick={() => onSelectFloorFilter(floorFilter)}
+              style={{ opacity: 0, pointerEvents: 'none', top: 0, left: 0 }}
+              className={`absolute z-20 rounded-full px-3.5 py-1.5 text-[11px] font-medium hover:bg-white transition-opacity duration-200 whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8C7452] ${LIQUID_GLASS_DOCK_SURFACE}`}
+            >
+              {intl.formatMessage({ id: labelId })}
+            </button>
+          ))}
 
           <p className="hidden sm:block absolute left-3 bottom-2 z-10 pointer-events-none select-none font-mono text-[10px] text-[#EFEBE0]/80 [text-shadow:0_1px_2px_rgba(0,0,0,0.65)]">
             {intl.formatMessage({ id: 'studio3d.attribution' })}
@@ -271,14 +445,10 @@ export const Studio3DViewportOverlays: React.FC<Studio3DViewportOverlaysProps> =
         </div>
       )}
 
-      {/*
-        Ficha única de la residencia: identidad, cifras, selector de las 8 residencias y acciones.
-        Escritorio: columna superior izquierda. Móvil: panel deslizable sobre la barra inferior.
-        (El antiguo panel "Estratos" repetía los niveles del selector; aislar/ver edificio vive en la ficha.)
-      */}
+      {/* Columna izquierda combinada: Ficha Activa + Selector 8 Residencias + Estratos (sin colisión vertical) */}
       <div
-        className={`absolute z-40 sm:z-30 pointer-events-none inset-x-3 bottom-[68px] sm:inset-x-auto sm:bottom-auto sm:left-5 sm:top-[68px] max-h-[58%] sm:max-h-[calc(100%-9rem)] overflow-y-auto no-scrollbar transition-[opacity,translate] duration-300 ${
-          is3DVisible ? 'opacity-100 translate-y-0 sm:translate-x-0' : 'opacity-0 translate-y-6 sm:translate-y-0 sm:-translate-x-6'
+        className={`absolute left-3 top-[98px] sm:left-5 sm:top-[68px] z-30 pointer-events-none flex flex-col gap-2 max-h-[calc(100%-10.5rem)] sm:max-h-[calc(100%-8.5rem)] overflow-y-auto no-scrollbar transition-[opacity,translate] duration-300 ${
+          is3DVisible ? 'opacity-100 translate-x-0' : 'opacity-0 -translate-x-6'
         }`}
       >
         <div className={is3DVisible ? 'pointer-events-auto' : 'pointer-events-none'}>
@@ -287,9 +457,50 @@ export const Studio3DViewportOverlays: React.FC<Studio3DViewportOverlaysProps> =
             activeFloorFilter={activeFloorFilter}
             onSelectUnitAndFocus={onSelectUnitAndFocus}
             onToggleIsolateLevel={onToggleIsolateLevel}
+            onSwitchToFloorPlan={onSwitchToFloorPlan}
             onRequestVisit={onRequestVisit}
           />
         </div>
+
+        <nav
+          aria-label={intl.formatMessage({ id: 'studio3d.floors.aria' })}
+          className={is3DVisible ? 'pointer-events-auto' : 'pointer-events-none'}
+        >
+          <div className={`w-[144px] sm:w-[176px] rounded-2xl sm:rounded-3xl p-1.5 ${LIQUID_GLASS_DOCK_SURFACE}`}>
+            <h3 className="px-2.5 pt-1 pb-1.5 font-mono text-[10px] tracking-[0.16em] uppercase font-semibold text-[#75603F] leading-none">
+              {intl.formatMessage({ id: 'studio3d.floors.title' })}
+            </h3>
+            <div className={`${LIQUID_GLASS_DIVIDER_H} mb-1`} aria-hidden="true" />
+            <ul className="flex flex-col gap-0.5">
+              {FLOOR_OPTIONS.map((f) => {
+                const isActive = activeFloorFilter === f.id;
+                return (
+                  <li key={f.id}>
+                    <button
+                      type="button"
+                      onClick={() => onSelectFloorFilter(f.id)}
+                      aria-pressed={isActive}
+                      className={`w-full h-8 sm:h-9 px-2.5 rounded-full flex items-center justify-between gap-2 text-left text-[11px] sm:text-[11.5px] cursor-pointer transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8C7452] ${
+                        isActive ? LIQUID_GLASS_BTN_ACTIVE_INK : LIQUID_GLASS_BTN_INACTIVE
+                      }`}
+                    >
+                      <span className="truncate">{intl.formatMessage({ id: f.labelId })}</span>
+                      {f.detailId && (
+                        <span
+                          className={`hidden sm:inline font-mono text-[9.5px] shrink-0 ${
+                            isActive ? 'text-[#FAF9F6]/70' : 'text-[#5A554A]/80'
+                          }`}
+                        >
+                          {intl.formatMessage({ id: f.detailId })}
+                        </span>
+                      )}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        </nav>
       </div>
 
       {/* Tarjeta flotante de Recorrido Guiado Arquitectónico */}
@@ -467,8 +678,32 @@ export const Studio3DViewportOverlays: React.FC<Studio3DViewportOverlaysProps> =
               spin: isRotating,
               onClick: onToggleRotating,
             },
-            // Desplazar y cambiar altura siguen disponibles con arrastre derecho y teclado (guía rápida):
-            // el riel muestra sólo lo que un comprador necesita.
+            {
+              label: intl.formatMessage({
+                id:
+                  interactionTool === 'pan'
+                    ? 'studio3d.controls.orbitMode'
+                    : 'studio3d.controls.panMode',
+              }),
+              icon: Hand,
+              active: interactionTool === 'pan',
+              spin: false,
+              onClick: onToggleInteractionTool,
+            },
+            {
+              label: intl.formatMessage({ id: 'studio3d.controls.upFloor' }),
+              icon: ArrowUp,
+              active: false,
+              spin: false,
+              onClick: () => onShiftPivotHeight(3.2),
+            },
+            {
+              label: intl.formatMessage({ id: 'studio3d.controls.downFloor' }),
+              icon: ArrowDown,
+              active: false,
+              spin: false,
+              onClick: () => onShiftPivotHeight(-3.2),
+            },
             {
               label: intl.formatMessage({ id: 'studio3d.controls.helpToggle' }),
               icon: HelpCircle,
@@ -497,18 +732,22 @@ export const Studio3DViewportOverlays: React.FC<Studio3DViewportOverlaysProps> =
           ))}
         </div>
 
-        {/* Asesor en el riel solo en móvil: abajo no cabe junto a la barra y la ficha */}
-        <button
-          type="button"
-          onClick={onOpenChat}
-          aria-label={intl.formatMessage({ id: 'studio3d.advisor.title' })}
-          title={intl.formatMessage({ id: 'studio3d.advisor.title' })}
-          className={`sm:hidden w-10 h-10 grid place-items-center rounded-full cursor-pointer transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8C7452] ${LIQUID_GLASS_BTN_ACTIVE_BRONZE} ${
-            isChatOpen ? 'opacity-0 pointer-events-none' : ''
-          }`}
-        >
-          <MessageSquare className="w-4 h-4" aria-hidden="true" />
-        </button>
+        {import.meta.env.DEV && (
+          <div className="flex flex-col rounded-full bg-white/75 backdrop-blur-2xl border border-dashed border-red-500/50 p-1 shadow-md">
+            <button
+              type="button"
+              onClick={onToggleAvilaDebug}
+              aria-label="Resaltar la malla del Ávila (solo desarrollo)"
+              aria-pressed={isAvilaDebug}
+              title="Resaltar la malla del Ávila (solo desarrollo)"
+              className={`w-9 h-9 grid place-items-center rounded-full cursor-pointer transition-colors ${
+                isAvilaDebug ? 'bg-red-600 text-white' : 'text-red-600 hover:bg-white/80'
+              }`}
+            >
+              <Mountain className="w-4 h-4" />
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Pista descartable de primer uso */}
@@ -534,92 +773,155 @@ export const Studio3DViewportOverlays: React.FC<Studio3DViewportOverlaysProps> =
         </div>
       )}
 
-      {/*
-        Barra inferior siempre visible y con texto: lo más vistoso del estudio (encuadres y luz)
-        ya no se esconde tras un ícono. Escritorio: centrada en el área libre a la derecha de la
-        ficha. Móvil: ancho completo con desplazamiento horizontal.
-      */}
+      {/* Barra inferior desplegable solo iconos (mismo diseño transparente tipo Hero) */}
       <div
-        className={`absolute inset-x-3 bottom-3 sm:bottom-6 sm:left-5 sm:right-[150px] lg:left-[320px] z-30 pointer-events-none flex justify-center transition-[opacity,translate] duration-300 ${
+        className={`absolute left-3 right-[124px] sm:left-5 sm:right-[172px] bottom-4 sm:bottom-6 z-30 pointer-events-none flex transition-[opacity,translate] duration-300 ${
           is3DVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'
         }`}
       >
-        <nav
-          aria-label={intl.formatMessage({ id: 'studio3d.presets.aria' })}
-          className={`maps3d-scenes rounded-full p-1 max-w-full flex items-center gap-1 overflow-x-auto no-scrollbar ${DARK_GLASS_DOCK} ${
+        <div
+          className={`rounded-full p-1 max-w-full flex items-center transition-all duration-300 ${HERO_GLASS_DOCK} ${
             is3DVisible ? 'pointer-events-auto' : 'pointer-events-none'
           }`}
         >
           <button
             type="button"
-            onClick={onToggleTour}
-            aria-pressed={isTourActive}
-            className={`shrink-0 h-9 pl-3 pr-3.5 rounded-full flex items-center gap-1.5 text-[12px] cursor-pointer transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E6D3AE] ${
-              isTourActive ? DARK_GLASS_BTN_ACTIVE : `${DARK_GLASS_BTN_INACTIVE} text-[#E6D3AE]`
+            onClick={() => setIsBottomDockOpen((prev) => !prev)}
+            aria-expanded={isBottomDockOpen}
+            aria-controls="studio3d-camera-dock-nav"
+            aria-label={intl.formatMessage({ id: 'studio3d.presets.aria' })}
+            title={intl.formatMessage({ id: 'studio3d.presets.aria' })}
+            className={`shrink-0 w-9 h-9 grid place-items-center rounded-full cursor-pointer transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9A86A] ${
+              isBottomDockOpen
+                ? HERO_GLASS_BTN_ACTIVE
+                : 'text-[#C9A86A] hover:text-white hover:bg-white/12 border border-transparent hover:border-white/20'
             }`}
           >
-            {isTourActive ? (
-              <Square className="w-3 h-3 fill-current" aria-hidden="true" />
+            {isBottomDockOpen ? (
+              <ChevronLeft className="w-4 h-4" aria-hidden="true" />
             ) : (
-              <Play className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
+              <Camera className="w-4 h-4" aria-hidden="true" />
             )}
-            <span className="whitespace-nowrap">
-              {intl.formatMessage({ id: isTourActive ? 'studio3d.tour.stop' : 'studio3d.tour.start' })}
-            </span>
           </button>
 
-          <span className="shrink-0 w-px h-5 bg-white/15 mx-0.5" aria-hidden="true" />
-          <span className="shrink-0 pl-1.5 pr-0.5 font-meta text-[9.5px] text-[#FAF9F6]/45" aria-hidden="true">
-            {intl.formatMessage({ id: 'studio3d.dock.view' })}
-          </span>
+          <nav
+            id="studio3d-camera-dock-nav"
+            aria-label={intl.formatMessage({ id: 'studio3d.presets.aria' })}
+            className={`flex items-center gap-1 min-w-0 transition-all duration-300 ${
+              isBottomDockOpen
+                ? 'maps3d-scenes max-w-[calc(100vw-11.5rem)] opacity-100 overflow-x-auto no-scrollbar pl-1.5 pr-0.5'
+                : 'max-w-0 opacity-0 overflow-hidden pointer-events-none p-0'
+            }`}
+          >
+            <button
+              type="button"
+              onClick={onToggleTour}
+              aria-pressed={isTourActive}
+              aria-label={intl.formatMessage({
+                id: isTourActive ? 'studio3d.tour.stop' : 'studio3d.tour.start',
+              })}
+              title={intl.formatMessage({
+                id: isTourActive ? 'studio3d.tour.stop' : 'studio3d.tour.start',
+              })}
+              tabIndex={isBottomDockOpen ? 0 : -1}
+              className={`shrink-0 w-9 h-9 grid place-items-center rounded-full cursor-pointer transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9A86A] ${
+                isTourActive
+                  ? HERO_GLASS_BTN_ACTIVE
+                  : 'text-[#C9A86A] hover:text-white hover:bg-white/12 border border-transparent hover:border-white/20'
+              }`}
+            >
+              {isTourActive ? (
+                <Square className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
+              ) : (
+                <Play className="w-4 h-4 fill-current" aria-hidden="true" />
+              )}
+            </button>
 
-          {CAMERA_PRESETS.map((cam) => {
-            const isActive = cameraView === cam.id && !isRotating && !isTourActive;
-            return (
-              <button
-                key={cam.id}
-                type="button"
-                onClick={() => onSelectCameraPreset(cam.id)}
-                aria-pressed={isActive}
-                className={`shrink-0 h-9 px-3 rounded-full text-[12px] whitespace-nowrap cursor-pointer transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E6D3AE] ${
-                  isActive ? DARK_GLASS_BTN_ACTIVE : DARK_GLASS_BTN_INACTIVE
-                }`}
-              >
-                {intl.formatMessage({ id: cam.labelId })}
-              </button>
-            );
-          })}
+            <span className="shrink-0 w-[1px] h-5 bg-white/18 mx-0.5" aria-hidden="true" />
 
-          <span className="shrink-0 w-px h-5 bg-white/15 mx-0.5" aria-hidden="true" />
-          <span className="shrink-0 pl-1.5 pr-0.5 font-meta text-[9.5px] text-[#FAF9F6]/45" aria-hidden="true">
-            {intl.formatMessage({ id: 'studio3d.dock.light' })}
-          </span>
+            {CAMERA_PRESETS.map((cam) => {
+              const Icon = cam.icon;
+              const isActive = cameraView === cam.id && !isRotating && !isTourActive;
+              const label = intl.formatMessage({ id: cam.labelId });
+              return (
+                <button
+                  key={cam.id}
+                  type="button"
+                  onClick={() => onSelectCameraPreset(cam.id)}
+                  aria-pressed={isActive}
+                  aria-label={label}
+                  title={label}
+                  tabIndex={isBottomDockOpen ? 0 : -1}
+                  className={`shrink-0 w-9 h-9 grid place-items-center rounded-full cursor-pointer transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9A86A] ${
+                    isActive ? HERO_GLASS_BTN_ACTIVE : HERO_GLASS_BTN_INACTIVE
+                  }`}
+                >
+                  <Icon className="w-4 h-4" aria-hidden="true" />
+                </button>
+              );
+            })}
 
-          {SOLAR_MODES.map((mode) => {
-            const SolarIcon = mode.icon;
-            const isActive = solarTimeMode === mode.id;
-            return (
-              <button
-                key={mode.id}
-                type="button"
-                onClick={() => onSelectSolarMode(mode.id)}
-                aria-pressed={isActive}
-                title={intl.formatMessage({ id: mode.titleId })}
-                className={`shrink-0 h-9 pl-2.5 pr-3 rounded-full flex items-center gap-1.5 text-[12px] whitespace-nowrap cursor-pointer transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E6D3AE] ${
-                  isActive ? DARK_GLASS_BTN_ACTIVE : DARK_GLASS_BTN_INACTIVE
-                }`}
-              >
-                <SolarIcon className="w-3.5 h-3.5" aria-hidden="true" />
-                {intl.formatMessage({ id: mode.shortId })}
-              </button>
-            );
-          })}
-        </nav>
+            <span className="shrink-0 w-[1px] h-5 bg-white/18 mx-0.5" aria-hidden="true" />
+
+            {SOLAR_MODES.map((mode) => {
+              const SolarIcon = mode.icon;
+              const isActive = solarTimeMode === mode.id;
+              const label = intl.formatMessage({ id: mode.titleId });
+              return (
+                <button
+                  key={mode.id}
+                  type="button"
+                  onClick={() => onSelectSolarMode(mode.id)}
+                  aria-pressed={isActive}
+                  aria-label={label}
+                  title={label}
+                  tabIndex={isBottomDockOpen ? 0 : -1}
+                  className={`shrink-0 w-9 h-9 grid place-items-center rounded-full cursor-pointer transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9A86A] ${
+                    isActive
+                      ? HERO_GLASS_BTN_ACTIVE
+                      : 'text-[#C9A86A] hover:text-white hover:bg-white/12 border border-transparent hover:border-white/20'
+                  }`}
+                >
+                  <SolarIcon className="w-4 h-4" aria-hidden="true" />
+                </button>
+              );
+            })}
+
+            <span className="shrink-0 w-[1px] h-5 bg-white/18 mx-0.5" aria-hidden="true" />
+
+            <button
+              type="button"
+              onClick={onPersistWorkspace}
+              aria-label={
+                saveToastVisible
+                  ? `${intl.formatMessage({ id: 'studio3d.save.saved' })}${lastSavedLabel ? ` · ${lastSavedLabel}` : ''}`
+                  : intl.formatMessage({ id: 'studio3d.save.title' })
+              }
+              title={
+                saveToastVisible
+                  ? `${intl.formatMessage({ id: 'studio3d.save.saved' })}${lastSavedLabel ? ` · ${lastSavedLabel}` : ''}`
+                  : intl.formatMessage({ id: 'studio3d.save.title' })
+              }
+              tabIndex={isBottomDockOpen ? 0 : -1}
+              className={`shrink-0 w-9 h-9 grid place-items-center rounded-full cursor-pointer transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9A86A] ${
+                saveToastVisible
+                  ? 'bg-emerald-600/90 text-white border border-emerald-400 shadow-[0_4px_16px_rgba(5,150,105,0.35)]'
+                  : 'text-[#C9A86A] hover:text-white hover:bg-white/12 border border-transparent hover:border-white/20'
+              }`}
+            >
+              {saveToastVisible ? (
+                <Check className="w-4 h-4" aria-hidden="true" />
+              ) : (
+                <BookmarkCheck className="w-4 h-4" aria-hidden="true" />
+              )}
+            </button>
+          </nav>
+        </div>
       </div>
 
       {/* Asesor flotante (sin punto decorativo pulsante) */}
       <div
-        className={`hidden sm:block absolute bottom-6 right-4 z-40 pointer-events-auto transition-opacity duration-300 ${
+        className={`absolute bottom-4 right-3 sm:right-4 z-40 pointer-events-auto transition-opacity duration-300 ${
           !is3DVisible || isChatOpen ? 'opacity-0 pointer-events-none' : 'opacity-100'
         }`}
       >

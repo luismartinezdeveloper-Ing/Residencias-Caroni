@@ -8,12 +8,6 @@ import type {
   VoiceNavigationCommand,
 } from '../../../utils/voiceNavigationController';
 import type { StudioPrimaryViewMode, StudioViewMode } from './studioWorkspace';
-import {
-  DARK_GLASS_BTN_ACTIVE,
-  DARK_GLASS_BTN_INACTIVE,
-  DARK_GLASS_DOCK,
-  DARK_GLASS_ICON_BTN,
-} from './liquidGlassTokens';
 
 interface Studio3DHeaderProps {
   viewMode: StudioViewMode;
@@ -28,6 +22,7 @@ interface Studio3DHeaderProps {
   isFullscreen: boolean;
   onToggleFullscreen: () => void;
   onClose: () => void;
+  onlyMaps3D?: boolean;
 }
 
 const VIEW_TABS: ReadonlyArray<{
@@ -37,6 +32,8 @@ const VIEW_TABS: ReadonlyArray<{
   isMaps?: boolean;
 }> = [
   { id: 'assembled', labelId: 'studio3d.tab.assembled' },
+  { id: 'exploded', labelId: 'studio3d.tab.exploded' },
+  { id: 'floorplan', labelId: 'studio3d.tab.floorplan' },
   {
     id: 'maps3d',
     labelId: 'studio3d.tab.maps3d',
@@ -45,10 +42,14 @@ const VIEW_TABS: ReadonlyArray<{
   },
 ];
 
-const HERO_GLASS_DOCK = DARK_GLASS_DOCK;
-const HERO_GLASS_BTN_ACTIVE = DARK_GLASS_BTN_ACTIVE;
-const HERO_GLASS_BTN_INACTIVE = DARK_GLASS_BTN_INACTIVE;
-const HERO_GLASS_ICON_BTN = DARK_GLASS_ICON_BTN;
+const HERO_GLASS_DOCK =
+  'bg-black/30 backdrop-blur-xl border border-white/18 shadow-[0_8px_24px_rgba(0,0,0,0.3)]';
+const HERO_GLASS_BTN_ACTIVE =
+  'bg-[#C9A86A] text-[#070706] border border-[#C9A86A] font-bold shadow-[0_4px_16px_rgba(201,168,106,0.28)]';
+const HERO_GLASS_BTN_INACTIVE =
+  'text-white/85 hover:text-white hover:bg-white/12 border border-transparent hover:border-white/20';
+const HERO_GLASS_ICON_BTN =
+  'w-9 h-9 grid place-items-center rounded-full bg-black/30 hover:bg-black/50 backdrop-blur-xl border border-white/18 hover:border-[#C9A86A]/65 text-white/90 hover:text-white shadow-[0_8px_24px_rgba(0,0,0,0.3)] transition-all duration-200 cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9A86A]';
 
 export const Studio3DHeader: React.FC<Studio3DHeaderProps> = ({
   viewMode,
@@ -63,16 +64,23 @@ export const Studio3DHeader: React.FC<Studio3DHeaderProps> = ({
   isFullscreen,
   onToggleFullscreen,
   onClose,
+  onlyMaps3D = import.meta.env.PROD,
 }) => {
   const intl = useIntl();
-  const showAvilaDebug = viewMode === 'assembled';
+  const visibleTabs = onlyMaps3D ? VIEW_TABS.filter((tab) => tab.id === 'maps3d') : VIEW_TABS;
+  const showAvilaDebug = !onlyMaps3D && (viewMode === 'assembled' || viewMode === 'exploded');
+  const isFloorplan = !onlyMaps3D && viewMode === 'floorplan';
 
   return (
     <div
-      className="absolute top-0 inset-x-0 z-40 flex flex-wrap items-center justify-between px-3 sm:px-5 py-2 sm:py-2.5 gap-2 shrink-0 bg-gradient-to-b from-[#070706]/45 via-[#070706]/18 to-transparent backdrop-blur-md border-b border-white/10"
+      className={`absolute top-0 inset-x-0 z-40 flex flex-wrap items-center justify-between px-3 sm:px-5 py-2 sm:py-2.5 gap-2 shrink-0 transition-colors duration-300 ${
+        isFloorplan
+          ? 'bg-[#070706]/65 backdrop-blur-xl border-b border-white/15'
+          : 'bg-gradient-to-b from-[#070706]/45 via-[#070706]/18 to-transparent backdrop-blur-md border-b border-white/10'
+      }`}
     >
       <div className="flex items-center space-x-2.5 min-w-0">
-        <CaroniIsotype size={24} color="#E6D3AE" className="shrink-0 drop-shadow-sm" />
+        <CaroniIsotype size={24} color="#C9A86A" className="shrink-0 drop-shadow-sm" />
         <div className="min-w-0">
           <div className="font-display text-base sm:text-lg text-[#FAF9F6] leading-none truncate [text-shadow:0_1px_12px_rgba(0,0,0,0.55)]">
             {intl.formatMessage({ id: 'studio3d.header.title' })}
@@ -83,14 +91,14 @@ export const Studio3DHeader: React.FC<Studio3DHeaderProps> = ({
       <div
         className={`flex items-center p-1 rounded-full overflow-x-auto no-scrollbar max-w-full order-3 sm:order-2 shrink-0 gap-1 ${HERO_GLASS_DOCK}`}
       >
-        {VIEW_TABS.map((mode) => (
+        {visibleTabs.map((mode) => (
           <button
             key={mode.id}
             type="button"
             onClick={() => onSelectViewMode(mode.id)}
             title={mode.titleId ? intl.formatMessage({ id: mode.titleId }) : undefined}
             aria-pressed={viewMode === mode.id}
-            className={`font-meta text-[10.5px] px-3 sm:px-4 py-1.5 rounded-full whitespace-nowrap shrink-0 transition-all duration-200 cursor-pointer min-h-[32px] flex items-center justify-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8C7452] ${
+            className={`font-meta text-[10px] px-3 sm:px-3.5 py-1.5 rounded-full whitespace-nowrap shrink-0 transition-all duration-200 cursor-pointer min-h-[30px] flex items-center justify-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9A86A] ${
               viewMode === mode.id ? HERO_GLASS_BTN_ACTIVE : HERO_GLASS_BTN_INACTIVE
             }`}
           >
@@ -139,7 +147,7 @@ export const Studio3DHeader: React.FC<Studio3DHeaderProps> = ({
           })}
           className={
             isFullscreen
-              ? `w-9 h-9 grid place-items-center rounded-full cursor-pointer shrink-0 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E6D3AE] ${DARK_GLASS_BTN_ACTIVE}`
+              ? 'w-9 h-9 grid place-items-center rounded-full bg-[#C9A86A] text-[#070706] border border-[#C9A86A] shadow-[0_4px_16px_rgba(201,168,106,0.28)] cursor-pointer shrink-0 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9A86A]'
               : HERO_GLASS_ICON_BTN
           }
           title={intl.formatMessage({
@@ -149,7 +157,7 @@ export const Studio3DHeader: React.FC<Studio3DHeaderProps> = ({
           {isFullscreen ? (
             <Minimize2 className="w-4 h-4" aria-hidden="true" />
           ) : (
-            <Maximize2 className="w-4 h-4" aria-hidden="true" />
+            <Maximize2 className="w-4 h-4 text-[#C9A86A]" aria-hidden="true" />
           )}
         </button>
 
@@ -160,7 +168,7 @@ export const Studio3DHeader: React.FC<Studio3DHeaderProps> = ({
           title={intl.formatMessage({ id: 'studio3d.closeTitle' })}
           aria-label={intl.formatMessage({ id: 'studio3d.closeTitle' })}
         >
-          <X className="w-4 h-4" aria-hidden="true" />
+          <X className="w-4 h-4 text-[#C9A86A]" aria-hidden="true" />
         </button>
       </div>
     </div>

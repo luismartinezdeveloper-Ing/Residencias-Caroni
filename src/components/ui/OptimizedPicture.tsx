@@ -2,37 +2,33 @@ import React, { useEffect, useRef, useState } from 'react';
 import { getMediaAssetUrl } from '../../config/mediaConfig';
 
 export interface ModernImageSources {
-  avif: string;
   webp: string;
   fallback: string;
   hasModernVariants: boolean;
 }
 
 /**
- * Deriva las variantes AVIF y WebP conservando los parámetros de versión (?v=...)
+ * Deriva la variante WebP conservando los parámetros de versión (?v=...)
  * y aplicando la resolución de CDN configurada en mediaConfig.
  */
 export function getModernImageSources(src: string): ModernImageSources {
   if (!src) {
-    return { avif: '', webp: '', fallback: '', hasModernVariants: false };
+    return { webp: '', fallback: '', hasModernVariants: false };
   }
 
   const isRasterSiblingCandidate = /\.(jpe?g|png)(\?.*)?$/i.test(src);
   if (!isRasterSiblingCandidate || /^(blob:|data:)/i.test(src)) {
     const resolved = getMediaAssetUrl(src);
     return {
-      avif: resolved,
       webp: resolved,
       fallback: resolved,
       hasModernVariants: false,
     };
   }
 
-  const avifPath = src.replace(/\.(jpe?g|png)(\?.*)?$/i, '.avif$2');
   const webpPath = src.replace(/\.(jpe?g|png)(\?.*)?$/i, '.webp$2');
 
   return {
-    avif: getMediaAssetUrl(avifPath),
     webp: getMediaAssetUrl(webpPath),
     fallback: getMediaAssetUrl(src),
     hasModernVariants: true,
@@ -176,10 +172,7 @@ export const OptimizedPicture: React.FC<OptimizedPictureProps> = ({
   ) : (
     <picture className={pictureClassName}>
       {sources.hasModernVariants && !useFallbackOnly && (
-        <>
-          <source type="image/avif" srcSet={sources.avif} />
-          <source type="image/webp" srcSet={sources.webp} />
-        </>
+        <source type="image/webp" srcSet={sources.webp} />
       )}
       <img
         ref={assignImgRef}

@@ -4,28 +4,31 @@
  * nunca en el código fuente.
  */
 
-import { createHash, timingSafeEqual } from 'crypto';
+import { createHash, randomBytes, timingSafeEqual } from 'crypto';
 import { jwtVerify, type JWTPayload } from 'jose';
 
-const DEV_FALLBACK_SECRET = 'caroni_dev_jwt_secret_local_only';
+const EPHEMERAL_RUNTIME_SECRET = new Uint8Array(randomBytes(32));
 
 export function isProductionEnv(env: NodeJS.ProcessEnv = process.env): boolean {
   return env.VERCEL_ENV === 'production' || env.NODE_ENV === 'production';
 }
 
+export function hasConfiguredJwtSecret(env: NodeJS.ProcessEnv = process.env): boolean {
+  const secret = env.JWT_SECRET;
+  return Boolean(secret && secret.length >= 32 && !secret.includes('caroni_dev_jwt_secret'));
+}
+
 /**
- * En producción exige un JWT_SECRET de al menos 32 caracteres; en desarrollo usa
- * un secreto local para no bloquear el arranque.
+ * Usa JWT_SECRET (>= 32 caracteres) cuando está configurado en el entorno.
+ * Si no está definido, genera una clave efímera criptográfica de 256 bits en memoria
+ * para que el contenedor arranque sin secretos hardcodeados ni fallos de health check.
  */
 export function getJwtSecret(env: NodeJS.ProcessEnv = process.env): Uint8Array {
   const secret = env.JWT_SECRET;
   if (secret && secret.length >= 32 && !secret.includes('caroni_dev_jwt_secret')) {
     return new TextEncoder().encode(secret);
   }
-  if (isProductionEnv(env)) {
-    throw new Error('JWT_SECRET no configurado o inseguro (mínimo 32 caracteres).');
-  }
-  return new TextEncoder().encode(DEV_FALLBACK_SECRET);
+  return EPHEMERAL_RUNTIME_SECRET;
 }
 
 export function normalizeAccessCode(code: unknown): string {

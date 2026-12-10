@@ -26,8 +26,6 @@ import {
 } from './ArchitecturalScene';
 import {
   DEFAULT_ARCHITECTURAL_GLB_URL,
-  STUDIO_ARCHITECTURAL_AO_URL,
-  STUDIO_ARCHITECTURAL_GLB_URL,
   Progressive3DPipelineInstance,
 } from './Progressive3DAssetPipeline';
 import {
@@ -116,8 +114,6 @@ const UNIT_NODE_MAPPING: Record<
 interface PhotorealMaterialPool {
   glassMain: THREE.MeshPhysicalMaterial;
   glassBalcony: THREE.MeshPhysicalMaterial;
-  /** Z2/Z3 · ventanas de las fachadas laterales: vidrio oscuro reflectante, como en los renders. */
-  glassLateral: THREE.MeshPhysicalMaterial;
   poolWater: THREE.MeshPhysicalMaterial;
   wood: THREE.MeshStandardMaterial;
   metal: THREE.MeshStandardMaterial;
@@ -738,34 +734,14 @@ function createPhotorealMaterialPool(
   const pool: PhotorealMaterialPool = {
     glassMain: new THREE.MeshPhysicalMaterial({
       name: 'Caroni_Vidrio_Arquitectonico',
-      color: new THREE.Color(0x3f5560),
-      // Sin transmisión física: el vidrio se lee como fachada terminada (reflejo del cielo + tinte
-      // Low-E) y no como obra gris transparente. También ahorra el pase extra de transmisión.
-      transmission: 0,
-      opacity: 0.58,
+      color: new THREE.Color(0x6e8b98),
+      transmission: isLowPower ? 0 : 0.86,
+      opacity: isLowPower ? 0.4 : 0.34,
       transparent: true,
       roughness: 0.03,
-      metalness: 0.15,
+      metalness: 0.05,
       ior: 1.52,
-      thickness: 0,
-      specularIntensity: 1.0,
-      specularColor: new THREE.Color(0xf6fbff),
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.025,
-      envMapIntensity: isLowPower ? 1.35 : 1.55,
-      depthWrite: false,
-    }),
-    glassLateral: new THREE.MeshPhysicalMaterial({
-      name: 'Caroni_Vidrio_Ventana_Lateral',
-      // Transparente como los ventanales (decisión del cliente): se ve el interior de la residencia
-      color: new THREE.Color(0x3f5560),
-      transmission: 0,
-      opacity: 0.58,
-      transparent: true,
-      roughness: 0.03,
-      metalness: 0.15,
-      ior: 1.52,
-      thickness: 0,
+      thickness: isLowPower ? 0 : 0.45,
       specularIntensity: 1.0,
       specularColor: new THREE.Color(0xf6fbff),
       clearcoat: 1.0,
@@ -776,13 +752,13 @@ function createPhotorealMaterialPool(
     glassBalcony: new THREE.MeshPhysicalMaterial({
       name: 'Caroni_Vidrio_Barandas',
       color: new THREE.Color(0x88a4b2),
-      transmission: 0,
-      opacity: 0.4,
+      transmission: isLowPower ? 0 : 0.82,
+      opacity: isLowPower ? 0.34 : 0.28,
       transparent: true,
       roughness: 0.04,
       metalness: 0.04,
       ior: 1.52,
-      thickness: 0,
+      thickness: isLowPower ? 0 : 0.3,
       specularIntensity: 0.95,
       specularColor: new THREE.Color(0xffffff),
       clearcoat: 1.0,
@@ -792,20 +768,18 @@ function createPhotorealMaterialPool(
     }),
     poolWater: new THREE.MeshPhysicalMaterial({
       name: 'Caroni_Piscina_Agua',
-      color: new THREE.Color(0x0b5566),
+      color: new THREE.Color(0x16a4c2),
       bumpMap: waterBump,
-      bumpScale: 0.03,
-      // Sin transmisión: el vaso de la piscina no está modelado y el agua translúcida se veía
-      // como una lámina celeste. Agua densa + reflejo del cielo HDRI.
-      transmission: 0,
-      opacity: 0.9,
+      bumpScale: 0.022,
+      transmission: isLowPower ? 0 : 0.72,
+      opacity: 0.62,
       transparent: true,
       roughness: 0.035,
-      ior: 1.333, // reflectancia física del agua (F0 ≈ 2 %): espejo solo en ángulo rasante
-      // El cielo HDRI es muy luminoso: con más intensidad el agua vista desde arriba se volvía celeste
-      clearcoat: 0.3,
-      clearcoatRoughness: 0.04,
-      envMapIntensity: 0.4,
+      ior: 1.333,
+      reflectivity: 0.92,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.025,
+      envMapIntensity: 1.4,
       depthWrite: false,
     }),
     wood: new THREE.MeshStandardMaterial({
@@ -897,7 +871,6 @@ function createPhotorealMaterialPool(
   // Inyectar shaders PBR GLSL (vidrio reflejante Fresnel, agua con cáusticas, mármol/travertino y concreto obra limpia)
   pbrShaders.applyReflectiveGlassShader(pool.glassMain, 'curtainWall');
   pbrShaders.applyReflectiveGlassShader(pool.glassBalcony, 'balcony');
-  pbrShaders.applyReflectiveGlassShader(pool.glassLateral, 'curtainWall');
   pbrShaders.applyPoolWaterShader(pool.poolWater);
   pbrShaders.applyMarbleShader(pool.whiteFluted, 'travertine');
   pbrShaders.applyMarbleShader(pool.granite, 'granite');
@@ -939,19 +912,6 @@ function enhanceBakedPbrMaterial(
   if (mat.aoMap) {
     mat.aoMap.anisotropy = aniso;
     mat.aoMap.needsUpdate = true;
-  }
-
-  // GLB del estudio: acabados PBR reales (color + rugosidad + normal) y AO horneado en TEXCOORD_1.
-  // Se respetan tal cual: sin relieves ni vetas procedurales encima (duplicarían el detalle real).
-  // Los paneles de piedra clara de las fachadas laterales traen color + normal y rugosidad fija.
-  if (mat.normalMap && (mat.roughnessMap || name.includes('panel_piedra'))) {
-    if (mat.roughnessMap) mat.roughness = 1.0;
-    mat.metalness = 0.0;
-    mat.bumpMap = null;
-    mat.envMapIntensity = name.includes('cesped') ? 0.5 : 0.82;
-    if (mat.aoMap) mat.aoMapIntensity = 1.0;
-    mat.needsUpdate = true;
-    return mat;
   }
 
   if (name.includes('carbon') || name.includes('perfil')) {
@@ -1106,20 +1066,6 @@ function applyPooledPhotorealMaterial(
     mesh.castShadow = false;
     mesh.receiveShadow = false;
     return;
-  } else if (matName.includes('antracita')) {
-    // Franjas verticales opacas de las fachadas laterales (bandas antracita de los renders):
-    // mate y no metálicas. Va ANTES de la rama de vidrio: estas franjas viven en objetos
-    // "…_Vidrio_Barandas" y por el nombre del objeto recibían el vidrio azulado de baranda.
-    if (origMat instanceof THREE.MeshStandardMaterial && !enhancedBakedMaterials.has(origMat)) {
-      origMat.metalness = 0;
-      origMat.roughness = 0.62;
-      origMat.envMapIntensity = 0.35;
-      origMat.transparent = false;
-      origMat.opacity = 1;
-      origMat.needsUpdate = true;
-      enhancedBakedMaterials.add(origMat);
-    }
-    return;
   } else if (
     matName.includes('vidrio') ||
     matName.includes('glass') ||
@@ -1129,16 +1075,9 @@ function applyPooledPhotorealMaterial(
       (origMat as unknown as { transmission: number }).transmission > 0.1) ||
     origMat.transparent
   ) {
-    // El material manda sobre el nombre del objeto: las ventanas laterales viven en objetos
-    // "…_Vidrio_Barandas" pero el GLB del estudio ya las marca como Vidrio_Arquitectonico.
-    const isBalcony = matName.includes('arquitectonico')
-      ? false
-      : matName.includes('baranda') || objName.includes('baranda') || objName.includes('grupo#106');
-    assigned = matName.includes('ventana_lateral')
-      ? pool.glassLateral
-      : isBalcony
-        ? pool.glassBalcony
-        : pool.glassMain;
+    const isBalcony =
+      matName.includes('baranda') || objName.includes('baranda') || objName.includes('grupo#106');
+    assigned = isBalcony ? pool.glassBalcony : pool.glassMain;
     mesh.renderOrder = 20;
     mesh.castShadow = false;
     mesh.receiveShadow = true;
@@ -1264,60 +1203,6 @@ function addWarmInteriorLighting(
 }
 
 /**
- * Aplica el atlas de oclusión ambiental horneado (…_studio_ao.webp) a las mallas opacas del GLB
- * del estudio que traen segundo juego de UV. Vidrios y agua quedan fuera (son transparentes).
- * Si la imagen falla, el modelo se muestra igual, sin AO.
- */
-async function applyStudioAmbientOcclusion(root: THREE.Object3D, maxAnisotropy: number): Promise<void> {
-  let aoTex: THREE.Texture;
-  try {
-    aoTex = await new THREE.TextureLoader().loadAsync(STUDIO_ARCHITECTURAL_AO_URL);
-  } catch (err) {
-    console.warn('[3D-PIPELINE] Atlas AO no disponible:', err);
-    return;
-  }
-  aoTex.flipY = false;
-  aoTex.colorSpace = THREE.NoColorSpace;
-  aoTex.channel = 1;
-  aoTex.anisotropy = Math.max(1, Math.min(8, maxAnisotropy));
-  const done = new Set<THREE.Material>();
-  root.traverse((obj) => {
-    const mesh = obj as THREE.Mesh;
-    if (!mesh.isMesh || !mesh.geometry?.attributes?.uv1) return;
-    const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-    for (const m of mats) {
-      const std = m as THREE.MeshStandardMaterial;
-      if (!std || !std.isMeshStandardMaterial || std.transparent || done.has(std)) continue;
-      // caras hundidas por solape parcial (pipeline Blender): su zona tapada sale negra en el atlas
-      if (std.name.toLowerCase().endsWith('_sinao')) continue;
-      std.aoMap = aoTex;
-      std.aoMapIntensity = 1.0;
-      std.needsUpdate = true;
-      done.add(std);
-    }
-  });
-  // Mallas sin atlas AO (TEXCOORD_1) que comparten material con otras que sí lo tienen: sin uv1 el
-  // shader muestrea el atlas en (0,0) y la malla sale negra. Llevan una copia del material sin aoMap.
-  const noAoCopies = new Map<THREE.Material, THREE.Material>();
-  root.traverse((obj) => {
-    const mesh = obj as THREE.Mesh;
-    if (!mesh.isMesh || mesh.geometry?.attributes?.uv1) return;
-    const swap = (m: THREE.Material) => {
-      const std = m as THREE.MeshStandardMaterial;
-      if (!std?.isMeshStandardMaterial || std.aoMap !== aoTex) return m;
-      let copy = noAoCopies.get(std);
-      if (!copy) {
-        const c = std.clone();
-        c.aoMap = null;
-        noAoCopies.set(std, (copy = c));
-      }
-      return copy;
-    };
-    mesh.material = Array.isArray(mesh.material) ? mesh.material.map(swap) : swap(mesh.material);
-  });
-}
-
-/**
  * Carga e inicializa el modelo arquitectónico real de Residencias Caroní.
  * Solo construye el modelo procedural de respaldo si el GLB falla o no está disponible,
  * eliminando la generación innecesaria de geometrías y CanvasTextures en el flujo principal.
@@ -1345,21 +1230,7 @@ export async function loadArchitecturalBuilding(
   }
 
   try {
-    // El estudio carga su GLB de alta calidad (PBR 2K + AO horneado, WebP + Draco). Si no está
-    // disponible, usa el GLB básico compartido con Google Maps.
-    let gltf;
-    let usingStudioGlb = false;
-    if (options?.modelUrl) {
-      gltf = await assetPipeline.loadCompressedGLTF(modelUrl, options?.onProgress);
-    } else {
-      try {
-        gltf = await assetPipeline.loadCompressedGLTF(STUDIO_ARCHITECTURAL_GLB_URL, options?.onProgress);
-        usingStudioGlb = true;
-      } catch (studioErr) {
-        console.warn('[3D-PIPELINE] GLB del estudio no disponible, usando el GLB básico:', studioErr);
-        gltf = await assetPipeline.loadCompressedGLTF(modelUrl, options?.onProgress);
-      }
-    }
+    const gltf = await assetPipeline.loadCompressedGLTF(modelUrl, options?.onProgress);
     if (!gltf || !gltf.scene) {
       throw new Error('GLTF scene is empty');
     }
@@ -1539,16 +1410,11 @@ export async function loadArchitecturalBuilding(
     replacedMaterials.clear();
 
     // Añadir sombra de contacto y luces interiores consolidadas moduladas por hora solar
-    // Oclusión ambiental horneada en Blender (atlas único sobre TEXCOORD_1 del GLB del estudio)
-    if (usingStudioGlb) {
-      await applyStudioAmbientOcclusion(buildingRoot, maxAnisotropy);
-    }
-
     levelGroups.sotano.add(createBuildingContactShadowPlane());
     const interiorLights = addWarmInteriorLighting(levelGroups, isLowPower);
 
-    const colGlassMorning = new THREE.Color(0x3f5560);
-    const colGlassGolden = new THREE.Color(0x5a4a40);
+    const colGlassMorning = new THREE.Color(0x6e8b98);
+    const colGlassGolden = new THREE.Color(0x9a7862);
     const colGlassNight = new THREE.Color(0x283a4c);
 
     const syncPhotorealPoolWithSolar = (mode: SolarTimeMode, factor: number) => {

@@ -19,6 +19,9 @@ export default defineConfig(() => {
       },
     },
     build: {
+      // server.ts sirve public/ directamente en producción; evita duplicar ~50 MB de medios dentro de dist/
+      copyPublicDir: process.env.COPY_PUBLIC_DIR === 'true',
+      sourcemap: false,
       rollupOptions: {
         output: {
           manualChunks(id) {

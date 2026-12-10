@@ -45,7 +45,9 @@ function MainAppContent() {
   const [is3DModalOpen, setIs3DModalOpen] = useState<boolean>(false);
   const [isLeadGateOpen, setIsLeadGateOpen] = useState<boolean>(false);
   const [isVoiceAdvisorOpen, setIsVoiceAdvisorOpen] = useState<boolean>(false);
-  const [modalInitialViewMode, setModalInitialViewMode] = useState<'assembled' | 'maps3d'>('assembled');
+  const [modalInitialViewMode, setModalInitialViewMode] = useState<'assembled' | 'exploded' | 'floorplan' | 'maps3d'>(
+    import.meta.env.PROD ? 'maps3d' : 'assembled'
+  );
   const [isVideoEnded, setIsVideoEnded] = useState<boolean>(false);
   const [gmpQuotaExceeded, setGmpQuotaExceeded] = useState<boolean>(false);
   const lastTrackedSectionRef = useRef<NavSection>('obra');
@@ -70,8 +72,9 @@ function MainAppContent() {
     }
     hasPrefetched3DRef.current = true;
     void import('./components/modals/Architectural3DModal').catch(() => {});
+    void import('./components/modals/3d/GoogleMaps3DSiteView').catch(() => {});
     void import('./components/modals/3d/Progressive3DAssetPipeline')
-      .then((m) => m.prefetchArchitecturalModelBuffer(m.STUDIO_ARCHITECTURAL_GLB_URL))
+      .then((m) => m.prefetchArchitecturalModelBuffer())
       .catch(() => {
         hasPrefetched3DRef.current = false;
       });
@@ -93,22 +96,28 @@ function MainAppContent() {
     }
     const elem = document.getElementById(section);
     if (elem) {
-      const yOffset = -72; // Header offset
+      // Galería y Planimetría incluyen compensación superior interna para el header fijo
+      const headerHeight = document.querySelector('header')?.getBoundingClientRect().height || 64;
+      const yOffset = section === 'galeria' || section === 'elevacion' || section === 'obra' ? 0 : -headerHeight;
       const y = elem.getBoundingClientRect().top + window.pageYOffset + yOffset;
-      window.scrollTo({ top: y, behavior: 'smooth' });
+      window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
     }
   };
 
   // Lead Gate / 3D Access Funnel Trigger
   const handleOpen3DOrGate = (mode?: string | unknown) => {
     handlePrefetch3D();
-    const validModes: Array<'assembled' | 'maps3d'> = [
+    const validModes: Array<'assembled' | 'exploded' | 'floorplan' | 'maps3d'> = [
       'assembled',
+      'exploded',
+      'floorplan',
       'maps3d',
     ];
-    const safeMode = typeof mode === 'string' && (validModes as string[]).includes(mode)
-      ? (mode as 'assembled' | 'maps3d')
-      : 'assembled';
+    const safeMode: 'assembled' | 'exploded' | 'floorplan' | 'maps3d' = import.meta.env.PROD
+      ? 'maps3d'
+      : typeof mode === 'string' && (validModes as string[]).includes(mode)
+        ? (mode as 'assembled' | 'exploded' | 'floorplan' | 'maps3d')
+        : 'assembled';
 
     setModalInitialViewMode(safeMode);
     if (isAccredited) {
@@ -321,22 +330,18 @@ function MainAppContent() {
 
       {/* Floating Luxury AI Advisor Button (Apple-style Translucent Icon Button) */}
       {!isVoiceAdvisorOpen && (
-        <div className="fixed bottom-5 right-5 z-40 flex items-center">
+        <div className="fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] right-4 sm:bottom-5 sm:right-5 z-40 flex items-center">
           <button
+            type="button"
             onClick={() => {
               trackConversionEvent('advisor_open', { unitId: selectedUnit.id });
               setIsVoiceAdvisorOpen(true);
             }}
-            className="group relative w-12 h-12 sm:w-13 sm:h-13 rounded-full bg-white/85 backdrop-blur-2xl hover:bg-white text-[#1B1813] border border-white/80 shadow-[0_12px_36px_rgba(27,24,19,0.12),0_2px_6px_rgba(0,0,0,0.04)] flex items-center justify-center transition-all duration-300 hover:scale-108 active:scale-95 cursor-pointer select-none"
+            className="group relative w-12 h-12 sm:w-13 sm:h-13 rounded-full bg-white/90 backdrop-blur-2xl hover:bg-white text-[#1B1813] border border-white/80 shadow-[0_12px_36px_rgba(27,24,19,0.14),0_2px_6px_rgba(0,0,0,0.05)] flex items-center justify-center transition-all duration-300 hover:scale-105 active:scale-95 cursor-pointer select-none"
             title={intl.formatMessage({ id: 'advisor.title' })}
             aria-label={intl.formatMessage({ id: 'advisor.aria' })}
           >
             <MessageSquare className="w-5 h-5 text-[#8C7452] group-hover:scale-105 transition-transform" />
-            {/* Minimal static status dot */}
-            <span
-              className="absolute top-2.5 right-2.5 h-1.5 w-1.5 rounded-full bg-emerald-500 pointer-events-none"
-              title={intl.formatMessage({ id: 'advisor.online' })}
-            />
           </button>
         </div>
       )}
@@ -355,44 +360,48 @@ function MainAppContent() {
       )}
 
       {/* Slim Minimalist Footer */}
-      <footer className="w-full bg-[#14120E] text-[#8C8678] border-t border-[#FAF9F6]/10 py-6 pb-28 md:pb-8">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col md:flex-row items-center justify-between gap-4 text-[10px] font-meta">
+      <footer className="w-full bg-[#14120E] text-[#8C8678] border-t border-[#FAF9F6]/10 py-6 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-8">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col lg:flex-row items-center justify-between gap-4 text-[10px] font-meta">
           {/* Left: Brand & Copyright */}
-          <div className="flex items-center space-x-3">
+          <div className="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1">
             <CaroniIsotype size={20} color="#8C7452" />
-            <span className="text-[#EFEBE0] font-medium tracking-wider">RESIDENCIAS CARONÍ</span>
-            <span className="text-[#8C7452]">·</span>
-            <span>© 2026 AÑIL ARQUITECTURA</span>
+            <span className="text-[#EFEBE0] font-medium tracking-wider whitespace-nowrap">RESIDENCIAS CARONÍ</span>
+            <span className="text-[#8C7452]" aria-hidden="true">·</span>
+            <span className="whitespace-nowrap">© 2026 AÑIL ARQUITECTURA</span>
           </div>
 
-          {/* Center: Location, Architecture & Engineering Reference */}
-          <div className="text-[#8C8678] tracking-widest text-center hidden sm:block">
-            ALTAMIRA · CARACAS · ARQ. JUAN CARLOS LÁNCARA · <span className="text-[#C9C4B5]">DESARROLLO: ING. LUIS MARTINEZ</span>
+          {/* Center: Location, Architecture & Engineering Reference (Siempre visible en móvil y escritorio) */}
+          <div className="text-[#8C8678] tracking-[0.16em] text-center leading-relaxed">
+            ALTAMIRA · CARACAS · ARQ. JUAN CARLOS LÁNCARA · <span className="text-[#C9C4B5] whitespace-nowrap">DESARROLLO: ING. LUIS MARTINEZ</span>
           </div>
 
           {/* Right: Quick Links & Back to Top */}
-          <div className="flex items-center space-x-4 sm:space-x-5 text-[10px] uppercase tracking-wider">
-            <button 
-              onClick={() => handleNavigate('obra')} 
-              className="text-[#C9C4B5] hover:text-[#8C7452] transition-colors cursor-pointer"
+          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 sm:gap-x-5 text-[10px] uppercase tracking-wider">
+            <button
+              type="button"
+              onClick={() => handleNavigate('obra')}
+              className="text-[#C9C4B5] hover:text-[#8C7452] transition-colors cursor-pointer py-1 whitespace-nowrap"
             >
               {intl.formatMessage({ id: 'footer.home' })}
             </button>
-            <button 
-              onClick={() => handleNavigate('galeria')} 
-              className="text-[#C9C4B5] hover:text-[#8C7452] transition-colors cursor-pointer"
+            <button
+              type="button"
+              onClick={() => handleNavigate('galeria')}
+              className="text-[#C9C4B5] hover:text-[#8C7452] transition-colors cursor-pointer py-1 whitespace-nowrap"
             >
               {intl.formatMessage({ id: 'footer.gallery' })}
             </button>
-            <button 
-              onClick={() => handleNavigate('elevacion')} 
-              className="text-[#C9C4B5] hover:text-[#8C7452] transition-colors cursor-pointer"
+            <button
+              type="button"
+              onClick={() => handleNavigate('elevacion')}
+              className="text-[#C9C4B5] hover:text-[#8C7452] transition-colors cursor-pointer py-1 whitespace-nowrap"
             >
               {intl.formatMessage({ id: 'footer.residences' })}
             </button>
-            <button 
-              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} 
-              className="text-[#8C7452] hover:text-[#EFEBE0] transition-colors cursor-pointer flex items-center space-x-1 ml-2"
+            <button
+              type="button"
+              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+              className="text-[#8C7452] hover:text-[#EFEBE0] transition-colors cursor-pointer flex items-center space-x-1 py-1 whitespace-nowrap"
             >
               <span>{intl.formatMessage({ id: 'footer.top' })}</span>
               <span>↑</span>

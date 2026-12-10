@@ -17,7 +17,7 @@ import {
 import { trackConversionEvent } from '../../services/analyticsService';
 import { useStudio3DEngine } from '../../hooks/useStudio3DEngine';
 import { Studio3DHeader } from './3d/Studio3DHeader';
-import { Studio3DViewportOverlays } from './3d/Studio3DOverlays';
+import { Studio2DFloorPlanOverlay, Studio3DViewportOverlays } from './3d/Studio3DOverlays';
 import { FacadeLoadingBackdrop } from './3d/FacadeLoadingBackdrop';
 import {
   loadSavedStudioWorkspace,
@@ -44,6 +44,7 @@ interface Architectural3DModalProps {
   onSelectUnit: (unit: UnitData) => void;
   initialViewMode?: StudioPrimaryViewMode;
   onRequestVisit?: (unit: UnitData) => void;
+  onlyMaps3D?: boolean;
 }
 
 export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
@@ -53,24 +54,29 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
   onSelectUnit,
   initialViewMode = 'assembled',
   onRequestVisit,
+  onlyMaps3D = import.meta.env.PROD,
 }) => {
   const intl = useIntl();
-  // Foco atrapado, devolución del foco y scroll bloqueado (Escape ya lo gestiona el motor 3D)
-  const dialogRef = useModalA11y<HTMLDivElement>(isOpen, onClose, { escape: false });
+  // Foco atrapado, devolución del foco y scroll bloqueado (en prod solo Entorno 3D gestiona Escape aquí)
+  const dialogRef = useModalA11y<HTMLDivElement>(isOpen, onClose, { escape: onlyMaps3D });
 
   const initialSavedRef = useRef<SavedStudioWorkspace | null>(loadSavedStudioWorkspace());
-  const sanitizedInitial: StudioPrimaryViewMode =
-    typeof initialViewMode === 'string' &&
-    VALID_VIEW_MODES.includes(initialViewMode as StudioPrimaryViewMode)
+  const sanitizedInitial: StudioPrimaryViewMode = onlyMaps3D
+    ? 'maps3d'
+    : typeof initialViewMode === 'string' &&
+        VALID_VIEW_MODES.includes(initialViewMode as StudioPrimaryViewMode)
       ? initialViewMode
       : 'assembled';
 
   const [viewMode, setViewMode] = useState<StudioViewMode>(() => {
+    if (onlyMaps3D) return 'maps3d';
     if (sanitizedInitial !== 'assembled') return sanitizedInitial;
     return initialSavedRef.current?.viewMode ?? sanitizedInitial;
   });
+  const effectiveViewMode: StudioViewMode = onlyMaps3D ? 'maps3d' : viewMode;
 
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
+  const [planType, setPlanType] = useState<'Social' | 'Privada'>('Social');
   const [isChatOpen, setIsChatOpen] = useState<boolean>(false);
   const [hasOpenedChat, setHasOpenedChat] = useState<boolean>(false);
 
@@ -101,18 +107,18 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
   }, []);
 
   const engine = useStudio3DEngine({
-    isOpen,
+    isOpen: isOpen && !onlyMaps3D,
     onClose,
     selectedUnit,
     onSelectUnit,
-    viewMode,
+    viewMode: effectiveViewMode,
     setViewMode,
     initialSaved: initialSavedRef.current,
     onUserInteract: dismissGestureHint,
   });
 
   useEffect(() => {
-    if (!isOpen || !engine.isSceneReady) return;
+    if (!isOpen || onlyMaps3D || !engine.isSceneReady) return;
     let dismissed = false;
     try {
       dismissed = window.localStorage.getItem(STUDIO_HINT_KEY) === '1';
@@ -139,7 +145,9 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
   useEffect(() => {
     if (!isOpen) return;
     const saved = loadSavedStudioWorkspace();
-    if (sanitizedInitial !== 'assembled') {
+    if (onlyMaps3D) {
+      setViewMode('maps3d');
+    } else if (sanitizedInitial !== 'assembled') {
       setViewMode(sanitizedInitial);
     } else if (saved?.viewMode) {
       setViewMode(saved.viewMode);
@@ -151,17 +159,20 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
         if (restoredUnit) onSelectUnitRef.current(restoredUnit);
       }
     }
-  }, [isOpen, sanitizedInitial, restoreControlsFromSaved]);
+  }, [isOpen, onlyMaps3D, sanitizedInitial, restoreControlsFromSaved]);
 
   // Capturar ángulo actual al entrar en Maps 3D y registrar analítica
   useEffect(() => {
-    if (viewMode === 'maps3d') {
+    if (effectiveViewMode === 'maps3d' && !onlyMaps3D) {
       setStudioCameraSnapshot(getStudioCameraSnapshot());
     }
     if (isOpen) {
-      trackConversionEvent('model_3d_view_mode', { mode: viewMode, unitId: selectedUnit.id });
+      trackConversionEvent('model_3d_view_mode', {
+        mode: effectiveViewMode,
+        unitId: selectedUnit.id,
+      });
     }
-  }, [viewMode, isOpen, selectedUnit.id, getStudioCameraSnapshot]);
+  }, [effectiveViewMode, onlyMaps3D, isOpen, selectedUnit.id, getStudioCameraSnapshot]);
 
   const maps3dGeodeticConfig = useMaps3DGeodeticConfig({
     cameraView: engine.cameraView,
@@ -231,7 +242,9 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
         const actions = voiceActionsRef.current;
 
         if (cmd.type === 'SET_VIEW_MODE') {
-          setViewMode(cmd.mode);
+          if (!onlyMaps3D) {
+            setViewMode(cmd.mode);
+          }
         } else if (cmd.type === 'SET_SOLAR_MODE') {
           actions.setSolarTimeMode(cmd.mode);
         } else if (cmd.type === 'SET_CAMERA_VIEW') {
@@ -263,7 +276,7 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
     return () => {
       controller.destroy();
     };
-  }, [isOpen]);
+  }, [isOpen, onlyMaps3D]);
 
   // Strict mutual exclusion: stop 3D Voice HUD when AI Chatbot opens
   useEffect(() => {
@@ -304,15 +317,17 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.97, y: 10 }}
             transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-            className={`relative w-full bg-[#14120E] text-[#FAF8F5] border border-white/10 shadow-[0_30px_90px_rgba(0,0,0,0.8)] flex flex-col overflow-hidden transition-all duration-300 ${
+            className={`relative w-full bg-[#14120E] text-[#FAF8F5] border border-[#C9A86A]/30 shadow-[0_30px_90px_rgba(0,0,0,0.8)] flex flex-col overflow-hidden transition-all duration-300 ${
               isFullscreen
                 ? 'h-screen max-h-none w-screen max-w-none m-0 border-none rounded-none'
                 : 'w-full h-full max-w-[1800px] rounded-3xl'
             }`}
           >
             <Studio3DHeader
-              viewMode={viewMode}
-              onSelectViewMode={(mode) => setViewMode(mode)}
+              viewMode={effectiveViewMode}
+              onSelectViewMode={(mode) => {
+                if (!onlyMaps3D) setViewMode(mode);
+              }}
               isVoiceListening={isVoiceListening}
               isVoiceSupported={isVoiceSupported}
               voiceFeedback={voiceFeedback}
@@ -323,12 +338,22 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
               isFullscreen={isFullscreen}
               onToggleFullscreen={() => setIsFullscreen((prev) => !prev)}
               onClose={onClose}
+              onlyMaps3D={onlyMaps3D}
             />
 
             <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 relative min-h-0 overflow-y-auto lg:overflow-hidden">
               <div className="col-span-1 lg:col-span-12 relative h-full min-h-[340px] bg-transparent shrink-0 overflow-hidden">
                 <AnimatePresence>
-                  {viewMode === 'maps3d' && (
+                  {!onlyMaps3D && effectiveViewMode === 'floorplan' && (
+                    <Studio2DFloorPlanOverlay
+                      selectedUnit={selectedUnit}
+                      onSelectUnit={onSelectUnit}
+                      planType={planType}
+                      onChangePlanType={setPlanType}
+                    />
+                  )}
+
+                  {effectiveViewMode === 'maps3d' && (
                     <motion.div
                       key="maps-3d-view"
                       initial={{ opacity: 0 }}
@@ -350,7 +375,14 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
                             geodeticConfig={maps3dGeodeticConfig}
                             solarTimeMode={engine.solarTimeMode}
                             onSelectSolarMode={engine.setSolarTimeMode}
-                            onSwitchToStudio3D={() => setViewMode('assembled')}
+                            onSwitchToStudio3D={() => {
+                              if (!onlyMaps3D) setViewMode('assembled');
+                            }}
+                            onSwitchToFloorPlan={() => {
+                              if (!onlyMaps3D) setViewMode('floorplan');
+                            }}
+                            allowStudioSwitch={!onlyMaps3D}
+                            onClose={onClose}
                           />
                         </Suspense>
                       </SilentErrorBoundary>
@@ -358,52 +390,56 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
                   )}
                 </AnimatePresence>
 
-                <Studio3DViewportOverlays
-                  mountRef={engine.mountRef}
-                  tooltipRef={engine.tooltipRef}
-                  compassRef={engine.compassRef}
-                  viewMode={viewMode}
-                  hasWebGLError={engine.hasWebGLError}
-                  onRetryWebGL={engine.handleRetryWebGL}
-                  isSceneReady={engine.isSceneReady}
-                  progressiveStage={engine.progressiveStage}
-                  hoverTooltip={engine.hoverTooltip}
-                  activeFloorFilter={engine.activeFloorFilter}
-                  onSelectFloorFilter={engine.handleSelectFloorFilter}
-                  selectedUnit={selectedUnit}
-                  onSelectUnit={onSelectUnit}
-                  onSelectUnitAndFocus={engine.selectUnitAndFocus}
-                  onToggleIsolateLevel={engine.toggleIsolateSelectedLevel}
-                  onRequestVisit={onRequestVisit}
-                  cameraView={engine.cameraView}
-                  onSelectCameraPreset={engine.setCameraPreset}
-                  solarTimeMode={engine.solarTimeMode}
-                  onSelectSolarMode={engine.setSolarTimeMode}
-                  isRotating={engine.isRotating}
-                  onToggleRotating={() => engine.setIsRotating((prev) => !prev)}
-                  isTourActive={engine.isTourActive}
-                  tourStepIndex={engine.tourStepIndex}
-                  onToggleTour={engine.toggleTour}
-                  onSelectTourStep={(idx) => engine.goToTourStep(idx, true)}
-                  onStopTour={engine.stopTour}
-                  interactionTool={engine.interactionTool}
-                  onToggleInteractionTool={() =>
-                    engine.setInteractionTool((prev) => (prev === 'pan' ? 'orbit' : 'pan'))
-                  }
-                  onShiftPivotHeight={engine.handleShiftPivotHeight}
-                  onZoomChange={engine.handleZoomChange}
-                  onAlignNorth={engine.handleAlignNorth}
-                  isAvilaDebug={engine.isAvilaDebug}
-                  onToggleAvilaDebug={engine.handleToggleAvilaDebug}
-                  saveToastVisible={engine.saveToastVisible}
-                  lastSavedLabel={engine.lastSavedLabel}
-                  onPersistWorkspace={() => engine.persistWorkspaceNow(true)}
-                  isChatOpen={isChatOpen}
-                  onOpenChat={handleOpenChat}
-                  showGestureHint={showGestureHint}
-                  isCoarsePointer={isCoarsePointer}
-                  onDismissGestureHint={dismissGestureHint}
-                />
+                {!onlyMaps3D && (
+                  <Studio3DViewportOverlays
+                    mountRef={engine.mountRef}
+                    tooltipRef={engine.tooltipRef}
+                    compassRef={engine.compassRef}
+                    explodedCalloutRefs={engine.explodedCalloutRefs}
+                    viewMode={effectiveViewMode}
+                    hasWebGLError={engine.hasWebGLError}
+                    onRetryWebGL={engine.handleRetryWebGL}
+                    isSceneReady={engine.isSceneReady}
+                    progressiveStage={engine.progressiveStage}
+                    hoverTooltip={engine.hoverTooltip}
+                    activeFloorFilter={engine.activeFloorFilter}
+                    onSelectFloorFilter={engine.handleSelectFloorFilter}
+                    selectedUnit={selectedUnit}
+                    onSelectUnit={onSelectUnit}
+                    onSelectUnitAndFocus={engine.selectUnitAndFocus}
+                    onToggleIsolateLevel={engine.toggleIsolateSelectedLevel}
+                    onSwitchToFloorPlan={() => setViewMode('floorplan')}
+                    onRequestVisit={onRequestVisit}
+                    cameraView={engine.cameraView}
+                    onSelectCameraPreset={engine.setCameraPreset}
+                    solarTimeMode={engine.solarTimeMode}
+                    onSelectSolarMode={engine.setSolarTimeMode}
+                    isRotating={engine.isRotating}
+                    onToggleRotating={() => engine.setIsRotating((prev) => !prev)}
+                    isTourActive={engine.isTourActive}
+                    tourStepIndex={engine.tourStepIndex}
+                    onToggleTour={engine.toggleTour}
+                    onSelectTourStep={(idx) => engine.goToTourStep(idx, true)}
+                    onStopTour={engine.stopTour}
+                    interactionTool={engine.interactionTool}
+                    onToggleInteractionTool={() =>
+                      engine.setInteractionTool((prev) => (prev === 'pan' ? 'orbit' : 'pan'))
+                    }
+                    onShiftPivotHeight={engine.handleShiftPivotHeight}
+                    onZoomChange={engine.handleZoomChange}
+                    onAlignNorth={engine.handleAlignNorth}
+                    isAvilaDebug={engine.isAvilaDebug}
+                    onToggleAvilaDebug={engine.handleToggleAvilaDebug}
+                    saveToastVisible={engine.saveToastVisible}
+                    lastSavedLabel={engine.lastSavedLabel}
+                    onPersistWorkspace={() => engine.persistWorkspaceNow(true)}
+                    isChatOpen={isChatOpen}
+                    onOpenChat={handleOpenChat}
+                    showGestureHint={showGestureHint}
+                    isCoarsePointer={isCoarsePointer}
+                    onDismissGestureHint={dismissGestureHint}
+                  />
+                )}
               </div>
             </div>
 

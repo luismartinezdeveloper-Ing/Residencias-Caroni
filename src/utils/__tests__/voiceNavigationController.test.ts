@@ -17,11 +17,11 @@ describe('VoiceNavigationController - Parsing de Comandos y Resiliencia', () => 
     expect(controller.getIsListening()).toBe(false);
   });
 
-  it('debe parsear correctamente comandos de modo de vista (maqueta / entorno)', () => {
-    const cmdMaps = controller.parseNaturalCommand('mostrar el entorno de altamira');
-    expect(cmdMaps.type).toBe('SET_VIEW_MODE');
-    if (cmdMaps.type === 'SET_VIEW_MODE') {
-      expect(cmdMaps.mode).toBe('maps3d');
+  it('debe parsear correctamente comandos de modo de vista (despiece / ensamblado)', () => {
+    const cmdExploded = controller.parseNaturalCommand('despiece vertical de los pisos');
+    expect(cmdExploded.type).toBe('SET_VIEW_MODE');
+    if (cmdExploded.type === 'SET_VIEW_MODE') {
+      expect(cmdExploded.mode).toBe('exploded');
     }
 
     const cmdAssembled = controller.parseNaturalCommand('mostrar edificio completo ensamblado');

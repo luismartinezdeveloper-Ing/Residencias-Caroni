@@ -1,4 +1,4 @@
-import type { VercelRequest, VercelResponse } from '@vercel/node';
+import type { VercelRequest, VercelResponse } from './_vercelTypes';
 import { getAIClient } from '../server/services/aiClient';
 import { parseTtsText } from '../server/security/aiInput';
 import { getClientIp, handleCors } from '../server/security/http';

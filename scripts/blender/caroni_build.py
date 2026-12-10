@@ -51,29 +51,8 @@ VEGETATION = dict(seed="caroni-2026", spacing=1.12, patch=4, jitter=0.12, shrub_
 # Semántica de las losas de terraza (renders oficiales): canto de concreto visto, plafón de madera
 TERRACE_EDGE_MATERIAL = "Caroni_Concreto_Visto"
 TERRACE_SOFFIT_MATERIAL = "Caroni_Madera_Teca"
-# Piscinas: el edificio tiene dos y ambas se conservan en su sitio (jardín sur, +4.30, y Grupo#53,
-# +0.30). Sólo se corrigen sus UV y los bordes pintados de agua (fix_pool_water).
-POOL_WATER_MATERIAL = "Caroni_Piscina_Agua"
-POOL_RIM_MATERIAL = "Caroni_Granito_Pisos"
-POOL_UV_TILE_M = 2.5
-# Tamaño real (m) de una tesela de textura por material: [ancho, alto]. Debe coincidir con el
-# diseño de cada textura procedural de scripts/bake-caroni-pbr-glb.mjs (p. ej. 8 lamas de corten
-# en 1.6 m = lamas de 20 cm; 4 x 2 paneles de concreto en 3.2 x 2.4 m = formaleta de 1.6 x 0.6 m).
-UV_TILE_METERS = {
-    "Caroni_Concreto_Visto": (3.2, 2.4),
-    "Caroni_Madera_Teca": (2.0, 2.0),
-    "Caroni_Terracota_Corten": (1.6, 2.4),
-    "Caroni_Piedra_Laja_Negra": (1.8, 1.2),
-    "Caroni_Granito_Pisos": (2.4, 2.4),
-    "Caroni_Vegetacion_Jardineras": (1.6, 1.6),
-    "Caroni_Piedra_Fluted_Blanca": (2.4, 2.0),
-    "Caroni_Cesped_Jardin": (3.0, 3.0),
-    "Caroni_Piscina_Agua": (POOL_UV_TILE_M, POOL_UV_TILE_M),
-    "Caroni_Carbon_Perfiles": (1.2, 1.2),
-    "Caroni_Vidrio_Arquitectonico": (2.4, 2.4),
-    "Caroni_Vidrio_Barandas": (2.4, 2.4),
-}
-UV_TILE_DEFAULT = (2.4, 2.4)
+# Agua: la lámina enterrada a cota de sótano (bajo la losa de PB) es el TANQUE de agua del edificio,
+# no una piscina: se conserva tal cual. La única piscina es la del jardín.
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 ap = argparse.ArgumentParser()
@@ -536,91 +515,6 @@ def apply_terrace_semantics(slabs):
 
 
 report["terrace_faces_semantic"] = apply_terrace_semantics(terraces)
-
-
-def fix_pool_water():
-    """
-    Las dos piscinas comparten material de agua, pero la de Grupo#53 llega del .skp con UV en
-    pulgadas (-259..253): la textura se promedia a un color plano. Toda cara de agua recibe UV
-    métricas planas (1 tesela = POOL_UV_TILE_M) y los bordes verticales pintados de agua pasan a
-    piedra de borde (POOL_RIM_MATERIAL).
-    """
-    rim = ensure_material(POOL_RIM_MATERIAL)
-    faces_uv = faces_rim = 0
-    for o in list(mesh_objects()):
-        idx = {i for i, s in enumerate(o.material_slots) if s.material and s.material.name == POOL_WATER_MATERIAL}
-        if not idx:
-            continue
-        make_single(o)
-        me = o.data
-        if not me.uv_layers:
-            me.uv_layers.new(name="UVMap")
-        uv = me.uv_layers.active.data
-        mw = o.matrix_world
-        rim_slot = next((i for i, s in enumerate(o.material_slots) if s.material == rim), None)
-        if rim_slot is None:
-            me.materials.append(rim)
-            rim_slot = len(me.materials) - 1
-        for p in me.polygons:
-            if p.material_index not in idx:
-                continue
-            n = (mw.to_3x3() @ p.normal).normalized()
-            vertical = abs(n.z) < 0.5
-            if vertical:
-                p.material_index = rim_slot
-                faces_rim += 1
-            else:
-                faces_uv += 1
-            for li in p.loop_indices:
-                w = mw @ me.vertices[me.loops[li].vertex_index].co
-                # horizontal: planta XY; vertical: desarrollo a lo largo de la cara y altura
-                uv[li].uv = ((w.x + w.y) / POOL_UV_TILE_M, w.z / POOL_UV_TILE_M) if vertical else (
-                    w.x / POOL_UV_TILE_M, w.y / POOL_UV_TILE_M)
-    report["pool_water"] = {"faces_uv_metric": faces_uv, "vertical_faces_to_rim": faces_rim}
-    log("piscinas: UV métricas en", faces_uv, "caras de agua;", faces_rim, "bordes verticales a piedra")
-
-
-fix_pool_water()
-
-
-def apply_metric_uvs():
-    """
-    El .skp trae UV en pulgadas o arbitrarias en buena parte de las caras: las texturas se repiten
-    cientos de veces y se ven como una trama de puntos. Se reproyecta TODO el modelo con UV
-    métricas por caja (eje dominante de la normal en mundo), con el tamaño de tesela real de cada
-    material: así concreto, corten, piedra o agua se ven a su escala en el Estudio y en Maps.
-    """
-    faces = 0
-    for o in list(mesh_objects()):
-        if not o.material_slots:
-            continue
-        make_single(o)
-        me = o.data
-        if not me.uv_layers:
-            me.uv_layers.new(name="UVMap")
-        uv = me.uv_layers.active.data
-        mw = o.matrix_world
-        rot = mw.to_3x3()
-        tiles = [UV_TILE_METERS.get(s.material.name if s.material else "", UV_TILE_DEFAULT) for s in o.material_slots]
-        for p in me.polygons:
-            tu, tv = tiles[p.material_index] if p.material_index < len(tiles) else UV_TILE_DEFAULT
-            n = (rot @ p.normal).normalized()
-            ax, ay, az = abs(n.x), abs(n.y), abs(n.z)
-            for li in p.loop_indices:
-                w = mw @ me.vertices[me.loops[li].vertex_index].co
-                if az >= ax and az >= ay:          # suelos, losas, agua: planta
-                    u, v = w.x / tu, w.y / tv
-                elif ax >= ay:                     # fachadas este/oeste: desarrollo en Y, altura Z
-                    u, v = w.y / tu, w.z / tv
-                else:                              # fachadas norte/sur: desarrollo en X, altura Z
-                    u, v = w.x / tu, w.z / tv
-                uv[li].uv = (u, v)
-            faces += 1
-    report["metric_uv_faces"] = faces
-    log("UV métricas por caja en", faces, "caras")
-
-
-apply_metric_uvs()
 
 
 

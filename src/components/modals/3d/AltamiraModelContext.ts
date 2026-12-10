@@ -15,7 +15,6 @@
 import * as THREE from './three';
 import type { SolarTimeMode } from './ArchitecturalScene';
 import contextData from '../../../data/altamira-context.json';
-import { STUDIO_SKY } from './studioSky';
 
 export interface AltamiraContextController {
   rootGroup: THREE.Group;
@@ -67,26 +66,18 @@ const CONTOUR_MINOR_M = 2;
 const CONTOUR_MAJOR_M = 10;
 
 const PALETTE = {
-  // Albedos de maqueta calibrados al rig de luz del edificio (sol 2.15 + cielo + IBL): con valores
-  // de papel (≈0xe9e3d5) el contexto se quemaba a blanco; así se lee crema cartón con AgX.
-  terrain: 0xa99a7c,
-  plinthSide: 0x938469,
-  road: 0x9d9076,
-  neighbor: 0xcfc7b6,
-  // Arbolado de maqueta: salvia apagada y uniforme (acompaña, no compite con el edificio)
-  canopy: 0x7f8a70,
-  trunk: 0x8a8070,
+  terrain: 0xe9e3d5,
+  plinthSide: 0xcfc6b4,
+  road: 0xd5ccba,
+  neighbor: 0xf3f0e8,
+  canopy: 0x8e9a7e,
+  trunk: 0x6e6658,
   contour: 0x8c7452,
   avilaBase: 0x6f8460,
   avilaRidge: 0x8f9a86,
   avilaContour: 0x5f6a55,
 };
-// Bruma del Ávila = horizonte del cielo del estudio (misma fuente: sin costuras)
-const SKY_BY_MODE: Record<SolarTimeMode, number> = {
-  morning: STUDIO_SKY.morning.horizon,
-  golden: STUDIO_SKY.golden.horizon,
-  night: STUDIO_SKY.night.horizon,
-};
+const SKY_BY_MODE: Record<SolarTimeMode, number> = { morning: 0x9ac2e6, golden: 0x342117, night: 0x0b0e16 };
 const SUN_BY_MODE: Record<SolarTimeMode, { dir: [number, number, number]; color: number; ambient: number }> = {
   morning: { dir: [34, 48, 38], color: 0xfffdf8, ambient: 0x5d6470 },
   golden: { dir: [-48, 16.5, 34], color: 0xff9a4a, ambient: 0x3d2a22 },
@@ -164,7 +155,7 @@ function addContourLines(mat: THREE.MeshStandardMaterial): void {
           float yMajor = (vCaroniY - 1.0) / ${CONTOUR_MAJOR_M.toFixed(1)};
           float lMinor = 1.0 - min(abs(fract(yMinor - 0.5) - 0.5) / max(fwidth(yMinor), 1e-4), 1.0);
           float lMajor = 1.0 - min(abs(fract(yMajor - 0.5) - 0.5) / max(fwidth(yMajor) * 1.4, 1e-4), 1.0);
-          diffuseColor.rgb = mix(diffuseColor.rgb, uContourColor, max(lMinor * 0.38, lMajor * 0.7));
+          diffuseColor.rgb = mix(diffuseColor.rgb, uContourColor, max(lMinor * 0.28, lMajor * 0.55));
         }`
       );
   };
@@ -200,8 +191,7 @@ function buildPlinth(group: THREE.Group): number {
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geo.setIndex(idx);
   geo.computeVertexNormals();
-  // IBL atenuado en todo el contexto: el reflejo del cielo aplanaba el relieve y las curvas
-  const mat = new THREE.MeshStandardMaterial({ color: PALETTE.terrain, roughness: 0.96, metalness: 0, envMapIntensity: 0.35 });
+  const mat = new THREE.MeshStandardMaterial({ color: PALETTE.terrain, roughness: 0.96, metalness: 0 });
   addContourLines(mat);
   const top = new THREE.Mesh(geo, mat);
   top.name = 'MaquetaTerreno';
@@ -235,7 +225,7 @@ function buildPlinth(group: THREE.Group): number {
   sideGeo.computeVertexNormals();
   const sideMesh = new THREE.Mesh(
     sideGeo,
-    new THREE.MeshStandardMaterial({ color: PALETTE.plinthSide, roughness: 0.98, side: THREE.DoubleSide, envMapIntensity: 0.35 })
+    new THREE.MeshStandardMaterial({ color: PALETTE.plinthSide, roughness: 0.98, side: THREE.DoubleSide })
   );
   sideMesh.name = 'MaquetaCantos';
   group.add(sideMesh);
@@ -317,7 +307,7 @@ function buildRoads(group: THREE.Group, roads: OsmRoad[]): void {
 }
 
 function buildNeighbors(group: THREE.Group, buildings: OsmBuilding[]): void {
-  const mat = new THREE.MeshStandardMaterial({ color: PALETTE.neighbor, roughness: 0.9, envMapIntensity: 0.35 });
+  const mat = new THREE.MeshStandardMaterial({ color: PALETTE.neighbor, roughness: 0.9 });
   for (const b of buildings) {
     if (b.footprint.length < 3) continue;
     const inPlinth = b.footprint.every(([x, z]) => Math.abs(x) < PLINTH_HALF && Math.abs(z) < PLINTH_HALF);
@@ -337,21 +327,20 @@ function buildNeighbors(group: THREE.Group, buildings: OsmBuilding[]): void {
 
 function buildTrees(group: THREE.Group, roads: OsmRoad[], buildings: OsmBuilding[]): void {
   const rand = mulberry32(20261124);
-  const COUNT = 420;
+  const COUNT = 620;
   const roadSegs: Array<[number[], number[], number]> = [];
   for (const r of roads) for (let i = 0; i < r.path.length - 1; i++) roadSegs.push([r.path[i], r.path[i + 1], r.width / 2 + 2.5]);
   const spots: Array<[number, number, number]> = [];
   for (let tries = 0; tries < COUNT * 12 && spots.length < COUNT; tries++) {
     const x = (rand() * 2 - 1) * (PLINTH_HALF - 6);
     const z = (rand() * 2 - 1) * (PLINTH_HALF - 6);
-    // Respiro alrededor del edificio: ningún árbol tapa la fachada desde las cámaras del estudio
-    if (insidePad(x, z, 16)) continue;
+    if (insidePad(x, z, 6)) continue;
     if (roadSegs.some(([a, b, w]) => distToSegment(x, z, a, b) < w)) continue;
     if (buildings.some((bd) => pointInPolygon(x, z, bd.footprint))) continue;
     // Arboledas: un campo suave decide dónde se agrupan los árboles (no un reparto uniforme)
     const grove = 0.5 + 0.5 * Math.sin(x * 0.021 + 1.3) * Math.cos(z * 0.017 - 0.4) * Math.cos((x - z) * 0.009);
     if (rand() > grove * grove * 1.6) continue;
-    spots.push([x, z, 1.7 + rand() * 1.4]);
+    spots.push([x, z, 1.8 + rand() * 2.0]);
   }
   // 80 triángulos por copa: a escala de maqueta no se distingue de 320 y ahorra ~150k triángulos
   const canopyGeo = new THREE.IcosahedronGeometry(1, 1);
@@ -359,7 +348,7 @@ function buildTrees(group: THREE.Group, roads: OsmRoad[], buildings: OsmBuilding
   trunkGeo.translate(0, 0.5, 0);
   const canopies = new THREE.InstancedMesh(
     canopyGeo,
-    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92, envMapIntensity: 0.35 }),
+    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92 }),
     spots.length
   );
   const trunks = new THREE.InstancedMesh(
@@ -378,7 +367,7 @@ function buildTrees(group: THREE.Group, roads: OsmRoad[], buildings: OsmBuilding
     trunks.setMatrixAt(i, m);
     m.compose(new THREE.Vector3(x, y + trunkH + r * 0.75, z), q, new THREE.Vector3(r, r * 0.86, r));
     canopies.setMatrixAt(i, m);
-    tint.copy(base).offsetHSL(0, (rand() - 0.5) * 0.03, (rand() - 0.5) * 0.04);
+    tint.copy(base).offsetHSL(0, (rand() - 0.5) * 0.05, (rand() - 0.5) * 0.06);
     canopies.setColorAt(i, tint);
   });
   canopies.castShadow = true;
@@ -442,7 +431,7 @@ function buildAvila(tableY: number): { mesh: THREE.Mesh; uniforms: Record<string
     uBaseColor: { value: new THREE.Color(PALETTE.avilaBase) },
     uRidgeColor: { value: new THREE.Color(PALETTE.avilaRidge) },
     uContourColor: { value: new THREE.Color(PALETTE.avilaContour) },
-    uHazeDensity: { value: 1.5e-4 },
+    uHazeDensity: { value: 0.8e-4 },
   };
   const mat = new THREE.ShaderMaterial({
     uniforms,
@@ -479,14 +468,13 @@ function buildAvila(tableY: number): { mesh: THREE.Mesh; uniforms: Record<string
         // Perspectiva aérea sólo por distancia: las faldas bajan visibles hasta el horizonte
         // (si se aclaran con la altura, la montaña parece flotar sobre una franja de cielo)
         float dist = length(vWorldPos - cameraPosition);
-        float haze = clamp(1.0 - exp(-dist * uHazeDensity), 0.0, 0.94);
+        float haze = clamp(1.0 - exp(-dist * uHazeDensity), 0.0, 0.9);
         gl_FragColor = vec4(mix(col, uHazeColor, haze), 1.0);
-        #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
     fog: false,
-    // Con tone mapping, igual que el cielo de fondo y la niebla del terreno: la bruma se funde con el horizonte
-    toneMapped: true,
+    // Sin tone mapping: la bruma debe coincidir exactamente con el color de fondo del cielo
+    toneMapped: false,
   });
   const mesh = new THREE.Mesh<THREE.BufferGeometry, THREE.Material>(geo, mat);
   mesh.name = 'AvilaReal';

@@ -1,7 +1,7 @@
 import React, { useRef, useState, useMemo, useEffect } from 'react';
 import { motion, AnimatePresence, useScroll, useTransform, useMotionValueEvent } from 'motion/react';
 import { useIntl } from 'react-intl';
-import { ZoomIn } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { OptimizedPicture } from '../ui/OptimizedPicture';
 
 type GalleryCategoryId = 'exteriores' | 'pb-norte' | 'pb-sur' | 'penthouse';
@@ -27,6 +27,7 @@ interface GallerySlide {
   subtitle: string;
   image: string;
   dockLabel: string;
+  frameAspect?: 'square' | 'wide';
 }
 
 const ALL_SLIDES: GallerySlide[] = [
@@ -37,9 +38,9 @@ const ALL_SLIDES: GallerySlide[] = [
     tag: 'FACHADA PRINCIPAL',
     title: 'El Ávila como Testigo',
     subtitle: 'Implantación al pie del Parque Nacional en Altamira. Ocho residencias concebidas como un solo volumen escultórico que dialoga con la tradición moderna caraqueña.',
-    // Demo opción 5: versión panorámica 16:9 en alta (2560 px) ampliada con IA desde el render cuadrado 1080 px
-    image: '/imagen/exterior/RC-exterior.frontal-16x9.jpeg',
+    image: '/imagen/exterior/RC-exterior.frontal.jpeg',
     dockLabel: 'Frontal',
+    frameAspect: 'square',
   },
   {
     id: 'ext-urbana',
@@ -47,9 +48,9 @@ const ALL_SLIDES: GallerySlide[] = [
     tag: 'IMPLANTACIÓN URBANA',
     title: 'Presencia en la 8va Transversal',
     subtitle: 'Relación armónica con el perfil urbano de Altamira. El edificio se retranquea generando un zócalo vegetal que aporta privacidad absoluta a las residencias de cota baja.',
-    // Versión panorámica 16:9 (2560 px) ampliada con IA desde el render cuadrado 1080 px
-    image: '/imagen/exterior/RC-exterior.frontal-lejos-16x9.jpeg',
+    image: '/imagen/exterior/RC-exterior.frontal-lejos.jpeg',
     dockLabel: 'Urbana',
+    frameAspect: 'square',
   },
   {
     id: 'ext-celosias',
@@ -59,6 +60,7 @@ const ALL_SLIDES: GallerySlide[] = [
     subtitle: 'Concreto visto en obra limpia, celosías de protección solar y perfilería arquitectónica. Materiales nobles que dialogan con el clima y envejecen con carácter.',
     image: '/imagen/exterior/RC.exterior.ventanal-p1op2.jpeg',
     dockLabel: 'Celosías',
+    frameAspect: 'wide',
   },
   {
     id: 'ext-lateral',
@@ -68,6 +70,7 @@ const ALL_SLIDES: GallerySlide[] = [
     subtitle: 'Muros ciegos en concreto visto intercalados con aberturas estratégicas. Una arquitectura que resguarda la privacidad entre vecinos y orienta las miradas hacia la naturaleza.',
     image: '/imagen/exterior/RC-exterior.costado.izquierdo.jpeg',
     dockLabel: 'Lateral',
+    frameAspect: 'square',
   },
   {
     id: 'ext-acceso',
@@ -77,6 +80,7 @@ const ALL_SLIDES: GallerySlide[] = [
     subtitle: 'El umbral de ingreso está concebido como una transición de serenidad: control de acceso biométrico discreto, pavimento en granito pulido y muro vegetal de bienvenida.',
     image: '/imagen/exterior/RC-exterior.entrada-costado.jpeg',
     dockLabel: 'Acceso',
+    frameAspect: 'square',
   },
   {
     id: 'ext-patio',
@@ -86,6 +90,7 @@ const ALL_SLIDES: GallerySlide[] = [
     subtitle: 'Un microclima fresco al pie del Ávila que ofrece el confort de una casa unifamiliar aislada con la total seguridad de un conjunto privado de autor.',
     image: '/imagen/exterior/RC-exterior.PB-patio.jpeg',
     dockLabel: 'Patio',
+    frameAspect: 'wide',
   },
 
   // 2. PB NORTE · EL ÁVILA
@@ -97,6 +102,7 @@ const ALL_SLIDES: GallerySlide[] = [
     subtitle: 'Alturas libres imponentes de 3.20 metros, salones diáfanos sin columnas intermedias y una transición fluida hacia los ventanales que baña el interior de luz natural tamizada.',
     image: '/imagen/interior/pb-norte/02_PB_Norte_Salon.jpeg',
     dockLabel: 'Salón',
+    frameAspect: 'wide',
   },
   {
     id: 'pbn-terraza',
@@ -106,6 +112,7 @@ const ALL_SLIDES: GallerySlide[] = [
     subtitle: 'Terrazas continuas y jardines privados protegidos del entorno urbano. Un oasis de calma diseñado para la contemplación directa de la cresta verde del Parque Nacional.',
     image: '/imagen/interior/pb-norte/01_PB_Norte_Terraza.jpeg',
     dockLabel: 'Terraza',
+    frameAspect: 'wide',
   },
   {
     id: 'pbn-cocina',
@@ -115,6 +122,7 @@ const ALL_SLIDES: GallerySlide[] = [
     subtitle: 'Isla central escultórica en cuarcita exótica con carpintería europea oculta sin tiradores. Equipada con electrodomésticos empotrados de grado profesional e iluminación cenital.',
     image: '/imagen/interior/pb-norte/03_PB_Norte_Cocina.jpeg',
     dockLabel: 'Cocina',
+    frameAspect: 'wide',
   },
 
   // 3. PB SUR · EL VALLE
@@ -126,6 +134,7 @@ const ALL_SLIDES: GallerySlide[] = [
     subtitle: 'Composición sobria orientada al sur hacia la panorámica del valle de Caracas. Su orientación captura una calidez solar envolvente durante las mañanas y tardes caraqueñas.',
     image: '/imagen/interior/pb-sur/05_PB_Sur_Salon.jpeg',
     dockLabel: 'Salón',
+    frameAspect: 'wide',
   },
   {
     id: 'pbs-terraza',
@@ -135,6 +144,7 @@ const ALL_SLIDES: GallerySlide[] = [
     subtitle: 'Refugio al aire libre con aleros de concreto que proporcionan sombra permanente y resguardo de la lluvia tropical sin restar luminosidad al interior.',
     image: '/imagen/interior/pb-sur/04_PB_Sur_Terraza.jpeg',
     dockLabel: 'Terraza',
+    frameAspect: 'wide',
   },
   {
     id: 'pbs-cocina',
@@ -144,6 +154,7 @@ const ALL_SLIDES: GallerySlide[] = [
     subtitle: 'Concepto abierto que articula elegancia minimalista con funcionalidad gastronómica. Tonos minerales cálidos y conexión directa con el comedor formal y área de servicio.',
     image: '/imagen/interior/pb-sur/06_PB_Sur_Cocina.jpeg',
     dockLabel: 'Cocina',
+    frameAspect: 'wide',
   },
 
   // 4. PENTHOUSE
@@ -155,6 +166,7 @@ const ALL_SLIDES: GallerySlide[] = [
     subtitle: 'Perspectivas de 180° sobre el valle de Caracas y la cresta verde del Ávila, con terrazas perimetrales y privacidad absoluta.',
     image: '/imagen/exterior/RC-exterior.ventanal-PH.jpeg',
     dockLabel: 'Mirador',
+    frameAspect: 'square',
   },
   {
     id: 'ph-doble-altura',
@@ -164,6 +176,7 @@ const ALL_SLIDES: GallerySlide[] = [
     subtitle: 'Grandes luces estructurales con losas en voladizo continuo. Fachadas completamente acristaladas con atenuación solar y acústica de máxima especificación.',
     image: '/imagen/exterior/RC.exterior.ventanal.jpeg',
     dockLabel: 'Doble Altura',
+    frameAspect: 'square',
   },
   {
     id: 'ph-transicion',
@@ -173,6 +186,7 @@ const ALL_SLIDES: GallerySlide[] = [
     subtitle: 'La modulación de celosías regula el asoleamiento de la tarde, creando un juego dinámico de luces y sombras en los salones de doble altura.',
     image: '/imagen/exterior/RC.exterior.sala-ventanal-p1op2.jpeg',
     dockLabel: 'Ventanales',
+    frameAspect: 'wide',
   },
 ];
 
@@ -182,6 +196,8 @@ interface AppleCircularLoupeImageProps {
   zoomAlt: string;
   loupeHint: string;
   priority?: boolean;
+  onSwipeLeft?: () => void;
+  onSwipeRight?: () => void;
   children?: React.ReactNode;
 }
 
@@ -191,17 +207,34 @@ const AppleCircularLoupeImage: React.FC<AppleCircularLoupeImageProps> = ({
   zoomAlt,
   loupeHint,
   priority = false,
+  onSwipeLeft,
+  onSwipeRight,
   children,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
-  // La lupa se activa/desactiva con clic (o toque) sobre la imagen
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const [isLoupeActive, setIsLoupeActive] = useState(false);
   const [coords, setCoords] = useState({ x: 0, y: 0 });
   const [dimensions, setDimensions] = useState({ width: 0, height: 0 });
 
-  const LENS_DIAMETER = 190; // Diámetro óptico lupa circular clásica Apple
+  const LENS_DIAMETER = 190;
   const LENS_RADIUS = LENS_DIAMETER / 2;
   const ZOOM_FACTOR = 2;
+
+  useEffect(() => {
+    setIsLoupeActive(false);
+  }, [src]);
+
+  useEffect(() => {
+    if (!isLoupeActive) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsLoupeActive(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isLoupeActive]);
 
   const updateCoordinates = (clientX: number, clientY: number) => {
     if (!containerRef.current) return;
@@ -211,28 +244,33 @@ const AppleCircularLoupeImage: React.FC<AppleCircularLoupeImageProps> = ({
     setCoords({ x, y });
   };
 
-  // Al desplazar la galería la imagen se mueve bajo el cursor: se apaga la lupa
-  useEffect(() => {
-    if (!isLoupeActive) return;
-    const deactivate = () => setIsLoupeActive(false);
-    window.addEventListener('scroll', deactivate, { passive: true, once: true });
-    return () => window.removeEventListener('scroll', deactivate);
-  }, [isLoupeActive]);
-
   const handleClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if ((e.target as HTMLElement).closest('button')) return;
     if (!containerRef.current) return;
+    if (isLoupeActive) {
+      setIsLoupeActive(false);
+      return;
+    }
     const rect = containerRef.current.getBoundingClientRect();
     setDimensions({ width: rect.width, height: rect.height });
     updateCoordinates(e.clientX, e.clientY);
-    setIsLoupeActive((active) => !active);
+    setIsLoupeActive(true);
   };
 
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (isLoupeActive) updateCoordinates(e.clientX, e.clientY);
+    if (!isLoupeActive) return;
+    updateCoordinates(e.clientX, e.clientY);
   };
 
   const handleMouseLeave = () => {
-    setIsLoupeActive(false);
+    if (isLoupeActive) {
+      setIsLoupeActive(false);
+    }
+  };
+
+  const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (e.touches.length !== 1) return;
+    touchStartRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
   };
 
   const handleTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
@@ -241,35 +279,41 @@ const AppleCircularLoupeImage: React.FC<AppleCircularLoupeImageProps> = ({
     updateCoordinates(touch.clientX, touch.clientY);
   };
 
+  const handleTouchEnd = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (isLoupeActive || !touchStartRef.current || e.changedTouches.length === 0) {
+      touchStartRef.current = null;
+      return;
+    }
+    const dx = e.changedTouches[0].clientX - touchStartRef.current.x;
+    const dy = e.changedTouches[0].clientY - touchStartRef.current.y;
+    touchStartRef.current = null;
+    if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+      if (dx < 0) onSwipeLeft?.();
+      else onSwipeRight?.();
+    }
+  };
+
   return (
     <div
       ref={containerRef}
       onClick={handleClick}
       onMouseMove={handleMouseMove}
       onMouseLeave={handleMouseLeave}
+      onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
-      className={`relative w-full h-full bg-[#1B1813] group select-none overflow-hidden ${
+      onTouchEnd={handleTouchEnd}
+      className={`relative w-full h-full bg-[#EFEBE0] group select-none overflow-hidden ${
         isLoupeActive ? 'cursor-zoom-out' : 'cursor-zoom-in'
       }`}
     >
-      {/* Fondo difuminado de la misma foto: rellena los bordes cuando la imagen no es panorámica */}
-      <OptimizedPicture
-        src={src}
-        alt=""
-        priority={priority}
-        rootMargin="300px 700px"
-        wrapperClassName="absolute inset-0"
-        className="absolute inset-0 w-full h-full object-cover object-center scale-110 blur-2xl brightness-[0.85] saturate-[1.1]"
-      />
-
-      {/* Imagen Arquitectónica HD completa, sin recortes (IntersectionObserver + AVIF/WebP + Prefetch Horizontal) */}
+      {/* Imagen Arquitectónica HD Full-Bleed */}
       <OptimizedPicture
         src={src}
         alt={alt}
         priority={priority}
         rootMargin="300px 700px"
         wrapperClassName="relative w-full h-full"
-        className="absolute inset-0 w-full h-full object-contain object-center contrast-[1.03] saturate-[1.05] brightness-[1.02]"
+        className="absolute inset-0 w-full h-full object-cover object-center contrast-[1.03] saturate-[1.05] brightness-[1.02]"
       />
 
       {/* Sutil halo interior para acabado editorial */}
@@ -277,7 +321,7 @@ const AppleCircularLoupeImage: React.FC<AppleCircularLoupeImageProps> = ({
 
       {children}
 
-      {/* Lupa Circular Clásica Estilo Apple */}
+      {/* Lupa Circular Clásica Estilo Apple (Activada al hacer clic · Zoom 2x) */}
       <div
         className="pointer-events-none absolute z-30 rounded-full overflow-hidden transition-opacity duration-150 ease-out"
         style={{
@@ -292,7 +336,6 @@ const AppleCircularLoupeImage: React.FC<AppleCircularLoupeImageProps> = ({
           border: '2.5px solid rgba(255, 255, 255, 0.95)',
         }}
       >
-        {/* Renderizado Aumentado a 2x montado bajo demanda al activar la lupa */}
         {isLoupeActive && dimensions.width > 0 && (
           <OptimizedPicture
             src={src}
@@ -305,18 +348,19 @@ const AppleCircularLoupeImage: React.FC<AppleCircularLoupeImageProps> = ({
               height: `${dimensions.height * ZOOM_FACTOR}px`,
               left: `${LENS_RADIUS - coords.x * ZOOM_FACTOR}px`,
               top: `${LENS_RADIUS - coords.y * ZOOM_FACTOR}px`,
-              objectFit: 'contain',
+              objectFit: 'cover',
+              objectPosition: 'center',
             }}
           />
         )}
 
-        {/* Reflejo Especular Diagonal (Bisel Óptico Apple) */}
+        {/* Reflejo Especular Diagonal */}
         <div className="absolute inset-0 rounded-full bg-gradient-to-tr from-transparent via-white/[0.1] to-white/[0.3] pointer-events-none" />
 
         {/* Anillo Perimetral Biselado Oro Cálido */}
         <div className="absolute inset-0 rounded-full border border-[#8C7452]/40 pointer-events-none" />
 
-        {/* Retícula de Precisión con Micro-Punto Central */}
+        {/* Retícula de Precisión */}
         <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
           <div className="w-5 h-[1px] bg-white/80 absolute shadow-[0_0_2px_rgba(0,0,0,0.6)]" />
           <div className="h-5 w-[1px] bg-white/80 absolute shadow-[0_0_2px_rgba(0,0,0,0.6)]" />
@@ -329,31 +373,36 @@ const AppleCircularLoupeImage: React.FC<AppleCircularLoupeImageProps> = ({
         </div>
       </div>
 
-      {/* Pista de la lupa: icono en cristal que despliega su etiqueta al pasar sobre la imagen */}
+      {/* Pista de la lupa */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute top-4 right-4 sm:top-5 sm:right-5 z-20 flex items-center h-10 pl-2.5 pr-2.5 group-hover:pr-4 rounded-full bg-[#1B1813]/45 backdrop-blur-xl border border-white/25 text-[#FAF9F6] shadow-[0_10px_28px_rgba(27,24,19,0.28),inset_0_1px_0_rgba(255,255,255,0.18)] transition-all duration-300 ease-out"
+        className="pointer-events-none absolute top-3 right-3 sm:top-4 sm:right-4 z-20 px-2.5 sm:px-3 py-1 rounded-full bg-white/20 backdrop-blur-md border border-white/35 text-[9.5px] sm:text-[10.5px] font-mono tracking-wider text-[#FAF9F6] [text-shadow:0_1px_6px_rgba(0,0,0,0.65)] shadow-[0_8px_24px_rgba(27,24,19,0.12)] transition-opacity duration-200"
         style={{ opacity: isLoupeActive ? 0 : 1 }}
       >
-        <span className="flex items-center justify-center w-5 h-5 text-[#E6D3AE]">
-          <ZoomIn className="w-[18px] h-[18px]" strokeWidth={1.6} />
-        </span>
-        <span className="max-w-0 group-hover:max-w-[180px] group-hover:ml-2 overflow-hidden whitespace-nowrap font-meta text-[10px] transition-all duration-300 ease-out">
-          {loupeHint}
-        </span>
+        {loupeHint}
       </div>
     </div>
   );
 };
-
 
 export const HorizontalGallery = () => {
   const intl = useIntl();
   const targetRef = useRef<HTMLDivElement>(null);
   const [selectedCategory, setSelectedCategory] = useState<GalleryCategoryId>('exteriores');
   const [activeSlideIndex, setActiveSlideIndex] = useState(0);
+  const [isMobileViewport, setIsMobileViewport] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth < 768 : false
+  );
 
-  // Filtrado reactivo de diapositivas según categoría activa
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mq = window.matchMedia('(max-width: 767px)');
+    const sync = () => setIsMobileViewport(mq.matches);
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, []);
+
   const currentSlides = useMemo(() => {
     return ALL_SLIDES.filter((slide) => slide.categoryId === selectedCategory);
   }, [selectedCategory]);
@@ -362,7 +411,6 @@ export const HorizontalGallery = () => {
     target: targetRef,
   });
 
-  // Transformación horizontal ligada al número de diapositivas de la categoría activa
   const maxTranslatePercent = useMemo(() => {
     if (currentSlides.length <= 1) return '0%';
     return `-${((currentSlides.length - 1) / currentSlides.length) * 100}%`;
@@ -371,6 +419,7 @@ export const HorizontalGallery = () => {
   const x = useTransform(scrollYProgress, [0, 1], ['0%', maxTranslatePercent]);
 
   useMotionValueEvent(scrollYProgress, 'change', (latest) => {
+    if (isMobileViewport) return;
     const total = currentSlides.length;
     if (total <= 1) {
       setActiveSlideIndex(0);
@@ -383,7 +432,7 @@ export const HorizontalGallery = () => {
   const handleSelectCategory = (categoryId: GalleryCategoryId) => {
     setSelectedCategory(categoryId);
     setActiveSlideIndex(0);
-    if (targetRef.current) {
+    if (!isMobileViewport && targetRef.current) {
       const rect = targetRef.current.getBoundingClientRect();
       const sectionTop = rect.top + window.pageYOffset;
       window.scrollTo({ top: sectionTop, behavior: 'smooth' });
@@ -391,43 +440,238 @@ export const HorizontalGallery = () => {
   };
 
   const scrollToSlide = (index: number) => {
+    const safeIndex = Math.max(0, Math.min(index, currentSlides.length - 1));
+    if (isMobileViewport) {
+      setActiveSlideIndex(safeIndex);
+      return;
+    }
     if (!targetRef.current) return;
     const total = currentSlides.length;
     if (total <= 1) return;
     const rect = targetRef.current.getBoundingClientRect();
     const sectionTop = rect.top + window.pageYOffset;
     const sectionHeight = targetRef.current.offsetHeight - window.innerHeight;
-    const targetY = sectionTop + (index / (total - 1)) * sectionHeight;
+    const targetY = sectionTop + (safeIndex / (total - 1)) * sectionHeight;
     window.scrollTo({ top: targetY, behavior: 'smooth' });
+  };
+
+  const handlePrevSlide = () => {
+    const nextIdx = (activeSlideIndex - 1 + currentSlides.length) % currentSlides.length;
+    scrollToSlide(nextIdx);
+  };
+
+  const handleNextSlide = () => {
+    const nextIdx = (activeSlideIndex + 1) % currentSlides.length;
+    scrollToSlide(nextIdx);
+  };
+
+  const activeMobileSlide = currentSlides[activeSlideIndex] || currentSlides[0];
+
+  const renderDock = (compact?: boolean) => (
+    <div
+      className={`flex flex-col lg:flex-row items-center gap-1 lg:gap-2 px-2 py-1.5 lg:px-2.5 lg:py-1.5 rounded-2xl lg:rounded-full bg-[#FAF9F6]/92 backdrop-blur-2xl border border-[#1B1813]/12 shadow-[0_12px_32px_rgba(27,24,19,0.09),inset_0_1px_0_rgba(255,255,255,0.95)] ${
+        compact ? 'w-full max-w-full' : 'max-w-[96vw]'
+      }`}
+    >
+      {/* Categorías Principales */}
+      <div className="flex items-center gap-0.5 sm:gap-1 overflow-x-auto no-scrollbar max-w-full">
+        {CATEGORIES.map((cat) => {
+          const isCatActive = selectedCategory === cat.id;
+          return (
+            <button
+              key={cat.id}
+              type="button"
+              onClick={() => handleSelectCategory(cat.id)}
+              aria-pressed={isCatActive}
+              className={`px-3 lg:px-3.5 h-8 sm:h-8 rounded-full text-[10px] font-mono tracking-[0.13em] uppercase whitespace-nowrap shrink-0 transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8C7452] ${
+                isCatActive
+                  ? 'bg-[#1B1813] text-[#FAF9F6] font-semibold shadow-[0_2px_8px_rgba(27,24,19,0.22)]'
+                  : 'text-[#5A554A] hover:text-[#1B1813] hover:bg-[#1B1813]/[0.06]'
+              }`}
+            >
+              {intl.formatMessage({
+                id: `gallery.cat.${cat.id}.label`,
+                defaultMessage: cat.label,
+              })}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Separador Arquitectónico */}
+      <div
+        aria-hidden="true"
+        className="w-[92%] h-[1px] lg:w-[1px] lg:h-5 bg-[#1B1813]/12 shrink-0"
+      />
+
+      {/* Perspectivas de la Categoría Activa */}
+      <div className="flex items-center gap-0.5 sm:gap-1 overflow-x-auto no-scrollbar max-w-full">
+        {currentSlides.map((slide, idx) => {
+          const isActive = activeSlideIndex === idx;
+          return (
+            <button
+              key={slide.id}
+              type="button"
+              onClick={() => scrollToSlide(idx)}
+              aria-pressed={isActive}
+              className={`px-2.5 lg:px-3 h-7 sm:h-8 rounded-full text-[10px] font-mono tracking-[0.12em] uppercase whitespace-nowrap shrink-0 transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8C7452] ${
+                isActive
+                  ? 'bg-[#8C7452] text-[#FAF9F6] font-medium shadow-[0_2px_10px_rgba(140,116,82,0.3)]'
+                  : 'text-[#5A554A] hover:text-[#1B1813] hover:bg-[#1B1813]/[0.06]'
+              }`}
+            >
+              {intl.formatMessage({
+                id: `gallery.slide.${slide.id}.dock`,
+                defaultMessage: slide.dockLabel,
+              })}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Contador Editorial */}
+      <span
+        aria-hidden="true"
+        className="hidden xl:inline-flex items-center pl-1.5 pr-2 font-mono text-[10px] tabular-nums tracking-widest text-[#8C7452] border-l border-[#1B1813]/10 shrink-0"
+      >
+        {String(activeSlideIndex + 1).padStart(2, '0')}/{String(currentSlides.length).padStart(2, '0')}
+      </span>
+    </div>
+  );
+
+  const renderSlideCaption = (slide: GallerySlide) => {
+    const translatedTitle = intl.formatMessage({
+      id: `gallery.slide.${slide.id}.title`,
+      defaultMessage: slide.title,
+    });
+    const translatedTag = intl.formatMessage({
+      id: `gallery.slide.${slide.id}.tag`,
+      defaultMessage: slide.tag,
+    });
+    const translatedSubtitle = intl.formatMessage({
+      id: `gallery.slide.${slide.id}.subtitle`,
+      defaultMessage: slide.subtitle,
+    });
+    const translatedBadge = intl.formatMessage({
+      id: `gallery.cat.${slide.categoryId}.badge`,
+      defaultMessage:
+        CATEGORIES.find((c) => c.id === slide.categoryId)?.badge || 'RESIDENCIAS',
+    });
+
+    return (
+      <div className="pointer-events-none absolute left-3 right-3 sm:right-auto bottom-3 sm:left-6 sm:bottom-6 lg:left-8 lg:bottom-8 z-20 max-w-md lg:max-w-xl rounded-2xl bg-transparent backdrop-blur-[4px] border border-white/25 p-3.5 sm:p-5 flex flex-col space-y-1.5 sm:space-y-2.5">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+          <span className="text-[9.5px] sm:text-[10px] font-mono tracking-[0.18em] text-[#FAF9F6] uppercase font-semibold [text-shadow:0_1px_6px_rgba(0,0,0,0.75)]">
+            {translatedBadge}
+          </span>
+          <span className="text-white/75 text-xs font-mono [text-shadow:0_1px_6px_rgba(0,0,0,0.75)]" aria-hidden="true">
+            ·
+          </span>
+          <span className="text-[9.5px] sm:text-[10px] font-mono tracking-widest text-[#FAF9F6]/95 uppercase font-medium [text-shadow:0_1px_8px_rgba(0,0,0,0.85)]">
+            {translatedTag}
+          </span>
+        </div>
+
+        <h2 className="font-display text-xl sm:text-3xl lg:text-[2.35rem] text-[#FAF9F6] leading-[1.08] tracking-tight [text-wrap:balance] [text-shadow:0_2px_14px_rgba(0,0,0,0.75),0_1px_3px_rgba(0,0,0,0.9)]">
+          {translatedTitle}
+        </h2>
+
+        <p className="font-serif text-xs sm:text-sm md:text-[15px] text-[#FAF9F6]/95 leading-relaxed font-light line-clamp-3 sm:line-clamp-none [text-shadow:0_1px_10px_rgba(0,0,0,0.8),0_1px_2px_rgba(0,0,0,0.9)]">
+          {translatedSubtitle}
+        </p>
+      </div>
+    );
   };
 
   return (
     <section
       ref={targetRef}
       id="galeria"
-      className="relative h-[450vh] bg-[#FAF9F6] border-t border-[#1B1813]/10"
+      className="relative md:h-[380vh] bg-[#FAF9F6] border-t border-[#1B1813]/10"
     >
-      <div className="sticky top-0 flex h-screen items-center overflow-hidden">
-        {/* Resplandor ambiental marfil cálido */}
+      {/* ── VISTA MÓVIL (< 768px): EXPERIENCIA TÁCTIL SWIPEABLE CON IMÁGENES DE GRAN FORMATO ── */}
+      <div className="md:hidden relative w-full bg-[#FAF9F6] pt-[92px] pb-7 px-3 flex flex-col gap-3.5">
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_0%,rgba(140,116,82,0.06)_0%,transparent_60%)] pointer-events-none" />
 
-        {/* Identificador Superior Izquierdo Minimalista */}
-        <div className="absolute top-6 left-6 sm:left-12 z-20 hidden md:flex items-center space-x-3 pointer-events-none">
-          <div className="w-2 h-2 rounded-full bg-[#8C7452] shadow-[0_0_8px_rgba(140,116,82,0.35)]" />
-          <span className="font-mono text-[10px] sm:text-[10px] text-[#75603F] tracking-[0.25em] uppercase font-semibold">
-            {intl.formatMessage({ id: 'gallery.kickerLeft' })}
-          </span>
-          <span className="text-[#1B1813]/20 text-xs font-mono">·</span>
-          <span className="font-meta text-[10px] sm:text-[10px] text-[#5A554A] tracking-[0.2em] uppercase">
-            {intl.formatMessage({ id: 'gallery.kickerRight' })}
-          </span>
+        {/* Cabecera Editorial Móvil */}
+        <div className="relative z-10 flex items-center justify-between gap-2 px-1">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="font-mono text-[10px] text-[#75603F] tracking-[0.2em] uppercase font-semibold truncate">
+              {intl.formatMessage({ id: 'gallery.kickerLeft' })}
+            </span>
+            <span className="text-[#1B1813]/25 text-xs font-mono" aria-hidden="true">·</span>
+            <span className="font-mono text-[10px] tabular-nums text-[#8C7452] shrink-0">
+              {String(activeSlideIndex + 1).padStart(2, '0')}/{String(currentSlides.length).padStart(2, '0')}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={handlePrevSlide}
+              aria-label={intl.formatMessage({ id: 'gallery.prevSlide' })}
+              className="w-9 h-9 rounded-full bg-white/90 border border-[#1B1813]/12 text-[#1B1813] flex items-center justify-center active:scale-95 transition-transform cursor-pointer"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={handleNextSlide}
+              aria-label={intl.formatMessage({ id: 'gallery.nextSlide' })}
+              className="w-9 h-9 rounded-full bg-white/90 border border-[#1B1813]/12 text-[#1B1813] flex items-center justify-center active:scale-95 transition-transform cursor-pointer"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
         </div>
 
-        {/* Indicador de Desplazamiento Superior Derecho */}
-        <div className="absolute top-6 right-6 sm:right-12 z-20 hidden md:flex items-center space-x-2 text-[10px] font-mono text-[#5A554A] tracking-widest pointer-events-none">
-          <span className="hidden lg:inline">{intl.formatMessage({ id: 'gallery.scrollHint' })}</span>
-          <span className="text-[#8C7452]">→</span>
+        {/* Marco Fotográfico Móvil Amplio (64dvh) */}
+        <div className="relative z-10 w-full h-[64dvh] min-h-[420px] max-h-[640px] rounded-2xl overflow-hidden border border-[#1B1813]/10 shadow-[0_20px_48px_-12px_rgba(27,24,19,0.16)] bg-[#EFEBE0]">
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={activeMobileSlide.id}
+              initial={{ opacity: 0.25 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0.25 }}
+              transition={{ duration: 0.25, ease: 'easeOut' }}
+              className="w-full h-full"
+            >
+              <AppleCircularLoupeImage
+                src={activeMobileSlide.image}
+                alt={intl.formatMessage({
+                  id: `gallery.slide.${activeMobileSlide.id}.title`,
+                  defaultMessage: activeMobileSlide.title,
+                })}
+                zoomAlt={intl.formatMessage(
+                  { id: 'gallery.zoomAlt' },
+                  {
+                    title: intl.formatMessage({
+                      id: `gallery.slide.${activeMobileSlide.id}.title`,
+                      defaultMessage: activeMobileSlide.title,
+                    }),
+                  }
+                )}
+                loupeHint={intl.formatMessage({ id: 'gallery.loupeHint' })}
+                priority
+                onSwipeLeft={handleNextSlide}
+                onSwipeRight={handlePrevSlide}
+              >
+                {renderSlideCaption(activeMobileSlide)}
+              </AppleCircularLoupeImage>
+            </motion.div>
+          </AnimatePresence>
         </div>
+
+        {/* Barra de Navegación Arquitectónica Inferior Móvil (Cero Colisión) */}
+        <div className="relative z-10 w-full flex justify-center">
+          {renderDock(true)}
+        </div>
+      </div>
+
+      {/* ── VISTA TABLET & ESCRITORIO (>= 768px): GALERÍA HORIZONTAL FULL-STAGE DE GRAN ESCALA ── */}
+      <div className="hidden md:flex sticky top-0 h-[100dvh] flex-col justify-between overflow-hidden pt-[62px] lg:pt-[64px]">
+        {/* Resplandor ambiental marfil cálido */}
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_0%,rgba(140,116,82,0.06)_0%,transparent_60%)] pointer-events-none" />
 
         {/* Barra Láser de Progreso Superior */}
         <motion.div
@@ -435,147 +679,96 @@ export const HorizontalGallery = () => {
           className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-[#8C7452] via-[#C9A86A] to-[#8C7452] origin-left z-30"
         />
 
-        {/* Carrusel Horizontal de Perspectivas Filtradas */}
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={selectedCategory}
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
-            transition={{ duration: 0.35, ease: 'easeOut' }}
-            style={{ x, width: `${currentSlides.length * 100}vw` }}
-            className="flex"
-          >
-            {currentSlides.map((slide, index) => {
-              const translatedTitle = intl.formatMessage({
-                id: `gallery.slide.${slide.id}.title`,
-                defaultMessage: slide.title,
-              });
-              const translatedTag = intl.formatMessage({
-                id: `gallery.slide.${slide.id}.tag`,
-                defaultMessage: slide.tag,
-              });
-              const translatedSubtitle = intl.formatMessage({
-                id: `gallery.slide.${slide.id}.subtitle`,
-                defaultMessage: slide.subtitle,
-              });
-              const translatedBadge = intl.formatMessage({
-                id: `gallery.cat.${slide.categoryId}.badge`,
-                defaultMessage:
-                  CATEGORIES.find((c) => c.id === slide.categoryId)?.badge || 'RESIDENCIAS',
-              });
+        {/* Cabecera Editorial Fina (Siempre debajo del Header fijo, nunca tapada) */}
+        <div className="relative z-20 shrink-0 w-full max-w-[1780px] mx-auto px-5 lg:px-8 pt-2.5 pb-2 flex items-center justify-between gap-4">
+          <div className="flex items-center space-x-2.5 min-w-0">
+            <span className="font-mono text-[10px] text-[#75603F] tracking-[0.24em] uppercase font-semibold truncate">
+              {intl.formatMessage({ id: 'gallery.kickerLeft' })}
+            </span>
+            <span className="text-[#1B1813]/20 text-xs font-mono" aria-hidden="true">·</span>
+            <span className="font-meta text-[10px] text-[#5A554A] tracking-[0.2em] uppercase truncate">
+              {intl.formatMessage({ id: 'gallery.kickerRight' })}
+            </span>
+          </div>
 
-              return (
-                <div
-                  key={slide.id}
-                  className="relative w-screen h-screen flex items-center justify-center px-3 sm:px-6 md:px-10 pt-14 pb-28 sm:pb-32"
-                >
-                  <div className="relative w-full max-w-[1600px] h-[62vh] sm:h-[70vh] md:h-[74vh] rounded-3xl overflow-hidden border border-[#1B1813]/10 shadow-[0_24px_60px_-15px_rgba(27,24,19,0.14)] bg-[#EFEBE0]">
-                    <AppleCircularLoupeImage
-                      src={slide.image}
-                      alt={translatedTitle}
-                      zoomAlt={intl.formatMessage(
-                        { id: 'gallery.zoomAlt' },
-                        { title: translatedTitle }
-                      )}
-                      loupeHint={intl.formatMessage({ id: 'gallery.loupeHint' })}
-                      priority={index === activeSlideIndex || index === activeSlideIndex + 1}
+          <div className="flex items-center gap-3 shrink-0">
+            <div className="hidden lg:flex items-center space-x-2 text-[10px] font-mono text-[#5A554A] tracking-widest pointer-events-none">
+              <span>{intl.formatMessage({ id: 'gallery.scrollHint' })}</span>
+              <span className="text-[#8C7452]">→</span>
+            </div>
+
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={handlePrevSlide}
+                aria-label={intl.formatMessage({ id: 'gallery.prevSlide' })}
+                className="w-7 h-7 rounded-full bg-white/85 hover:bg-[#1B1813] text-[#1B1813] hover:text-[#FAF9F6] border border-[#1B1813]/12 flex items-center justify-center transition-colors cursor-pointer"
+              >
+                <ChevronLeft className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={handleNextSlide}
+                aria-label={intl.formatMessage({ id: 'gallery.nextSlide' })}
+                className="w-7 h-7 rounded-full bg-white/85 hover:bg-[#1B1813] text-[#1B1813] hover:text-[#FAF9F6] border border-[#1B1813]/12 flex items-center justify-center transition-colors cursor-pointer"
+              >
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Escenario Horizontal de Imágenes de Gran Formato (ocupa todo el alto útil entre cabecera y dock) */}
+        <div className="relative z-10 flex-1 min-h-0 w-full flex items-center overflow-hidden">
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={selectedCategory}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.3, ease: 'easeOut' }}
+              style={{ x, width: `${currentSlides.length * 100}vw` }}
+              className="flex h-full"
+            >
+              {currentSlides.map((slide, index) => {
+                const translatedTitle = intl.formatMessage({
+                  id: `gallery.slide.${slide.id}.title`,
+                  defaultMessage: slide.title,
+                });
+
+                return (
+                  <div
+                    key={slide.id}
+                    className="relative w-screen h-full flex items-center justify-center px-3 md:px-5 lg:px-7 py-1"
+                  >
+                    <div
+                      className={`relative w-full h-full min-h-0 rounded-2xl lg:rounded-3xl overflow-hidden border border-[#1B1813]/10 shadow-[0_24px_60px_-15px_rgba(27,24,19,0.14)] bg-[#EFEBE0] ${
+                        slide.frameAspect === 'square' ? 'max-w-[1260px]' : 'max-w-[1760px]'
+                      }`}
                     >
-                      {/* Velo inferior suave: da legibilidad al texto sin tapar la foto */}
-                      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 z-10 bg-gradient-to-t from-[#1B1813]/70 via-[#1B1813]/25 to-transparent" />
-
-                      {/* Contenido Editorial transparente sobre la imagen */}
-                      <div className="pointer-events-none absolute left-4 right-4 sm:right-auto bottom-4 sm:left-8 sm:bottom-8 z-20 max-w-xl flex flex-col space-y-2 sm:space-y-2.5 [text-shadow:0_1px_12px_rgba(27,24,19,0.45)]">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="px-2.5 py-0.5 rounded-full bg-white/10 border border-white/30 text-[10px] font-mono tracking-[0.2em] text-[#E6D3AE] uppercase font-semibold">
-                            {translatedBadge}
-                          </span>
-                          <span className="text-white/40 text-xs font-mono" aria-hidden="true">·</span>
-                          <span className="text-[10px] font-mono tracking-widest text-white/80 uppercase font-medium">
-                            {translatedTag}
-                          </span>
-                        </div>
-
-                        <h2 className="font-display text-xl sm:text-3xl md:text-[2.1rem] text-[#FAF9F6] leading-[1.1] tracking-tight">
-                          {translatedTitle}
-                        </h2>
-
-                        <p className="font-serif text-xs sm:text-sm text-[#FAF9F6]/85 leading-relaxed font-light">
-                          {translatedSubtitle}
-                        </p>
-                      </div>
-                    </AppleCircularLoupeImage>
+                      <AppleCircularLoupeImage
+                        src={slide.image}
+                        alt={translatedTitle}
+                        zoomAlt={intl.formatMessage(
+                          { id: 'gallery.zoomAlt' },
+                          { title: translatedTitle }
+                        )}
+                        loupeHint={intl.formatMessage({ id: 'gallery.loupeHint' })}
+                        priority={index === activeSlideIndex || index === activeSlideIndex + 1}
+                      >
+                        {renderSlideCaption(slide)}
+                      </AppleCircularLoupeImage>
+                    </div>
                   </div>
-                </div>
-              );
-            })}
-          </motion.div>
-        </AnimatePresence>
+                );
+              })}
+            </motion.div>
+          </AnimatePresence>
+        </div>
 
-        {/* Barra / Navbar Flotante Inferior Unificada de Doble Nivel (Auténtico Apple Vision / Liquid Glass) */}
-        <div className="absolute bottom-4 sm:bottom-6 left-1/2 -translate-x-1/2 z-30 flex flex-col items-center gap-1.5 sm:gap-2 p-1.5 sm:p-2.5 rounded-2xl sm:rounded-3xl bg-white/55 backdrop-blur-3xl border border-white/80 shadow-[0_20px_50px_rgba(27,24,19,0.12),0_4px_12px_rgba(0,0,0,0.04),inset_0_1px_1.5px_rgba(255,255,255,0.9),inset_0_-1px_1px_rgba(0,0,0,0.03)] ring-1 ring-black/[0.04] max-w-[96vw]">
-          {/* Nivel Superior: Selector de Categorías Principales */}
-          <div className="flex items-center gap-1 sm:gap-1.5 overflow-x-auto no-scrollbar py-0.5 px-1 max-w-full">
-            {CATEGORIES.map((cat) => {
-              const isCatActive = selectedCategory === cat.id;
-              return (
-                <button
-                  key={cat.id}
-                  onClick={() => handleSelectCategory(cat.id)}
-                  className={`px-3 sm:px-4 py-1 sm:py-1.5 min-h-[34px] sm:min-h-0 rounded-full text-[11px] sm:text-[10px] font-mono tracking-wider transition-all duration-200 uppercase whitespace-nowrap flex items-center space-x-1.5 cursor-pointer ${
-                    isCatActive
-                      ? 'bg-[#1B1813]/90 text-[#FAF9F6] shadow-[0_2px_8px_rgba(27,24,19,0.2),inset_0_1px_0.5px_rgba(255,255,255,0.25)] border border-white/20 backdrop-blur-md font-semibold'
-                      : 'text-[#5A554A] hover:text-[#1B1813] hover:bg-white/60 hover:shadow-[0_2px_6px_rgba(0,0,0,0.04),inset_0_1px_1px_rgba(255,255,255,0.8)] border border-transparent hover:border-white/50'
-                  }`}
-                >
-                  <span
-                    className={`w-1.5 h-1.5 rounded-full ${
-                      isCatActive ? 'bg-[#C9A86A] shadow-[0_0_6px_#C9A86A]' : 'bg-[#1B1813]/25'
-                    }`}
-                  />
-                  <span>
-                    {intl.formatMessage({
-                      id: `gallery.cat.${cat.id}.label`,
-                      defaultMessage: cat.label,
-                    })}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Línea Divisoria de Cristal Especular */}
-          <div className="w-[92%] h-[1px] bg-gradient-to-r from-transparent via-[#1B1813]/10 to-transparent shadow-[0_1px_0_rgba(255,255,255,0.8)]" />
-
-          {/* Nivel Inferior: Perspectivas de la Categoría Activa */}
-          <div className="flex items-center gap-1 sm:gap-1.5 overflow-x-auto no-scrollbar py-0.5 px-1 max-w-full">
-            {currentSlides.map((slide, idx) => {
-              const isActive = activeSlideIndex === idx;
-              return (
-                <button
-                  key={slide.id}
-                  onClick={() => scrollToSlide(idx)}
-                  className={`px-2.5 sm:px-3.5 py-1 min-h-[34px] sm:min-h-0 rounded-full text-[11px] sm:text-[10px] font-mono tracking-wider transition-all duration-200 uppercase whitespace-nowrap flex items-center space-x-1.5 cursor-pointer ${
-                    isActive
-                      ? 'bg-gradient-to-r from-[#8C7452] to-[#A08255] text-white shadow-[0_2px_8px_rgba(140,116,82,0.35),inset_0_1px_0.5px_rgba(255,255,255,0.3)] border border-white/30 font-medium'
-                      : 'text-[#5A554A] hover:text-[#1B1813] hover:bg-white/60 hover:shadow-[0_2px_6px_rgba(0,0,0,0.04),inset_0_1px_1px_rgba(255,255,255,0.8)] border border-transparent hover:border-white/50'
-                  }`}
-                >
-                  <span
-                    className={`w-1.5 h-1.5 rounded-full ${
-                      isActive ? 'bg-white shadow-[0_0_4px_#ffffff]' : 'bg-[#1B1813]/25'
-                    }`}
-                  />
-                  <span>
-                    {intl.formatMessage({
-                      id: `gallery.slide.${slide.id}.dock`,
-                      defaultMessage: slide.dockLabel,
-                    })}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+        {/* Barra de Navegación Arquitectónica Inferior (Fila independiente · Cero Colisión) */}
+        <div className="relative z-30 shrink-0 w-full flex justify-center px-4 py-2.5 lg:py-3">
+          {renderDock(false)}
         </div>
       </div>
     </section>

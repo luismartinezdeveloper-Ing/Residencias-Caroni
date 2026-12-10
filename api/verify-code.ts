@@ -1,4 +1,4 @@
-import type { VercelRequest, VercelResponse } from '@vercel/node';
+import type { VercelRequest, VercelResponse } from './_vercelTypes';
 import { SignJWT } from 'jose';
 import { getJwtSecret, isValidAccessCode, normalizeAccessCode } from '../server/security/auth';
 import { getClientIp, handleCors } from '../server/security/http';

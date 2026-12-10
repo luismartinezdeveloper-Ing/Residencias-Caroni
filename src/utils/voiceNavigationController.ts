@@ -2,7 +2,7 @@
 
 export type VoiceNavigationCommand =
   // 3D Building Views
-  | { type: 'SET_VIEW_MODE'; mode: 'assembled' | 'maps3d'; label: string }
+  | { type: 'SET_VIEW_MODE'; mode: 'assembled' | 'exploded' | 'floorplan' | 'maps3d'; label: string }
   // Solar / Lighting Simulation
   | { type: 'SET_SOLAR_MODE'; mode: 'morning' | 'golden' | 'night'; label: string }
   // Camera Views
@@ -161,7 +161,20 @@ export class VoiceNavigationController {
       .replace(/[\u0300-\u036f]/g, "") // remove accents for robust matching
       .trim();
 
-    // 1. View Modes: Maqueta 3D (vista general unificada) / Entorno 3D
+    // 1. View Modes: Exploded / Assembled / Floorplan / Maps 3D
+    if (
+      clean.includes('explosion') ||
+      clean.includes('modo explosion') ||
+      clean.includes('despiece') ||
+      clean.includes('desarmar') ||
+      clean.includes('separar pisos') ||
+      clean.includes('estratos') ||
+      clean.includes('por niveles') ||
+      clean.includes('niveles')
+    ) {
+      return { type: 'SET_VIEW_MODE', mode: 'exploded', label: 'Vista por Niveles' };
+    }
+
     if (
       clean.includes('monolito') ||
       clean.includes('monolitico') ||
@@ -177,6 +190,16 @@ export class VoiceNavigationController {
       (clean.includes('fachada') && !clean.includes('sur') && !clean.includes('norte') && !clean.includes('avila'))
     ) {
       return { type: 'SET_VIEW_MODE', mode: 'assembled', label: 'Vista General del Edificio' };
+    }
+
+    if (
+      clean.includes('plano') ||
+      clean.includes('plano 2d') ||
+      clean.includes('plantas') ||
+      clean.includes('distribucion') ||
+      clean.includes('arquitectura')
+    ) {
+      return { type: 'SET_VIEW_MODE', mode: 'floorplan', label: 'Planos 2D' };
     }
 
     if (

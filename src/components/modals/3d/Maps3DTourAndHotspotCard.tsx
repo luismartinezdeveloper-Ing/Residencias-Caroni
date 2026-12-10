@@ -21,6 +21,8 @@ interface Maps3DTourAndHotspotCardProps {
   onSelectTourStep: (stepIndex: number) => void;
   onCloseHotspot: () => void;
   onSwitchToStudio3D: () => void;
+  onSwitchToFloorPlan: () => void;
+  allowStudioSwitch?: boolean;
 }
 
 export const Maps3DTourAndHotspotCard: React.FC<Maps3DTourAndHotspotCardProps> = ({
@@ -31,6 +33,8 @@ export const Maps3DTourAndHotspotCard: React.FC<Maps3DTourAndHotspotCardProps> =
   onSelectTourStep,
   onCloseHotspot,
   onSwitchToStudio3D,
+  onSwitchToFloorPlan,
+  allowStudioSwitch = !import.meta.env.PROD,
 }) => {
   const intl = useIntl();
   const isEn = intl.locale === 'en';
@@ -127,15 +131,24 @@ export const Maps3DTourAndHotspotCard: React.FC<Maps3DTourAndHotspotCardProps> =
           <p className="text-[13px] text-[#5A554A] leading-relaxed mt-2">
             {isEn ? activeHotspot.descriptionEn : activeHotspot.description}
           </p>
-          <div className="flex flex-wrap gap-2 mt-4">
-            <button
-              type="button"
-              onClick={onSwitchToStudio3D}
-              className={`font-meta text-[10px] h-9 px-4 rounded-full cursor-pointer transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8C7452] ${LIQUID_GLASS_BTN_ACTIVE_INK}`}
-            >
-              {intl.formatMessage({ id: 'maps3d.tour.viewStudio' })}
-            </button>
-          </div>
+          {allowStudioSwitch && (
+            <div className="flex flex-wrap gap-2 mt-4">
+              <button
+                type="button"
+                onClick={onSwitchToStudio3D}
+                className={`font-meta text-[10px] h-9 px-4 rounded-full cursor-pointer transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8C7452] ${LIQUID_GLASS_BTN_ACTIVE_INK}`}
+              >
+                {intl.formatMessage({ id: 'maps3d.tour.viewStudio' })}
+              </button>
+              <button
+                type="button"
+                onClick={onSwitchToFloorPlan}
+                className={`font-meta text-[10px] h-9 px-4 rounded-full font-medium cursor-pointer transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8C7452] ${LIQUID_GLASS_BTN_SUBTLE_SURFACE}`}
+              >
+                {intl.formatMessage({ id: 'maps3d.tour.viewFloorplan' })}
+              </button>
+            </div>
+          )}
         </>
       ) : null}
     </div>

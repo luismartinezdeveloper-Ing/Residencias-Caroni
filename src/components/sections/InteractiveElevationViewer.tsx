@@ -1,14 +1,14 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useIntl } from 'react-intl';
-import { Box } from 'lucide-react';
+import { Box, ChevronLeft, ChevronRight, Maximize2, X } from 'lucide-react';
 import { UnitData } from '../../types/brand';
 import { OptimizedPicture, getModernImageSources } from '../ui/OptimizedPicture';
 
 /**
- * Explorador Monográfico de Planos & Estratigrafía 2K — Rail Flotante Apple Glass
+ * Explorador Monográfico de Planos & Estratigrafía 2K — Escenario Amplio Responsive
  * Residencias Caroní · Altamira, Caracas
- * 
+ *
  * Arquitectura: Añil Arquitectura — Arq. Juan Carlos Láncara
  * Ingeniería de Software & Experiencia Interactiva: Ing. Luis Martinez
  */
@@ -17,7 +17,7 @@ interface InteractiveElevationViewerProps {
   selectedUnit?: UnitData;
   onSelectUnit?: (unit: UnitData) => void;
   onInspectUnitDetails?: (unit: UnitData) => void;
-  onOpen3DModal?: (initialMode?: 'assembled') => void;
+  onOpen3DModal?: (initialMode?: 'assembled' | 'exploded' | 'floorplan') => void;
   onPrefetch3D?: () => void;
 }
 
@@ -195,6 +195,214 @@ const ARCHITECTURAL_CATEGORIES: ArchitecturalCategory[] = [
   },
 ];
 
+interface PlateCanvasWithLoupeProps {
+  src: string;
+  alt: string;
+  zoomAlt: string;
+  loupeBadge: string;
+  isSectionNearViewport: boolean;
+  onSwipeLeft?: () => void;
+  onSwipeRight?: () => void;
+  topRightExtra?: React.ReactNode;
+  className?: string;
+}
+
+const PlateCanvasWithLoupe: React.FC<PlateCanvasWithLoupeProps> = ({
+  src,
+  alt,
+  zoomAlt,
+  loupeBadge,
+  isSectionNearViewport,
+  onSwipeLeft,
+  onSwipeRight,
+  topRightExtra,
+  className = '',
+}) => {
+  const frameRef = useRef<HTMLDivElement>(null);
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const [isLoupeActive, setIsLoupeActive] = useState(false);
+  const [loupeCoords, setLoupeCoords] = useState({ x: 0, y: 0 });
+  const [plateDimensions, setPlateDimensions] = useState({ width: 0, height: 0 });
+
+  const LENS_DIAMETER = 200;
+  const LENS_RADIUS = LENS_DIAMETER / 2;
+  const ZOOM_FACTOR = 2;
+
+  useEffect(() => {
+    setIsLoupeActive(false);
+  }, [src]);
+
+  useEffect(() => {
+    if (!isLoupeActive) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsLoupeActive(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isLoupeActive]);
+
+  const updateLoupePosition = (clientX: number, clientY: number) => {
+    if (!frameRef.current) return;
+    const rect = frameRef.current.getBoundingClientRect();
+    const x = Math.max(0, Math.min(clientX - rect.left, rect.width));
+    const y = Math.max(0, Math.min(clientY - rect.top, rect.height));
+    setLoupeCoords({ x, y });
+  };
+
+  const handleClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if ((e.target as HTMLElement).closest('button')) return;
+    if (!frameRef.current) return;
+    if (isLoupeActive) {
+      setIsLoupeActive(false);
+      return;
+    }
+    const rect = frameRef.current.getBoundingClientRect();
+    setPlateDimensions({ width: rect.width, height: rect.height });
+    updateLoupePosition(e.clientX, e.clientY);
+    setIsLoupeActive(true);
+  };
+
+  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!isLoupeActive) return;
+    updateLoupePosition(e.clientX, e.clientY);
+  };
+
+  const handleMouseLeave = () => {
+    if (isLoupeActive) setIsLoupeActive(false);
+  };
+
+  const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (e.touches.length !== 1) return;
+    touchStartRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+  };
+
+  const handleTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (!isLoupeActive || e.touches.length === 0) return;
+    updateLoupePosition(e.touches[0].clientX, e.touches[0].clientY);
+  };
+
+  const handleTouchEnd = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (isLoupeActive || !touchStartRef.current || e.changedTouches.length === 0) {
+      touchStartRef.current = null;
+      return;
+    }
+    const dx = e.changedTouches[0].clientX - touchStartRef.current.x;
+    const dy = e.changedTouches[0].clientY - touchStartRef.current.y;
+    touchStartRef.current = null;
+    if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+      if (dx < 0) onSwipeLeft?.();
+      else onSwipeRight?.();
+    }
+  };
+
+  return (
+    <div
+      ref={frameRef}
+      onClick={handleClick}
+      onMouseMove={handleMouseMove}
+      onMouseLeave={handleMouseLeave}
+      onTouchStart={handleTouchStart}
+      onTouchMove={handleTouchMove}
+      onTouchEnd={handleTouchEnd}
+      className={`relative aspect-square rounded-2xl lg:rounded-3xl overflow-hidden border border-[#1B1813]/12 shadow-[0_24px_60px_-15px_rgba(27,24,19,0.16)] bg-white select-none ${
+        isLoupeActive ? 'cursor-zoom-out' : 'cursor-zoom-in'
+      } ${className}`}
+    >
+      <AnimatePresence mode="wait">
+        <motion.div
+          key={src}
+          initial={{ opacity: 0, scale: 0.992 }}
+          animate={{ opacity: 1, scale: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.28, ease: 'easeOut' }}
+          className="relative w-full h-full"
+        >
+          {isSectionNearViewport ? (
+            <OptimizedPicture
+              src={src}
+              alt={alt}
+              priority
+              wrapperClassName="relative w-full h-full"
+              className="absolute inset-0 w-full h-full object-cover object-center contrast-[1.02] saturate-[1.03]"
+            />
+          ) : (
+            <div
+              aria-hidden="true"
+              className="w-full h-full bg-gradient-to-br from-[#EFEBE0] via-[#E5DFD0] to-[#EFEBE0] animate-pulse"
+            />
+          )}
+        </motion.div>
+      </AnimatePresence>
+
+      {/* Halo interior editorial */}
+      <div className="absolute inset-0 shadow-[inset_0_0_0_1px_rgba(27,24,19,0.06)] pointer-events-none rounded-2xl lg:rounded-3xl" />
+
+      {/* Controles discretos en esquina superior derecha */}
+      <div
+        className="absolute top-3 right-3 sm:top-4 sm:right-4 z-20 flex items-center gap-2 transition-opacity duration-200"
+        style={{ opacity: isLoupeActive ? 0 : 1, pointerEvents: isLoupeActive ? 'none' : 'auto' }}
+      >
+        <span
+          aria-hidden="true"
+          className="pointer-events-none px-2.5 sm:px-3 py-1 rounded-full bg-[#1B1813]/60 backdrop-blur-md border border-white/25 text-[9.5px] sm:text-[10px] font-mono tracking-wider text-[#FAF9F6] shadow-sm"
+        >
+          {loupeBadge}
+        </span>
+        {topRightExtra}
+      </div>
+
+      {/* Lupa Circular 2x Activada al Hacer Clic */}
+      <div
+        className="pointer-events-none absolute z-30 rounded-full overflow-hidden transition-opacity duration-150 ease-out"
+        style={{
+          width: `${LENS_DIAMETER}px`,
+          height: `${LENS_DIAMETER}px`,
+          left: `${loupeCoords.x}px`,
+          top: `${loupeCoords.y}px`,
+          transform: 'translate(-50%, -50%)',
+          opacity: isLoupeActive ? 1 : 0,
+          boxShadow:
+            '0 25px 60px -10px rgba(27,24,19,0.45), 0 10px 20px -5px rgba(27,24,19,0.25), inset 0 0 15px rgba(255,255,255,0.45)',
+          border: '2.5px solid rgba(255, 255, 255, 0.95)',
+        }}
+      >
+        {isLoupeActive && plateDimensions.width > 0 && (
+          <OptimizedPicture
+            src={src}
+            alt={zoomAlt}
+            priority
+            disableWrapper
+            className="absolute pointer-events-none max-w-none select-none"
+            style={{
+              width: `${plateDimensions.width * ZOOM_FACTOR}px`,
+              height: `${plateDimensions.height * ZOOM_FACTOR}px`,
+              left: `${LENS_RADIUS - loupeCoords.x * ZOOM_FACTOR}px`,
+              top: `${LENS_RADIUS - loupeCoords.y * ZOOM_FACTOR}px`,
+              objectFit: 'cover',
+              objectPosition: 'center',
+            }}
+          />
+        )}
+
+        <div className="absolute inset-0 rounded-full bg-gradient-to-tr from-transparent via-white/[0.1] to-white/[0.3] pointer-events-none" />
+        <div className="absolute inset-0 rounded-full border border-[#8C7452]/40 pointer-events-none" />
+
+        <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+          <div className="w-5 h-[1px] bg-white/80 absolute shadow-[0_0_2px_rgba(0,0,0,0.6)]" />
+          <div className="h-5 w-[1px] bg-white/80 absolute shadow-[0_0_2px_rgba(0,0,0,0.6)]" />
+          <div className="w-2 h-2 rounded-full bg-[#C9A86A] shadow-[0_0_8px_#C9A86A] z-10 border border-black/40" />
+        </div>
+
+        <div className="absolute top-2.5 left-1/2 -translate-x-1/2 px-2.5 py-0.5 rounded-full bg-[#1B1813]/85 backdrop-blur-md border border-white/25 text-[10px] font-mono tracking-widest text-[#FAF9F6] uppercase whitespace-nowrap shadow-md">
+          {loupeBadge}
+        </div>
+      </div>
+    </div>
+  );
+};
+
 export const InteractiveElevationViewer: React.FC<InteractiveElevationViewerProps> = ({
   onOpen3DModal,
   onPrefetch3D,
@@ -202,18 +410,12 @@ export const InteractiveElevationViewer: React.FC<InteractiveElevationViewerProp
   const intl = useIntl();
   const [activeCategory, setActiveCategory] = useState<ViewCategoryId>('elevacion');
   const [activeVariantIndex, setActiveVariantIndex] = useState<number>(0);
-  const [isMobileRailOpen, setIsMobileRailOpen] = useState<boolean>(false);
-  const [loupeCoords, setLoupeCoords] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
-  const [loupeImageCoords, setLoupeImageCoords] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
-  const [imageDimensions, setImageDimensions] = useState<{ width: number; height: number }>({ width: 0, height: 0 });
-  const [isHoveringImage, setIsHoveringImage] = useState<boolean>(false);
+  const [isFullscreenOpen, setIsFullscreenOpen] = useState<boolean>(false);
   const [isSectionNearViewport, setIsSectionNearViewport] = useState<boolean>(
     () => typeof IntersectionObserver === 'undefined'
   );
 
   const sectionRef = useRef<HTMLElement>(null);
-  const canvasRef = useRef<HTMLDivElement>(null);
-  const imgRef = useRef<HTMLImageElement>(null);
 
   useEffect(() => {
     if (isSectionNearViewport || typeof IntersectionObserver === 'undefined') return;
@@ -240,9 +442,35 @@ export const InteractiveElevationViewer: React.FC<InteractiveElevationViewerProp
   }, [isSectionNearViewport]);
 
   const currentCategoryConfig = ARCHITECTURAL_CATEGORIES.find((c) => c.id === activeCategory)!;
-  const currentVariant = currentCategoryConfig.variants[activeVariantIndex] || currentCategoryConfig.variants[0];
+  const currentVariant =
+    currentCategoryConfig.variants[activeVariantIndex] || currentCategoryConfig.variants[0];
 
-  // Precargar silenciosamente la siguiente lámina de la categoría activa para conmutación instantánea
+  // Bloqueo de scroll y cierre con Escape cuando está abierto el visor a pantalla completa
+  useEffect(() => {
+    if (!isFullscreenOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsFullscreenOpen(false);
+      } else if (event.key === 'ArrowRight') {
+        setActiveVariantIndex((prev) => (prev + 1) % currentCategoryConfig.variants.length);
+      } else if (event.key === 'ArrowLeft') {
+        setActiveVariantIndex(
+          (prev) => (prev - 1 + currentCategoryConfig.variants.length) % currentCategoryConfig.variants.length
+        );
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isFullscreenOpen, currentCategoryConfig.variants.length]);
+
+  // Precargar silenciosamente la siguiente lámina
   useEffect(() => {
     if (!isSectionNearViewport || typeof window === 'undefined' || typeof Image === 'undefined') {
       return;
@@ -269,6 +497,8 @@ export const InteractiveElevationViewer: React.FC<InteractiveElevationViewerProp
     id: `elevation.var.${currentVariant.id}.sub`,
     defaultMessage: currentVariant.subtitle,
   });
+  const loupeBadge = intl.formatMessage({ id: 'elevation.loupeBadge' });
+  const zoomAlt = intl.formatMessage({ id: 'elevation.zoomAlt' });
 
   const handleSelectCategory = (categoryId: ViewCategoryId) => {
     setActiveCategory(categoryId);
@@ -280,47 +510,13 @@ export const InteractiveElevationViewer: React.FC<InteractiveElevationViewerProp
   };
 
   const handlePrevVariant = () => {
-    setActiveVariantIndex((prev) => (prev - 1 + currentCategoryConfig.variants.length) % currentCategoryConfig.variants.length);
+    setActiveVariantIndex(
+      (prev) => (prev - 1 + currentCategoryConfig.variants.length) % currentCategoryConfig.variants.length
+    );
   };
 
-  // Loupe Mouse Tracking — Activa y alinea con precisión exclusivamente al posar el cursor sobre la lámina
-  const handleImageMouseMove = (e: React.MouseEvent<HTMLImageElement>) => {
-    if (!imgRef.current || !canvasRef.current) return;
-    const iRect = imgRef.current.getBoundingClientRect();
-    const cRect = canvasRef.current.getBoundingClientRect();
-
-    const imgX = Math.max(0, Math.min(e.clientX - iRect.left, iRect.width));
-    const imgY = Math.max(0, Math.min(e.clientY - iRect.top, iRect.height));
-
-    const canvasX = e.clientX - cRect.left;
-    const canvasY = e.clientY - cRect.top;
-
-    setLoupeCoords({ x: canvasX, y: canvasY });
-    setLoupeImageCoords({ x: imgX, y: imgY });
-    setImageDimensions({ width: iRect.width, height: iRect.height });
-    setIsHoveringImage(true);
-  };
-
-  const handleImageMouseEnter = (e: React.MouseEvent<HTMLImageElement>) => {
-    if (!imgRef.current || !canvasRef.current) return;
-    const iRect = imgRef.current.getBoundingClientRect();
-    const cRect = canvasRef.current.getBoundingClientRect();
-
-    const imgX = Math.max(0, Math.min(e.clientX - iRect.left, iRect.width));
-    const imgY = Math.max(0, Math.min(e.clientY - iRect.top, iRect.height));
-
-    setLoupeCoords({ x: e.clientX - cRect.left, y: e.clientY - cRect.top });
-    setLoupeImageCoords({ x: imgX, y: imgY });
-    setImageDimensions({ width: iRect.width, height: iRect.height });
-    setIsHoveringImage(true);
-  };
-
-  const handleImageMouseLeave = () => {
-    setIsHoveringImage(false);
-  };
-
-  // Keyboard navigation acotada al lienzo cuando tiene foco o se interactúa dentro de la sección
-  const handleCanvasKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+  const handleSectionKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
+    if (isFullscreenOpen) return;
     if (e.key === 'ArrowRight') {
       e.preventDefault();
       handleNextVariant();
@@ -330,268 +526,284 @@ export const InteractiveElevationViewer: React.FC<InteractiveElevationViewerProp
     }
   };
 
-  // Dimensiones Lupa
-  const LENS_DIAMETER = 210;
-  const LENS_RADIUS = LENS_DIAMETER / 2;
-  const ZOOM_FACTOR = 2.5;
-
   return (
     <section
       ref={sectionRef}
       id="elevacion"
-      className="relative w-full h-[calc(100vh-4.5rem)] min-h-[580px] max-h-[960px] bg-[#FAF9F6] border-t border-[#1B1813]/10 flex items-center justify-center p-2 sm:p-4 lg:p-6 select-none scroll-mt-20 overflow-hidden"
+      tabIndex={0}
+      onKeyDown={handleSectionKeyDown}
+      aria-label={intl.formatMessage({ id: 'elevation.title' })}
+      className="relative w-full min-h-[100dvh] bg-[#FAF9F6] border-t border-[#1B1813]/10 flex flex-col justify-between px-3 sm:px-6 lg:px-8 pt-[92px] md:pt-[80px] pb-6 sm:pb-8 gap-4 sm:gap-5 select-none scroll-mt-16 focus-visible:outline-none"
     >
       {/* Resplandor ambiental marfil cálido */}
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_20%,rgba(201,168,106,0.06)_0%,transparent_70%)] pointer-events-none" />
+      <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_18%,rgba(140,116,82,0.06)_0%,transparent_65%)] pointer-events-none" />
 
-      {/* LIENZO DE LA MESA DE DIBUJO CON RAIL FLOTANTE */}
-      <div
-        ref={canvasRef}
-        tabIndex={0}
-        onKeyDown={handleCanvasKeyDown}
-        aria-label={intl.formatMessage({ id: 'elevation.title' })}
-        className="relative w-full h-full max-w-7xl mx-auto rounded-3xl overflow-hidden border border-[#1B1813]/12 shadow-[0_25px_70px_rgba(27,24,19,0.08)] bg-[#F5F2EA]/60 flex items-center justify-center group focus-visible:outline-2 focus-visible:outline-[#8C7452]"
-      >
-        {/* Marcas de Registro Técnico CAD en las 4 Esquinas */}
-        <div className="absolute top-3 left-4 font-mono text-[11px] text-[#1B1813]/20 select-none pointer-events-none">＋</div>
-        <div className="absolute top-3 right-4 font-mono text-[11px] text-[#1B1813]/20 select-none pointer-events-none">＋</div>
-        <div className="absolute bottom-3 left-4 font-mono text-[11px] text-[#1B1813]/20 select-none pointer-events-none">＋</div>
-        <div className="absolute bottom-3 right-4 font-mono text-[11px] text-[#1B1813]/20 select-none pointer-events-none">＋</div>
+      {/* ── ENCABEZADO EDITORIAL SUPERIOR ── */}
+      <div className="relative z-20 shrink-0 w-full max-w-[1720px] mx-auto flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center space-x-2.5 min-w-0">
+          <span className="font-mono text-[10px] text-[#75603F] tracking-[0.24em] uppercase font-semibold truncate">
+            {intl.formatMessage({ id: 'elevation.title' })}
+          </span>
+          <span className="hidden sm:inline text-[#1B1813]/20 text-xs font-mono" aria-hidden="true">
+            ·
+          </span>
+          <span className="hidden sm:inline font-meta text-[10px] text-[#5A554A] tracking-[0.2em] uppercase truncate">
+            {currentCategoryConfig.badge}
+          </span>
+        </div>
 
-          {/* ── ESCENARIO DE LA LÁMINA 2K (DESPEJADO CON PADDING ADAPTATIVO) ── */}
-          <div className="w-full h-full flex items-center justify-center p-3 sm:p-6 lg:pl-[330px] lg:pr-8 lg:py-6 overflow-hidden">
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={currentVariant.id}
-                initial={{ opacity: 0, scale: 0.993 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.35, ease: 'easeOut' }}
-                className="relative w-full h-full flex items-center justify-center"
-              >
-                {isSectionNearViewport ? (
-                  <OptimizedPicture
-                    imgRef={imgRef}
-                    src={currentVariant.image}
-                    alt={currentTag}
-                    priority
-                    disableWrapper
-                    onMouseMove={handleImageMouseMove}
-                    onMouseEnter={handleImageMouseEnter}
-                    onMouseLeave={handleImageMouseLeave}
-                    className="max-w-full max-h-full object-contain pointer-events-auto select-none drop-shadow-xl cursor-crosshair"
-                  />
-                ) : (
-                  <div
-                    aria-hidden="true"
-                    className="w-full h-full rounded-2xl bg-gradient-to-br from-[#EFEBE0] via-[#E5DFD0] to-[#EFEBE0] animate-pulse"
-                  />
-                )}
-              </motion.div>
-            </AnimatePresence>
+        {onOpen3DModal && (
+          <button
+            type="button"
+            onClick={() => onOpen3DModal(activeCategory === 'explotado' ? 'exploded' : 'assembled')}
+            onMouseEnter={onPrefetch3D}
+            onFocus={onPrefetch3D}
+            className="h-9 sm:h-10 px-4 rounded-full bg-[#1B1813] hover:bg-[#2A241C] text-[#FAF9F6] font-meta text-[10px] tracking-[0.15em] uppercase font-semibold inline-flex items-center gap-2 whitespace-nowrap transition-all cursor-pointer shadow-[0_6px_18px_rgba(27,24,19,0.16)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8C7452] shrink-0"
+          >
+            <Box className="w-3.5 h-3.5 text-[#C9A86A] shrink-0" aria-hidden="true" />
+            <span>
+              {activeCategory === 'explotado'
+                ? intl.formatMessage({ id: 'elevation.open3dExploded' })
+                : intl.formatMessage({ id: 'elevation.open3dAssembled' })}
+            </span>
+          </button>
+        )}
+      </div>
 
-            {/* Flechas de Avance Rápido */}
-            <button
-              onClick={handlePrevVariant}
-              className="absolute left-4 lg:left-[325px] top-1/2 -translate-y-1/2 w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-white/70 hover:bg-white backdrop-blur-2xl border border-white/90 shadow-[0_4px_16px_rgba(0,0,0,0.08)] text-[#1B1813] flex items-center justify-center text-lg hover:scale-105 active:scale-95 transition-all cursor-pointer z-20 opacity-70 group-hover:opacity-100"
-              title={intl.formatMessage({ id: 'elevation.prevTitle' })}
-            >
-              ‹
-            </button>
-
-            <button
-              onClick={handleNextVariant}
-              className="absolute right-4 sm:right-6 top-1/2 -translate-y-1/2 w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-white/70 hover:bg-white backdrop-blur-2xl border border-white/90 shadow-[0_4px_16px_rgba(0,0,0,0.08)] text-[#1B1813] flex items-center justify-center text-lg hover:scale-105 active:scale-95 transition-all cursor-pointer z-20 opacity-70 group-hover:opacity-100"
-              title={intl.formatMessage({ id: 'elevation.nextTitle' })}
-            >
-              ›
-            </button>
+      {/* ── ESCENARIO PRINCIPAL MONOGRÁFICO 2K (LÁMINA PROTAGÓNICA DE GRAN FORMATO) ── */}
+      <div className="relative z-10 flex-1 w-full max-w-[1720px] mx-auto flex flex-col xl:flex-row items-center justify-center gap-5 sm:gap-6 xl:gap-10">
+        {/* Columna Editorial Monográfica (Compacta en escritorio · Bajo la lámina en móvil/tablet) */}
+        <div className="w-full max-w-2xl xl:max-w-none xl:w-[310px] 2xl:w-[350px] shrink-0 flex flex-col justify-center space-y-2.5 sm:space-y-3.5 text-left order-2 xl:order-1 px-1 sm:px-0">
+          <div className="flex items-center gap-2 font-mono text-[10px] tracking-[0.2em] uppercase text-[#5A554A]">
+            <span className="text-[#75603F] font-semibold tabular-nums">
+              {currentVariant.number} / {String(currentCategoryConfig.variants.length).padStart(2, '0')}
+            </span>
+            <span className="text-[#1B1813]/25" aria-hidden="true">·</span>
+            <span className="truncate">
+              {intl.formatMessage({
+                id: `elevation.cat.${currentCategoryConfig.id}`,
+                defaultMessage: currentCategoryConfig.label,
+              })}
+            </span>
           </div>
 
-              {/* ── BOTÓN TOGGLE PARA MÓVIL ── */}
-              <div className="absolute top-4 left-4 z-40 lg:hidden">
-                <button
-                  onClick={() => setIsMobileRailOpen(!isMobileRailOpen)}
-                  className="px-3.5 py-2 rounded-full bg-white/80 backdrop-blur-2xl border border-white/90 shadow-md text-[#1B1813] font-mono text-[11px] tracking-wider uppercase font-semibold flex items-center space-x-1.5 cursor-pointer"
-                >
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#8C7452]" />
-                  <span>
-                    {isMobileRailOpen
-                      ? intl.formatMessage({ id: 'elevation.mobileClose' })
-                      : intl.formatMessage({ id: 'elevation.mobileOpen' })}
-                  </span>
-                </button>
-              </div>
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={`${currentVariant.id}-meta`}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.24, ease: 'easeOut' }}
+              className="space-y-2"
+            >
+              <h2 className="font-display text-2xl sm:text-3xl xl:text-[2.1rem] text-[#1B1813] leading-[1.12] tracking-tight [text-wrap:balance]">
+                {currentTag}
+              </h2>
+              <p className="font-serif text-sm sm:text-[15px] text-[#5A554A] leading-relaxed font-light">
+                {currentSubtitle}
+              </p>
+            </motion.div>
+          </AnimatePresence>
 
-              {/* ── RAIL FLOTANTE APPLE GLASS (LADO IZQUIERDO DENTRO DEL CANVAS) ── */}
-              <div
-                className={`absolute left-3 sm:left-5 top-3 sm:top-5 bottom-3 sm:bottom-5 w-[280px] sm:w-[300px] z-30 flex flex-col justify-between p-3.5 sm:p-4 rounded-2xl sm:rounded-3xl bg-white/75 backdrop-blur-3xl border border-white/90 shadow-[0_20px_50px_rgba(27,24,19,0.12),0_4px_16px_rgba(0,0,0,0.04),inset_0_1px_1.5px_rgba(255,255,255,0.95)] ring-1 ring-black/[0.04] transition-all duration-300 ${isMobileRailOpen ? 'translate-x-0 opacity-100' : '-translate-x-[115%] lg:translate-x-0 opacity-0 lg:opacity-100'
-                  }`}
+          {/* Navegación Rápida + Indicación de Lupa */}
+          <div className="pt-1.5 flex flex-wrap items-center gap-3">
+            <div className="inline-flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={handlePrevVariant}
+                className="w-10 h-10 rounded-full bg-white/90 hover:bg-[#1B1813] text-[#1B1813] hover:text-[#FAF9F6] border border-[#1B1813]/12 shadow-2xs flex items-center justify-center transition-all cursor-pointer active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8C7452]"
+                title={intl.formatMessage({ id: 'elevation.prevTitle' })}
+                aria-label={intl.formatMessage({ id: 'elevation.prevTitle' })}
               >
-                {/* Header del Rail */}
-                <div className="border-b border-[#1B1813]/10 pb-2.5">
-                  <div className="font-display text-sm text-[#1B1813] font-semibold tracking-tight">
-                    {intl.formatMessage({ id: 'elevation.title' })}
-                  </div>
-                </div>
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={handleNextVariant}
+                className="w-10 h-10 rounded-full bg-white/90 hover:bg-[#1B1813] text-[#1B1813] hover:text-[#FAF9F6] border border-[#1B1813]/12 shadow-2xs flex items-center justify-center transition-all cursor-pointer active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8C7452]"
+                title={intl.formatMessage({ id: 'elevation.nextTitle' })}
+                aria-label={intl.formatMessage({ id: 'elevation.nextTitle' })}
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
 
-                    {/* Menú Interactivo Acordeón de Familias y Tomas */ }
-                    <div className="flex-1 overflow-y-auto no-scrollbar py-2.5 space-y-1.5 my-1">
-                      {ARCHITECTURAL_CATEGORIES.map((cat) => {
-                        const isCatActive = activeCategory === cat.id;
+            <span className="font-mono text-[10px] tracking-wider text-[#5A554A]">
+              {intl.formatMessage({ id: 'gallery.loupeHint' })}
+            </span>
+          </div>
+        </div>
 
-                        return (
-                                  <div key={cat.id} className="space-y-1">
-                              {/* Botón de Categoría */}
-                              <button
-                                onClick={() => {
-                                  handleSelectCategory(cat.id);
-                                  setIsMobileRailOpen(false);
-                                }}
-                                className={`w-full text-left px-4 py-2 rounded-full text-[11px] font-mono tracking-wider transition-all duration-200 uppercase flex items-center justify-between cursor-pointer active:scale-[0.98] ${isCatActive
-                                    ? 'bg-[#1B1813]/90 text-[#FAF9F6] shadow-[0_2px_8px_rgba(27,24,19,0.2),inset_0_1px_0.5px_rgba(255,255,255,0.25)] border border-white/20 backdrop-blur-md font-semibold'
-                                    : 'text-[#5A554A] hover:text-[#1B1813] hover:bg-white/60 hover:shadow-[0_2px_6px_rgba(0,0,0,0.04),inset_0_1px_1px_rgba(255,255,255,0.8)] border border-transparent hover:border-white/50'
-                                  }`}
-                          >
-                    <div className="flex items-center space-x-2">
-                      <span
-                        className={`w-1.5 h-1.5 rounded-full transition-colors ${
-                          isCatActive ? 'bg-[#C9A86A] shadow-[0_0_6px_#C9A86A]' : 'bg-[#1B1813]/25'
-                        }`}
-                      />
-                      <span>
-                        {intl.formatMessage({
-                          id: `elevation.cat.${cat.id}`,
-                          defaultMessage: cat.label,
-                        })}
-                      </span>
-                    </div>
-                  </button>
+        {/* Marco Cuadrado 2K de Gran Escala (Hasta 880×880px en escritorio · 100% ancho útil en móvil/tablet) */}
+        <div className="w-full xl:flex-1 flex items-center justify-center order-1 xl:order-2">
+          <PlateCanvasWithLoupe
+            src={currentVariant.image}
+            alt={currentTag}
+            zoomAlt={zoomAlt}
+            loupeBadge={loupeBadge}
+            isSectionNearViewport={isSectionNearViewport}
+            onSwipeLeft={handleNextVariant}
+            onSwipeRight={handlePrevVariant}
+            className="w-full max-w-[min(94vw,76dvh,760px)] xl:w-[min(100%,78dvh,880px)] xl:max-w-[880px]"
+            topRightExtra={
+              <button
+                type="button"
+                onClick={() => setIsFullscreenOpen(true)}
+                aria-label={intl.formatMessage({ id: 'elevation.expand' })}
+                title={intl.formatMessage({ id: 'elevation.expand' })}
+                className="w-8 h-8 rounded-full bg-[#1B1813]/65 hover:bg-[#1B1813] backdrop-blur-md border border-white/25 text-[#FAF9F6] flex items-center justify-center shadow-sm transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9A86A]"
+              >
+                <Maximize2 className="w-3.5 h-3.5" />
+              </button>
+            }
+          />
+        </div>
+      </div>
 
-                    {/* Tomas de la Categoría Activa */ }
-                    <AnimatePresence>
-                      {isCatActive && (
-                        <motion.div
-                          initial={{ height: 0, opacity: 0 }}
-                          animate={{ height: 'auto', opacity: 1 }}
-                          exit={{ height: 0, opacity: 0 }}
-                          transition={{ duration: 0.22 }}
-                          className="overflow-hidden pl-3 pr-0 py-1 space-y-1 my-1"
-                        >
-                          {cat.variants.map((variant, idx) => {
-                            const isVarActive = activeVariantIndex === idx;
-
-                            return (
-                              <button
-                                key={variant.id}
-                                onClick={() => {
-                                  setActiveVariantIndex(idx);
-                                  setIsMobileRailOpen(false);
-                                }}
-                                className={`w-full text-left px-3.5 py-2 rounded-full text-[11px] font-mono tracking-wider uppercase transition-all duration-200 flex items-center justify-between cursor-pointer active:scale-[0.98] ${isVarActive
-                                    ? 'bg-gradient-to-r from-[#8C7452] to-[#A08255] text-white shadow-[0_2px_8px_rgba(140,116,82,0.35),inset_0_1px_0.5px_rgba(255,255,255,0.3)] border border-white/30 font-medium'
-                                    : 'text-[#5A554A] hover:text-[#1B1813] hover:bg-white/60 hover:shadow-[0_2px_6px_rgba(0,0,0,0.04),inset_0_1px_1px_rgba(255,255,255,0.8)] border border-transparent hover:border-white/50'
-                                  }`}
-                              >
-                                <div className="flex items-center space-x-2 truncate">
-                                  <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${isVarActive ? 'bg-white shadow-[0_0_4px_#ffffff]' : 'bg-[#1B1813]/25'}`} />
-                                  <span className="truncate">
-                                    {intl.formatMessage({
-                                      id: `elevation.var.${variant.id}.pill`,
-                                      defaultMessage: variant.pillTitle,
-                                    })}
-                                  </span>
-                                </div>
-                              </button>
-                            );
-                          })}
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
-                </div>
-                );
+      {/* ── BARRA DE NAVEGACIÓN ARQUITECTÓNICA INFERIOR (UNIFICADA CON LA GALERÍA · CERO COLISIÓN) ── */}
+      <div className="relative z-20 shrink-0 w-full flex justify-center pt-1">
+        <div className="flex flex-col xl:flex-row items-center gap-1 xl:gap-2 px-2 py-1.5 xl:px-2.5 xl:py-1.5 rounded-2xl xl:rounded-full bg-[#FAF9F6]/92 backdrop-blur-2xl border border-[#1B1813]/12 shadow-[0_12px_32px_rgba(27,24,19,0.09),inset_0_1px_0_rgba(255,255,255,0.95)] max-w-full">
+          {/* Familias Técnicas */}
+          <div className="flex items-center gap-0.5 sm:gap-1 overflow-x-auto no-scrollbar max-w-full">
+            {ARCHITECTURAL_CATEGORIES.map((cat) => {
+              const isCatActive = activeCategory === cat.id;
+              return (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => handleSelectCategory(cat.id)}
+                  aria-pressed={isCatActive}
+                  className={`px-3 xl:px-3.5 h-8 rounded-full text-[10px] font-mono tracking-[0.13em] uppercase whitespace-nowrap shrink-0 transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8C7452] ${
+                    isCatActive
+                      ? 'bg-[#1B1813] text-[#FAF9F6] font-semibold shadow-[0_2px_8px_rgba(27,24,19,0.22)]'
+                      : 'text-[#5A554A] hover:text-[#1B1813] hover:bg-[#1B1813]/[0.06]'
+                  }`}
+                >
+                  {intl.formatMessage({
+                    id: `elevation.cat.${cat.id}`,
+                    defaultMessage: cat.label,
+                  })}
+                </button>
+              );
             })}
+          </div>
+
+          {/* Separador Arquitectónico */}
+          <div
+            aria-hidden="true"
+            className="w-[92%] h-[1px] xl:w-[1px] xl:h-5 bg-[#1B1813]/12 shrink-0"
+          />
+
+          {/* Láminas de la Familia Activa */}
+          <div className="flex items-center gap-0.5 sm:gap-1 overflow-x-auto no-scrollbar max-w-full">
+            {currentCategoryConfig.variants.map((variant, idx) => {
+              const isVarActive = activeVariantIndex === idx;
+              return (
+                <button
+                  key={variant.id}
+                  type="button"
+                  onClick={() => setActiveVariantIndex(idx)}
+                  aria-pressed={isVarActive}
+                  className={`px-2.5 xl:px-3 h-7 sm:h-8 rounded-full text-[10px] font-mono tracking-[0.12em] uppercase whitespace-nowrap shrink-0 transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8C7452] ${
+                    isVarActive
+                      ? 'bg-[#8C7452] text-[#FAF9F6] font-medium shadow-[0_2px_10px_rgba(140,116,82,0.3)]'
+                      : 'text-[#5A554A] hover:text-[#1B1813] hover:bg-[#1B1813]/[0.06]'
+                  }`}
+                >
+                  {intl.formatMessage({
+                    id: `elevation.var.${variant.id}.pill`,
+                    defaultMessage: variant.pillTitle,
+                  })}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Contador Editorial */}
+          <span
+            aria-hidden="true"
+            className="hidden 2xl:inline-flex items-center pl-1.5 pr-2 font-mono text-[10px] tabular-nums tracking-widest text-[#8C7452] border-l border-[#1B1813]/10 shrink-0"
+          >
+            {currentVariant.number}/{String(currentCategoryConfig.variants.length).padStart(2, '0')}
+          </span>
+        </div>
+      </div>
+
+      {/* ── VISOR AMPLIADO A PANTALLA COMPLETA (CON LUPA 2× ACTIVA) ── */}
+      <AnimatePresence>
+        {isFullscreenOpen && (
+          <motion.div
+            role="dialog"
+            aria-modal="true"
+            aria-label={currentTag}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setIsFullscreenOpen(false);
+            }}
+            className="fixed inset-0 z-[80] bg-[#14120E]/95 backdrop-blur-xl flex flex-col items-center justify-between p-3 sm:p-6 gap-3"
+          >
+            {/* Cabecera del Lightbox */}
+            <div className="w-full max-w-[1400px] flex items-center justify-between gap-3 text-[#FAF9F6]">
+              <div className="min-w-0">
+                <div className="font-mono text-[10px] tracking-[0.2em] uppercase text-[#C9A86A]">
+                  {currentVariant.number} / {String(currentCategoryConfig.variants.length).padStart(2, '0')} · {currentCategoryConfig.badge}
+                </div>
+                <div className="font-display text-lg sm:text-2xl truncate">
+                  {currentTag}
+                </div>
               </div>
 
-              {/* Footer del Rail: Cédula de Lámina + Acceso Contextual 3D */}
-              <div className="border-t border-[#1B1813]/10 pt-2.5 space-y-2">
-                {/* Ficha Resumida de la Lámina */}
-                <div className="bg-white/50 backdrop-blur-md rounded-xl p-2.5 border border-white/80 shadow-2xs space-y-1">
-                  <div className="font-display text-[13px] text-[#1B1813] font-semibold leading-tight">
-                    {currentTag}
-                  </div>
-                  <div className="font-serif text-xs text-[#5A554A] font-light leading-snug line-clamp-2 italic">
-                    «{currentSubtitle}»
-                  </div>
-                </div>
-
-                {onOpen3DModal && (
-                  <button
-                    type="button"
-                    onClick={() => onOpen3DModal('assembled')}
-                    onMouseEnter={onPrefetch3D}
-                    onFocus={onPrefetch3D}
-                    className="w-full min-h-[38px] px-3.5 py-2 rounded-full bg-[#1B1813] hover:bg-[#2A241C] text-[#FAF9F6] font-meta text-[10px] tracking-[0.16em] uppercase font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8C7452]"
-                  >
-                    <Box className="w-3.5 h-3.5 text-[#C9A86A] shrink-0" aria-hidden="true" />
-                    <span>
-                      {intl.formatMessage({ id: 'elevation.open3dAssembled' })}
-                    </span>
-                  </button>
-                )}
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={handlePrevVariant}
+                  aria-label={intl.formatMessage({ id: 'elevation.prevTitle' })}
+                  className="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-[#FAF9F6] flex items-center justify-center transition-colors cursor-pointer"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={handleNextVariant}
+                  aria-label={intl.formatMessage({ id: 'elevation.nextTitle' })}
+                  className="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-[#FAF9F6] flex items-center justify-center transition-colors cursor-pointer"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsFullscreenOpen(false)}
+                  aria-label={intl.formatMessage({ id: 'elevation.closeFullscreen' })}
+                  className="w-10 h-10 rounded-full bg-white/15 hover:bg-[#8C7452] border border-white/20 text-[#FAF9F6] flex items-center justify-center transition-colors cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
               </div>
             </div>
 
-            {/* ── LUPA CIRCULAR APPLE 2.5X (ACTIVA EXCLUSIVAMENTE AL POSAR EL CURSOR SOBRE LA IMAGEN) ── */}
-            {isHoveringImage && imageDimensions.width > 0 && (
-              <div
-                className="pointer-events-none absolute z-40 rounded-full overflow-hidden transition-opacity duration-150 ease-out"
-                style={{
-                  width: `${LENS_DIAMETER}px`,
-                  height: `${LENS_DIAMETER}px`,
-                  left: `${loupeCoords.x}px`,
-                  top: `${loupeCoords.y}px`,
-                  transform: 'translate(-50%, -50%)',
-                  boxShadow:
-                    '0 25px 60px -10px rgba(27,24,19,0.45), 0 10px 20px -5px rgba(27,24,19,0.25), inset 0 0 15px rgba(255,255,255,0.45)',
-                  border: '2.5px solid rgba(255, 255, 255, 0.95)',
-                }}
-              >
-                <OptimizedPicture
-                  src={currentVariant.image}
-                  alt={intl.formatMessage({ id: 'elevation.zoomAlt' })}
-                  priority
-                  disableWrapper
-                  className="absolute pointer-events-none max-w-none select-none"
-                  style={{
-                    width: `${imageDimensions.width * ZOOM_FACTOR}px`,
-                    height: `${imageDimensions.height * ZOOM_FACTOR}px`,
-                    left: `${LENS_RADIUS - loupeImageCoords.x * ZOOM_FACTOR}px`,
-                    top: `${LENS_RADIUS - loupeImageCoords.y * ZOOM_FACTOR}px`,
-                    objectFit: 'contain',
-                  }}
-                />
+            {/* Lámina 2K al máximo tamaño posible del viewport */}
+            <div className="flex-1 min-h-0 w-full flex items-center justify-center">
+              <PlateCanvasWithLoupe
+                src={currentVariant.image}
+                alt={currentTag}
+                zoomAlt={zoomAlt}
+                loupeBadge={loupeBadge}
+                isSectionNearViewport
+                onSwipeLeft={handleNextVariant}
+                onSwipeRight={handlePrevVariant}
+                className="w-[min(94vw,82dvh)] max-w-[1100px]"
+              />
+            </div>
 
-                {/* Reflejo Especular Diagonal Apple */}
-                <div className="absolute inset-0 rounded-full bg-gradient-to-tr from-transparent via-white/[0.1] to-white/[0.35] pointer-events-none" />
-
-                {/* Anillo Perimetral Oro Cálido */}
-                <div className="absolute inset-0 rounded-full border border-[#8C7452]/40 pointer-events-none" />
-
-                {/* Retícula de Precisión */}
-                <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                  <div className="w-5 h-[1px] bg-white/80 absolute shadow-[0_0_2px_rgba(0,0,0,0.6)]" />
-                  <div className="h-5 w-[1px] bg-white/80 absolute shadow-[0_0_2px_rgba(0,0,0,0.6)]" />
-                  <div className="w-2 h-2 rounded-full bg-[#C9A86A] shadow-[0_0_8px_#C9A86A] z-10 border border-black/40" />
-                </div>
-
-                {/* Micro-Píldora Flotante Superior */}
-                <div className="absolute top-2.5 left-1/2 -translate-x-1/2 px-2.5 py-0.5 rounded-full bg-[#1B1813]/85 backdrop-blur-md border border-white/25 text-[10px] font-mono tracking-widest text-[#FAF9F6] uppercase whitespace-nowrap shadow-md">
-                  {intl.formatMessage({ id: 'elevation.loupeBadge' })}
-                </div>
-              </div>
-            )}
-          </div>
-        </section>
-        );
+            <p className="font-serif text-xs sm:text-sm text-[#C9C4B5] text-center max-w-2xl line-clamp-2">
+              {currentSubtitle}
+            </p>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </section>
+  );
 };

@@ -32,7 +32,10 @@ import {
 import { Crosshair, Globe, MapPin } from 'lucide-react';
 import type { SolarTimeMode } from './ArchitecturalScene';
 import { FacadeLoadingBackdrop } from './FacadeLoadingBackdrop';
-import { DEFAULT_ARCHITECTURAL_GLB_URL } from './Progressive3DAssetPipeline';
+import {
+  DEFAULT_ARCHITECTURAL_GLB_URL,
+  prefetchArchitecturalModelBuffer,
+} from './Progressive3DAssetPipeline';
 import {
   ALTAMIRA_EXACT_COORDS,
   ALTAMIRA_GROUND_ELEVATION_MSL,
@@ -77,6 +80,9 @@ interface GoogleMaps3DSiteViewProps {
   solarTimeMode?: SolarTimeMode;
   onSelectSolarMode?: (mode: SolarTimeMode) => void;
   onSwitchToStudio3D: () => void;
+  onSwitchToFloorPlan: () => void;
+  allowStudioSwitch?: boolean;
+  onClose?: () => void;
 }
 
 export const GoogleMaps3DSiteView: React.FC<GoogleMaps3DSiteViewProps> = ({
@@ -84,6 +90,9 @@ export const GoogleMaps3DSiteView: React.FC<GoogleMaps3DSiteViewProps> = ({
   solarTimeMode = 'morning',
   onSelectSolarMode,
   onSwitchToStudio3D,
+  onSwitchToFloorPlan,
+  allowStudioSwitch = !import.meta.env.PROD,
+  onClose,
 }) => {
   const intl = useIntl();
   const isEn = intl.locale === 'en';
@@ -114,17 +123,72 @@ export const GoogleMaps3DSiteView: React.FC<GoogleMaps3DSiteViewProps> = ({
     () => typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches,
     []
   );
-  const [isTerrainReady, setIsTerrainReady] = useState<boolean>(false);
+  const [isModelAssetFetched, setIsModelAssetFetched] = useState<boolean>(false);
+  const [modelDownloadProgress, setModelDownloadProgress] = useState<number>(0);
+  const [isModelElementReady, setIsModelElementReady] = useState<boolean>(false);
+  const [isMapSteady, setIsMapSteady] = useState<boolean>(false);
+  const [isSceneFullyReady, setIsSceneFullyReady] = useState<boolean>(false);
   const [showGestureHint, setShowGestureHint] = useState<boolean>(false);
 
+  // Etapa 1: Descargar y validar el binario GLB completo en caché del navegador antes de montar <Model3D>
+  // para asegurar que el motor WASM de Google Maps 3D lea el edificio al instante y sin cortes de red.
   useEffect(() => {
-    if (isTerrainReady) return;
-    const fallback = window.setTimeout(() => setIsTerrainReady(true), 15000);
+    if (!hasWebGL2 || !apiKey) return;
+    let cancelled = false;
+    void prefetchArchitecturalModelBuffer(DEFAULT_ARCHITECTURAL_GLB_URL, (ratio) => {
+      if (!cancelled) {
+        setModelDownloadProgress((prev) => Math.max(prev, Math.min(1, ratio)));
+      }
+    })
+      .then(() => {
+        if (!cancelled) {
+          setModelDownloadProgress(1);
+          setIsModelAssetFetched(true);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          // Permitir montaje directo de <Model3D> como respaldo si el prefetch falla
+          setIsModelAssetFetched(true);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [hasWebGL2, apiKey]);
+
+  // Etapa 2: Esperar a que tanto el modelo 3D GLB (montado y actualizado) como el terreno 3D
+  // alcancen estado estable sostenido + margen de decodificación WASM/GPU antes de retirar la cortina.
+  useEffect(() => {
+    if (isSceneFullyReady || !isModelAssetFetched || !isModelElementReady || !isMapSteady) {
+      return;
+    }
+    let raf1 = 0;
+    let raf2 = 0;
+    const settleTimer = window.setTimeout(() => {
+      raf1 = window.requestAnimationFrame(() => {
+        raf2 = window.requestAnimationFrame(() => {
+          setIsSceneFullyReady(true);
+        });
+      });
+    }, 1200);
+    return () => {
+      window.clearTimeout(settleTimer);
+      if (raf1) window.cancelAnimationFrame(raf1);
+      if (raf2) window.cancelAnimationFrame(raf2);
+    };
+  }, [isSceneFullyReady, isModelAssetFetched, isModelElementReady, isMapSteady]);
+
+  // Respaldo de seguridad para nunca bloquear la escena indefinidamente si onSteadyChange no estabiliza
+  useEffect(() => {
+    if (isSceneFullyReady || !hasWebGL2 || !apiKey) return;
+    const fallbackMs = isModelAssetFetched && isModelElementReady ? 8500 : 22000;
+    const fallback = window.setTimeout(() => setIsSceneFullyReady(true), fallbackMs);
     return () => window.clearTimeout(fallback);
-  }, [isTerrainReady]);
+  }, [isSceneFullyReady, isModelAssetFetched, isModelElementReady, hasWebGL2, apiKey]);
 
   useEffect(() => {
-    if (!isTerrainReady) return;
+    if (!isSceneFullyReady) return;
     let seen = false;
     try {
       seen = localStorage.getItem('caroni_maps3d_gesture_hint') === '1';
@@ -135,7 +199,7 @@ export const GoogleMaps3DSiteView: React.FC<GoogleMaps3DSiteViewProps> = ({
     setShowGestureHint(true);
     const timer = window.setTimeout(() => setShowGestureHint(false), 7000);
     return () => window.clearTimeout(timer);
-  }, [isTerrainReady]);
+  }, [isSceneFullyReady]);
 
   const dismissGestureHint = useCallback(() => {
     setShowGestureHint(false);
@@ -539,6 +603,27 @@ export const GoogleMaps3DSiteView: React.FC<GoogleMaps3DSiteViewProps> = ({
         'internal-usage-attribution-ids',
         'gmp_mcp_codeassist_v1_aistudio'
       );
+    }
+  }, []);
+
+  const handleModel3DRef = useCallback((instance: Model3DElement | null) => {
+    model3dRef.current = instance;
+    if (!instance) return;
+    if (typeof window !== 'undefined' && window.customElements?.whenDefined) {
+      void window.customElements
+        .whenDefined('gmp-model-3d')
+        .then(() => {
+          if (model3dRef.current === instance) {
+            setIsModelElementReady(true);
+          }
+        })
+        .catch(() => {
+          if (model3dRef.current === instance) {
+            setIsModelElementReady(true);
+          }
+        });
+    } else {
+      setIsModelElementReady(true);
     }
   }, []);
 
@@ -1075,12 +1160,34 @@ export const GoogleMaps3DSiteView: React.FC<GoogleMaps3DSiteViewProps> = ({
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <button
-            onClick={onSwitchToStudio3D}
-            className="font-meta text-[10px] px-4 py-2 rounded-full bg-[#C9A86A] text-[#0A0908] font-bold cursor-pointer"
-          >
-            {intl.formatMessage({ id: 'maps3d.webgl.backStudio' })}
-          </button>
+          {allowStudioSwitch ? (
+            <>
+              <button
+                type="button"
+                onClick={onSwitchToStudio3D}
+                className="font-meta text-[10px] px-4 py-2 rounded-full bg-[#C9A86A] text-[#0A0908] font-bold cursor-pointer"
+              >
+                {intl.formatMessage({ id: 'maps3d.webgl.backStudio' })}
+              </button>
+              <button
+                type="button"
+                onClick={onSwitchToFloorPlan}
+                className="font-meta text-[10px] px-4 py-2 rounded-full border border-[#C9A86A]/40 text-[#FAF8F5] hover:bg-white/5 cursor-pointer"
+              >
+                {intl.formatMessage({ id: 'maps3d.webgl.viewPlans' })}
+              </button>
+            </>
+          ) : (
+            onClose && (
+              <button
+                type="button"
+                onClick={onClose}
+                className="font-meta text-[10px] px-5 py-2 rounded-full bg-[#C9A86A] text-[#0A0908] font-bold cursor-pointer"
+              >
+                {isEn ? 'Close' : 'Cerrar'}
+              </button>
+            )
+          )}
         </div>
       </div>
     );
@@ -1108,12 +1215,25 @@ export const GoogleMaps3DSiteView: React.FC<GoogleMaps3DSiteViewProps> = ({
             )}
           </p>
         </div>
-        <button
-          onClick={onSwitchToStudio3D}
-          className="font-meta text-[10px] px-4 py-2 rounded-full bg-[#C9A86A] text-[#0A0908] font-bold cursor-pointer"
-        >
-          {intl.formatMessage({ id: 'maps3d.webgl.backStudio' })}
-        </button>
+        {allowStudioSwitch ? (
+          <button
+            type="button"
+            onClick={onSwitchToStudio3D}
+            className="font-meta text-[10px] px-4 py-2 rounded-full bg-[#C9A86A] text-[#0A0908] font-bold cursor-pointer"
+          >
+            {intl.formatMessage({ id: 'maps3d.webgl.backStudio' })}
+          </button>
+        ) : (
+          onClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              className="font-meta text-[10px] px-5 py-2 rounded-full bg-[#C9A86A] text-[#0A0908] font-bold cursor-pointer"
+            >
+              {isEn ? 'Close' : 'Cerrar'}
+            </button>
+          )
+        )}
       </div>
     );
   }
@@ -1123,6 +1243,24 @@ export const GoogleMaps3DSiteView: React.FC<GoogleMaps3DSiteViewProps> = ({
   } as Partial<Map3DProps>;
 
   const activeTourStop = isTourActive ? CINEMATIC_TOUR_STOPS[tourStepIndex] : null;
+  const loadingProgressPercent = isSceneFullyReady
+    ? 100
+    : !isModelAssetFetched
+      ? Math.round(12 + modelDownloadProgress * 50)
+      : !isModelElementReady || !isMapSteady
+        ? 78
+        : 94;
+  const loadingStageSubtitle = !isModelAssetFetched
+    ? isEn
+      ? 'Downloading the 3D architectural model and preparing Altamira surroundings...'
+      : 'Descargando el modelo arquitectónico 3D y preparando el entorno de Altamira...'
+    : !isModelElementReady || !isMapSteady
+      ? isEn
+        ? 'Positioning Residencias Caroní onto El Ávila photorealistic 3D terrain...'
+        : 'Integrando Residencias Caroní sobre la topografía 3D real de El Ávila...'
+      : isEn
+        ? 'Finalizing 3D building and surrounding render...'
+        : 'Finalizando el renderizado del modelo 3D y su entorno...';
 
   return (
     <div
@@ -1177,7 +1315,7 @@ export const GoogleMaps3DSiteView: React.FC<GoogleMaps3DSiteViewProps> = ({
           onClick={handleMapClick}
           onCameraChanged={handleCameraChanged}
           onSteadyChange={(event) => {
-            if (event.detail?.isSteady) setIsTerrainReady(true);
+            setIsMapSteady(Boolean(event.detail?.isSteady));
           }}
           onAnimationEnd={() => {
             setIsOrbiting(false);
@@ -1204,14 +1342,16 @@ export const GoogleMaps3DSiteView: React.FC<GoogleMaps3DSiteViewProps> = ({
             />
           )}
 
-          <Model3D
-            ref={model3dRef}
-            src={modelSrc}
-            position={modelPosition}
-            altitudeMode={AltitudeMode.RELATIVE_TO_GROUND}
-            scale={modelScale}
-            orientation={modelOrientation}
-          />
+          {isModelAssetFetched && (
+            <Model3D
+              ref={handleModel3DRef}
+              src={modelSrc}
+              position={modelPosition}
+              altitudeMode={AltitudeMode.RELATIVE_TO_GROUND}
+              scale={modelScale}
+              orientation={modelOrientation}
+            />
+          )}
 
           {showSitePin && (
             <Marker3D
@@ -1281,8 +1421,8 @@ export const GoogleMaps3DSiteView: React.FC<GoogleMaps3DSiteViewProps> = ({
         }`}
       />
 
-      {/* Capa Interactiva de Órbita 3D Directa */}
-      {interactionMode === 'orbit' && !isPickMode && !mapLoadError && (
+      {/* Capa Interactiva de Órbita 3D Directa (activa una vez cargada la escena y el modelo 3D) */}
+      {isSceneFullyReady && interactionMode === 'orbit' && !isPickMode && !mapLoadError && (
         <div
           role="application"
           aria-label={
@@ -1311,8 +1451,10 @@ export const GoogleMaps3DSiteView: React.FC<GoogleMaps3DSiteViewProps> = ({
       {!mapLoadError && (
         <FacadeLoadingBackdrop
           title={intl.formatMessage({ id: 'maps3d.loading.title' })}
-          subtitle={intl.formatMessage({ id: 'maps3d.loading.subtitle' })}
-          hidden={isTerrainReady}
+          subtitle={loadingStageSubtitle}
+          progressPercent={loadingProgressPercent}
+          footerLabel={`${loadingProgressPercent}% · ALTAMIRA · EL ÁVILA`}
+          hidden={isSceneFullyReady}
           fadeOutOnReady
           className="z-[35]"
         />
@@ -1344,81 +1486,115 @@ export const GoogleMaps3DSiteView: React.FC<GoogleMaps3DSiteViewProps> = ({
             {intl.formatMessage({ id: 'maps3d.error.title' })}
           </p>
           <p className="text-[13px] text-[#C9C4B5] max-w-sm leading-relaxed">{mapLoadError}</p>
-          <button
-            onClick={onSwitchToStudio3D}
-            className="font-meta text-[10px] px-5 h-10 rounded-full bg-[#C9A86A] text-[#0A0908] font-bold cursor-pointer hover:bg-[#D8BA7E] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FAF8F5]"
-          >
-            {intl.formatMessage({ id: 'maps3d.error.backToStudio' })}
-          </button>
+          <div className="flex items-center gap-2">
+            {allowStudioSwitch ? (
+              <button
+                type="button"
+                onClick={onSwitchToStudio3D}
+                className="font-meta text-[10px] px-5 h-10 rounded-full bg-[#C9A86A] text-[#0A0908] font-bold cursor-pointer hover:bg-[#D8BA7E] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FAF8F5]"
+              >
+                {intl.formatMessage({ id: 'maps3d.error.backToStudio' })}
+              </button>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setMapLoadError(null)}
+                  className="font-meta text-[10px] px-5 h-10 rounded-full bg-[#C9A86A] text-[#0A0908] font-bold cursor-pointer hover:bg-[#D8BA7E] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FAF8F5]"
+                >
+                  {isEn ? 'Retry' : 'Reintentar'}
+                </button>
+                {onClose && (
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    className="font-meta text-[10px] px-5 h-10 rounded-full border border-[#C9A86A]/45 text-[#FAF8F5] hover:bg-white/10 cursor-pointer transition-colors"
+                  >
+                    {isEn ? 'Close' : 'Cerrar'}
+                  </button>
+                )}
+              </>
+            )}
+          </div>
         </div>
       )}
 
-      {/* Resumen de ubicación en esquina superior izquierda */}
-      <div className="absolute top-[102px] left-4 sm:top-[70px] sm:left-6 z-30 pointer-events-none max-w-[calc(100%-88px)] sm:max-w-md [text-shadow:0_1px_14px_rgba(0,0,0,0.65)]">
-        <h3 className="font-display text-2xl sm:text-[2rem] leading-[1.05] text-[#FAF8F5]">
-          Residencias Caroní
-        </h3>
-        <p className="mt-1 text-[13px] sm:text-sm text-[#EFEBE0]">
-          {intl.formatMessage({ id: 'maps3d.summary.location' })}
-        </p>
-        <p className="mt-2 font-mono text-[11px] tabular-nums text-[#E6D6B3]">
-          {Math.round(parcelGroundMsl)} {isEn ? 'm ASL' : 'm s.n.m.'}
-          <span className="mx-1.5 text-[#C9A86A]/60" aria-hidden="true">·</span>
-          {realWorldMetrics.parcelAreaM2} m²
-          <span className="mx-1.5 text-[#C9A86A]/60" aria-hidden="true">·</span>
-          {intl.formatMessage(
-            { id: 'maps3d.summary.height' },
-            { height: realWorldMetrics.heightAboveStreetM }
-          )}
-        </p>
-        {canCalibrate && (
-          <p className="mt-1 font-mono text-[10px] tabular-nums text-[#C9C4B5]/80">
-            Inclinación {liveCamera.tilt}° · Azimut {liveCamera.heading}° · {liveCamera.range} m
+      {/* Controles y resumen visibles únicamente cuando la escena y el modelo 3D están completamente cargados */}
+      <div
+        className={`transition-opacity duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+          isSceneFullyReady ? 'opacity-100' : 'opacity-0 pointer-events-none'
+        }`}
+        aria-hidden={!isSceneFullyReady}
+      >
+        {/* Resumen de ubicación en esquina superior izquierda */}
+        <div className="absolute top-[102px] left-4 sm:top-[70px] sm:left-6 z-30 pointer-events-none max-w-[calc(100%-88px)] sm:max-w-md [text-shadow:0_1px_14px_rgba(0,0,0,0.65)]">
+          <h3 className="font-display text-2xl sm:text-[2rem] leading-[1.05] text-[#FAF8F5]">
+            Residencias Caroní
+          </h3>
+          <p className="mt-1 text-[13px] sm:text-sm text-[#EFEBE0]">
+            {intl.formatMessage({ id: 'maps3d.summary.location' })}
           </p>
+          <p className="mt-2 font-mono text-[11px] tabular-nums text-[#E6D6B3]">
+            {Math.round(parcelGroundMsl)} {isEn ? 'm ASL' : 'm s.n.m.'}
+            <span className="mx-1.5 text-[#C9A86A]/60" aria-hidden="true">·</span>
+            {realWorldMetrics.parcelAreaM2} m²
+            <span className="mx-1.5 text-[#C9A86A]/60" aria-hidden="true">·</span>
+            {intl.formatMessage(
+              { id: 'maps3d.summary.height' },
+              { height: realWorldMetrics.heightAboveStreetM }
+            )}
+          </p>
+          {canCalibrate && (
+            <p className="mt-1 font-mono text-[10px] tabular-nums text-[#C9C4B5]/80">
+              Inclinación {liveCamera.tilt}° · Azimut {liveCamera.heading}° · {liveCamera.range} m
+            </p>
+          )}
+        </div>
+
+        {!isCalibrationOpen && (
+          <Maps3DTourAndHotspotCard
+            activeTourStop={activeTourStop}
+            tourStepIndex={tourStepIndex}
+            activeHotspot={activeHotspot}
+            onStopTour={stopCinematicTour}
+            onSelectTourStep={(idx) => flyToTourStep(idx, true)}
+            onCloseHotspot={() => setActiveHotspotId(null)}
+            onSwitchToStudio3D={onSwitchToStudio3D}
+            onSwitchToFloorPlan={onSwitchToFloorPlan}
+            allowStudioSwitch={allowStudioSwitch}
+          />
         )}
-      </div>
 
-      {!isCalibrationOpen && (
-        <Maps3DTourAndHotspotCard
-          activeTourStop={activeTourStop}
-          tourStepIndex={tourStepIndex}
-          activeHotspot={activeHotspot}
-          onStopTour={stopCinematicTour}
-          onSelectTourStep={(idx) => flyToTourStep(idx, true)}
-          onCloseHotspot={() => setActiveHotspotId(null)}
-          onSwitchToStudio3D={onSwitchToStudio3D}
+        <Maps3DCameraControls
+          liveHeading={liveCamera.heading}
+          isOrbiting={isOrbiting}
+          interactionMode={interactionMode}
+          mapMode={mapMode}
+          canCalibrate={canCalibrate}
+          isCalibrationOpen={isCalibrationOpen}
+          showGestureHint={showGestureHint}
+          isCoarsePointer={isCoarsePointer}
+          isTourActive={isTourActive}
+          activePreset={activePreset}
+          activeHotspotId={activeHotspotId}
+          solarTimeMode={solarTimeMode}
+          onSelectSolarMode={(mode) => onSelectSolarMode?.(mode)}
+          onAlignNorth={() => adjustCamera3D({ absoluteHeading: 0 })}
+          onZoomIn={() => adjustCamera3D({ rangeFactor: 0.78 })}
+          onZoomOut={() => adjustCamera3D({ rangeFactor: 1.28 })}
+          onCenterModel={() => flyToPreset('avila')}
+          onToggleOrbit360={toggleOrbit360}
+          onToggleInteractionMode={() => setInteractionMode((prev) => (prev === 'pan' ? 'orbit' : 'pan'))}
+          onToggleMapLabels={() =>
+            setMapMode((prev) => (prev === MapMode.HYBRID ? MapMode.SATELLITE : MapMode.HYBRID))
+          }
+          onToggleCalibration={() => setIsCalibrationOpen((prev) => !prev)}
+          onDismissGestureHint={dismissGestureHint}
+          onToggleTour={toggleCinematicTour}
+          onFlyToPreset={flyToPreset}
+          onFlyToHotspot={flyToHotspot}
         />
-      )}
-
-      <Maps3DCameraControls
-        liveHeading={liveCamera.heading}
-        isOrbiting={isOrbiting}
-        interactionMode={interactionMode}
-        mapMode={mapMode}
-        canCalibrate={canCalibrate}
-        isCalibrationOpen={isCalibrationOpen}
-        showGestureHint={showGestureHint}
-        isCoarsePointer={isCoarsePointer}
-        isTourActive={isTourActive}
-        activePreset={activePreset}
-        activeHotspotId={activeHotspotId}
-        solarTimeMode={solarTimeMode}
-        onSelectSolarMode={(mode) => onSelectSolarMode?.(mode)}
-        onAlignNorth={() => adjustCamera3D({ absoluteHeading: 0 })}
-        onZoomIn={() => adjustCamera3D({ rangeFactor: 0.78 })}
-        onZoomOut={() => adjustCamera3D({ rangeFactor: 1.28 })}
-        onCenterModel={() => flyToPreset('avila')}
-        onToggleOrbit360={toggleOrbit360}
-        onToggleInteractionMode={() => setInteractionMode((prev) => (prev === 'pan' ? 'orbit' : 'pan'))}
-        onToggleMapLabels={() =>
-          setMapMode((prev) => (prev === MapMode.HYBRID ? MapMode.SATELLITE : MapMode.HYBRID))
-        }
-        onToggleCalibration={() => setIsCalibrationOpen((prev) => !prev)}
-        onDismissGestureHint={dismissGestureHint}
-        onToggleTour={toggleCinematicTour}
-        onFlyToPreset={flyToPreset}
-        onFlyToHotspot={flyToHotspot}
-      />
+      </div>
 
       {canCalibrate && isCalibrationOpen && (
         <Maps3DCalibrationDrawer

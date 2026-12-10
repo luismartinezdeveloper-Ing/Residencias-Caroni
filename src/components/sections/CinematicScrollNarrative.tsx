@@ -362,10 +362,9 @@ export const CinematicScrollNarrative: React.FC<CinematicScrollNarrativeProps> =
       </svg>
 
       {/* ========================================================================= */}
-      {/* HERO CINEMÁTICO — ANCHO TOTAL DE BORDE A BORDE · PROPORCIÓN 16:9 NATURAL   */}
-      {/* CERO ZOOM · CERO RECORTE · 100% NITIDEZ 4K IA SR · SIN INFORMACIÓN        */}
+      {/* HERO CINEMÁTICO — ADAPTATIVO RESPONSIVE (MÓVIL 62dvh · DESKTOP 16:9 MAX 100dvh) */}
       {/* ========================================================================= */}
-      <div className="relative w-full aspect-video bg-[#070706] overflow-hidden select-none">
+      <div className="relative w-full h-[64dvh] sm:h-[72dvh] md:h-auto md:aspect-video max-h-[100dvh] bg-[#070706] overflow-hidden select-none">
         {/* Master Film adaptativo (540p faststart para redes lentas/móvil · 1080p/4K para fibra/escritorio) */}
         <video
           ref={videoRef}
@@ -389,15 +388,16 @@ export const CinematicScrollNarrative: React.FC<CinematicScrollNarrativeProps> =
         />
 
         {/* Sutil viñeta inferior para fundir de forma elegante con la sección siguiente */}
-        <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-[#070706] to-transparent pointer-events-none" />
+        <div className="absolute inset-x-0 bottom-0 h-20 sm:h-24 bg-gradient-to-t from-[#070706] to-transparent pointer-events-none" />
 
         {/* Controles Flotantes Discretos de Cine (Esquina Superior Derecha) */}
         <div className="absolute top-4 sm:top-6 right-4 sm:right-6 z-30 flex items-center space-x-2 pointer-events-auto">
 
           {/* Audio Toggle */}
           <button
+            type="button"
             onClick={toggleAudio}
-            className={`flex items-center space-x-1.5 px-3.5 py-1.5 rounded-full border backdrop-blur-md text-[10px] font-mono tracking-wider uppercase transition-all cursor-pointer shadow-lg ${
+            className={`h-10 sm:h-9 flex items-center justify-center space-x-1.5 px-3.5 rounded-full border backdrop-blur-md text-[10px] font-mono tracking-wider uppercase transition-all cursor-pointer shadow-lg ${
               isAudioActive
                 ? 'bg-[#C9A86A] text-[#070706] border-[#C9A86A] font-bold shadow-[#C9A86A]/20'
                 : 'bg-black/60 text-white/90 border-white/20 hover:text-white hover:bg-black/80 hover:border-white/40'
@@ -418,8 +418,9 @@ export const CinematicScrollNarrative: React.FC<CinematicScrollNarrativeProps> =
 
           {/* Play/Pause Button */}
           <button
+            type="button"
             onClick={togglePlay}
-            className="bg-black/60 hover:bg-black/80 backdrop-blur-md text-white/90 hover:text-white p-2 rounded-full border border-white/20 hover:border-white/40 transition-all cursor-pointer shadow-lg"
+            className="w-10 h-10 sm:w-9 sm:h-9 bg-black/60 hover:bg-black/80 backdrop-blur-md text-white/90 hover:text-white rounded-full border border-white/20 hover:border-white/40 flex items-center justify-center transition-all cursor-pointer shadow-lg"
             title={
               isPlaying
                 ? intl.formatMessage({ id: 'hero.pauseTitle' })

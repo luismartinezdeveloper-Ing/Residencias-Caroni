@@ -1,8 +1,4 @@
-/* Escaneo de clases limitado a src/ e index.html: evita que el escáner de Tailwind
-   recorra videos, modelos y builds (consumo de memoria al arrancar el servidor). */
-@import "tailwindcss" source(none);
-@source "../src";
-@source "../index.html";
+@import "tailwindcss";
 
 @theme {
   --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -19,6 +15,10 @@
     --color-hairline: #C9C4B5;
   }
 
+  html, body {
+    overflow-x: clip;
+  }
+
   body {
     background-color: var(--color-crema);
     color: var(--color-tinta);
@@ -28,6 +28,10 @@
   /* Display headings */
   h1, h2, h3, .font-display {
     font-family: "EB Garamond", Garamond, Georgia, serif;
+  }
+
+  h1, h2 {
+    text-wrap: balance;
   }
 
   /* Metadata and tracking caps */

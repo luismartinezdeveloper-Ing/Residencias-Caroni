@@ -1,4 +1,4 @@
-import type { VercelRequest, VercelResponse } from '@vercel/node';
+import type { VercelRequest, VercelResponse } from './_vercelTypes';
 import { processLeadSubmission } from '../server/leads/processLead';
 import { getClientIp, handleCors } from '../server/security/http';
 import { rateLimit } from '../server/security/rateLimit';

@@ -23,11 +23,17 @@ describe('auth - códigos de acceso y JWT', () => {
     expect(isValidAccessCode('ANIL-2026', {})).toBe(false);
   });
 
-  it('exige JWT_SECRET robusto en producción', () => {
-    expect(() => getJwtSecret({ VERCEL_ENV: 'production' })).toThrow();
-    expect(() => getJwtSecret({ NODE_ENV: 'production', JWT_SECRET: 'corto' })).toThrow();
-    expect(() => getJwtSecret({ NODE_ENV: 'production', JWT_SECRET: SECRET })).not.toThrow();
-    expect(() => getJwtSecret({})).not.toThrow();
+  it('usa JWT_SECRET robusto cuando existe y clave efímera de 32 bytes como respaldo seguro', () => {
+    const prodFallback = getJwtSecret({ VERCEL_ENV: 'production' });
+    const shortFallback = getJwtSecret({ NODE_ENV: 'production', JWT_SECRET: 'corto' });
+    const configured = getJwtSecret({ NODE_ENV: 'production', JWT_SECRET: SECRET });
+    const devFallback = getJwtSecret({});
+
+    expect(prodFallback.byteLength).toBe(32);
+    expect(shortFallback).toEqual(prodFallback);
+    expect(devFallback).toEqual(prodFallback);
+    expect(configured).toEqual(new TextEncoder().encode(SECRET));
+    expect(configured).not.toEqual(prodFallback);
   });
 
   it('verifica tokens firmados y rechaza los manipulados', async () => {
