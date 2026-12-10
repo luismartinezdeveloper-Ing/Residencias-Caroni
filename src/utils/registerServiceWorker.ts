@@ -1,4 +1,4 @@
-const CURRENT_CACHE_NAME = 'caroni-pwa-v7';
+const CURRENT_CACHE_NAME = 'caroni-pwa-v17';
 
 export function registerServiceWorker() {
   if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
@@ -45,7 +45,7 @@ export function registerServiceWorker() {
             if (installingWorker) {
               installingWorker.addEventListener('statechange', () => {
                 if (installingWorker.state === 'installed' && navigator.serviceWorker.controller) {
-                  // New version ready
+                  installingWorker.postMessage({ type: 'SKIP_WAITING' });
                 }
               });
             }

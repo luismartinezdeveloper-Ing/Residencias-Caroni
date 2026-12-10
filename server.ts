@@ -13,7 +13,6 @@ import { ttsRouter } from "./server/routes/ttsRoutes";
 import { videoUpscaleRouter } from "./server/routes/videoUpscaleRoutes";
 import { analyticsRouter } from "./server/routes/analyticsRoutes";
 import { mapsRouter } from "./server/routes/mapsRoutes";
-import { triggerServerSuperResolution } from "./server/services/videoUpscaleService";
 import { setupLiveVoiceWebSocket } from "./server/websocket/liveVoiceHandler";
 
 dotenv.config();
@@ -189,8 +188,6 @@ async function startServer() {
 
   server.listen(PORT, "0.0.0.0", () => {
     console.log(`Server running on http://localhost:${PORT}`);
-    // Pre-calibrar Super-Resolution 4K con IA en segundo plano sin bloquear el arranque
-    triggerServerSuperResolution({ encodeFull4kClip: false }).catch(() => {});
   });
 
   const gracefulShutdown = () => {

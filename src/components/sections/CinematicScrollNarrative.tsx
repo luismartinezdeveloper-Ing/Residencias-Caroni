@@ -16,8 +16,8 @@ import {
  * Desarrollo & Experiencia Interactiva: Ing. Luis Martinez (luismartinez.developer@gmail.com)
  */
 
-const MASTER_FILM_SRC = getMediaAssetUrl('/videos/residencias_caroni_master_film.mp4?v=residencias_caroni_hero_v9');
-const MOBILE_ADAPTIVE_FILM_SRC = getMediaAssetUrl('/videos/residencias_caroni_master_film_mobile.mp4?v=residencias_caroni_hero_v9');
+const MASTER_FILM_SRC = getMediaAssetUrl('/videos/residencias_caroni_master_film.mp4?v=residencias_caroni_hero_v10');
+const MOBILE_ADAPTIVE_FILM_SRC = getMediaAssetUrl('/videos/residencias_caroni_master_film_mobile.mp4?v=residencias_caroni_hero_v10');
 const MASTER_FILM_POSTER = getMediaAssetUrl('/videos/residencias_caroni_4k_poster.webp?v=sr_4k_v2');
 
 interface NetworkInformationLike {
@@ -32,8 +32,7 @@ function shouldPreferLightweightStream(): boolean {
   const conn = nav.connection;
   if (conn) {
     if (conn.saveData) return true;
-    if (conn.effectiveType && /^(slow-2g|2g|3g)$/i.test(conn.effectiveType)) return true;
-    if (typeof conn.downlink === 'number' && conn.downlink > 0 && conn.downlink < 1.5) return true;
+    if (conn.effectiveType && /^(slow-2g|2g)$/i.test(conn.effectiveType)) return true;
   }
   return false;
 }
@@ -280,11 +279,13 @@ export const CinematicScrollNarrative: React.FC<CinematicScrollNarrativeProps> =
       {/* HERO CINEMÁTICO — ANCHO TOTAL DE BORDE A BORDE · PROPORCIÓN 16:9 NATURAL */}
       {/* ========================================================================= */}
       <div className="relative w-full aspect-video bg-[#070706] overflow-hidden select-none">
-        {/* Master Film 1080p HD con aceleración GPU nativa (sin filtros SVG que degraden el códec) */}
+        {/* Master Film 1080p HD de borde a borde en proporción 16:9 natural (sin franjas negras ni zoom) */}
         <video
           ref={videoRef}
           src={activeVideoSrc}
           poster={MASTER_FILM_POSTER}
+          width={1920}
+          height={1080}
           autoPlay={!prefersReducedMotion}
           loop
           muted={!isAudioActive}

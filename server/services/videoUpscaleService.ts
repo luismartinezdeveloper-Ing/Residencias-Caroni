@@ -231,14 +231,19 @@ export async function analyzeVideoFrameWithAI(): Promise<SuperResolutionCalibrat
       sourceResolution: '1920x1080',
     };
   } catch (err) {
-    console.warn('[VIDEO-SR] Fallback a calibración determinista de Super-Resolution:', err);
+    const status = (err as { status?: number; code?: number })?.status ?? (err as { code?: number })?.code;
+    const message = err instanceof Error ? err.message : '';
+    const isQuotaError = status === 429 || /RESOURCE_EXHAUSTED|429|quota/i.test(message);
+    if (!isQuotaError) {
+      console.info('[VIDEO-SR] Usando calibración determinista de Super-Resolution.');
+    }
     return { ...DEFAULT_CALIBRATION };
   }
 }
 
 /**
  * Ejecuta el pipeline de pre-procesamiento Super-Resolution 1080p -> 4K (3840x2160) en el servidor:
- * 1. Analiza las texturas arquitectónicas y artefactos mediante IA (gemini-3.8-flash).
+ * 1. Analiza las texturas arquitectónicas y artefactos mediante IA solo si se requiere recalibrar.
  * 2. Genera el póster maestro 4K UHD (3840x2160) con interpolación Lanczos + hqdn3d + CAS + Unsharp.
  * 3. Pre-procesa el clip 4K UHD con codificación H.264 High@L5.1 y FastStart de forma atómica.
  */
@@ -247,6 +252,19 @@ export async function triggerServerSuperResolution(options?: {
 }): Promise<VideoUpscaleJobStatus> {
   if (activeJobPromise) {
     return activeJobPromise;
+  }
+
+  // Si los pósters 4K ya existen y no se solicitó codificar el clip 4K completo, evitar llamadas innecesarias a la API
+  const postersReady = fs.existsSync(OUTPUT_4K_POSTER_WEBP_PATH) && fs.existsSync(OUTPUT_4K_POSTER_PATH);
+  if (postersReady && !options?.encodeFull4kClip) {
+    currentStatus = {
+      ...currentStatus,
+      state: 'ready',
+      progress: 100,
+      updatedAt: new Date().toISOString(),
+      error: undefined,
+    };
+    return currentStatus;
   }
 
   activeJobPromise = (async () => {
