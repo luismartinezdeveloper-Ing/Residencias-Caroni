@@ -10,6 +10,22 @@ import { Studio3DHeader } from '../Studio3DHeader';
 import { Studio2DFloorPlanOverlay } from '../Studio3DOverlays';
 import { FloorPlanSchema } from '../../../ui/drawings/FloorPlanSchema';
 import { STUDIO_GUIDED_TOUR_STOPS } from '../studioWorkspace';
+import {
+  DEFAULT_CALIBRATION,
+  computeCalibratedModelPosition,
+  computeEntryFocusCameras,
+} from '../maps3dSiteData';
+import {
+  CONSTRUCTION_FINISHING_MS,
+  CONSTRUCTION_LEVELS,
+  CONSTRUCTION_SITE_PREP_MS,
+  CONSTRUCTION_STRUCTURE_MS,
+  buildConstructionPlumbLines,
+  buildConstructionSlabPolygon,
+  computeConstructionSnapshot,
+} from '../maps3dConstruction';
+import { Maps3DConstructionOverlay } from '../Maps3DConstructionOverlay';
+import { ALTAMIRA_EXACT_COORDS } from '../../../../hooks/useMaps3DGeodeticConfig';
 
 function renderWithIntl(locale: 'es' | 'en', ui: React.ReactElement) {
   return render(
@@ -166,4 +182,149 @@ describe('Studio 3D P0/P1/P2 UX & i18n', () => {
       }
     }
   });
+
+  it('computeCalibratedModelPosition aplica desplazamientos N/S y E/O sobre las coordenadas de Altamira', () => {
+    const basePos = computeCalibratedModelPosition(DEFAULT_CALIBRATION, ALTAMIRA_EXACT_COORDS);
+    expect(basePos.lat).toBeCloseTo(ALTAMIRA_EXACT_COORDS.lat, 7);
+    expect(basePos.lng).toBeCloseTo(ALTAMIRA_EXACT_COORDS.lng, 7);
+    expect(basePos.altitude).toBe(DEFAULT_CALIBRATION.altitudeOffset);
+
+    const nudged = computeCalibratedModelPosition(
+      { offsetNorthMeters: 15, offsetEastMeters: -10, altitudeOffset: -3.5 },
+      ALTAMIRA_EXACT_COORDS
+    );
+    expect(nudged.lat).toBeGreaterThan(ALTAMIRA_EXACT_COORDS.lat);
+    expect(nudged.lng).toBeLessThan(ALTAMIRA_EXACT_COORDS.lng);
+    expect(nudged.altitude).toBe(-3.5);
+  });
+
+  it('computeEntryFocusCameras genera aproximación elevada y enfoque final centrado en el modelo', () => {
+    const pos = computeCalibratedModelPosition(
+      { offsetNorthMeters: 8, offsetEastMeters: 4, altitudeOffset: -4.15 },
+      ALTAMIRA_EXACT_COORDS
+    );
+    const plan = computeEntryFocusCameras(pos, 944.6);
+
+    expect(plan.approachCamera.center).toEqual({ lat: pos.lat, lng: pos.lng, altitude: 944.6 });
+    expect(plan.focusCamera.center).toEqual({ lat: pos.lat, lng: pos.lng, altitude: 944.6 });
+    expect(plan.approachCamera.range).toBeGreaterThan(plan.focusCamera.range);
+    expect(plan.approachCamera.tilt).toBeLessThan(plan.focusCamera.tilt);
+    expect(plan.durationMillis).toBeGreaterThanOrEqual(1500);
+  });
+
+  it('computeConstructionSnapshot recorre replanteo, 5 niveles, espera elástica, acabados y entrega', () => {
+    const prep = computeConstructionSnapshot(350, null, false, 26.8);
+    expect(prep.stage).toBe('site_prep');
+    expect(prep.visibleLevelsCount).toBe(0);
+    expect(prep.waitingForModel).toBe(false);
+
+    const midStructure = computeConstructionSnapshot(
+      CONSTRUCTION_SITE_PREP_MS + CONSTRUCTION_STRUCTURE_MS * 0.55,
+      null,
+      false,
+      26.8
+    );
+    expect(midStructure.stage).toBe('structure');
+    expect(midStructure.visibleLevelsCount).toBeGreaterThanOrEqual(2);
+    expect(midStructure.visibleLevelsCount).toBeLessThanOrEqual(CONSTRUCTION_LEVELS.length);
+
+    // Si el .glb aún está descargando al completar las 5 plantas, sostiene suavemente la coronación
+    const hold = computeConstructionSnapshot(
+      CONSTRUCTION_SITE_PREP_MS + CONSTRUCTION_STRUCTURE_MS + 1200,
+      null,
+      false,
+      26.8
+    );
+    expect(hold.stage).toBe('structure');
+    expect(hold.visibleLevelsCount).toBe(CONSTRUCTION_LEVELS.length);
+    expect(hold.waitingForModel).toBe(true);
+
+    const finishing = computeConstructionSnapshot(
+      CONSTRUCTION_SITE_PREP_MS + CONSTRUCTION_STRUCTURE_MS + 600,
+      CONSTRUCTION_FINISHING_MS * 0.5,
+      true,
+      26.8
+    );
+    expect(finishing.stage).toBe('finishing');
+    expect(finishing.finishingRatio).toBeGreaterThan(0.5);
+    expect(finishing.finishingRatio).toBeLessThan(1);
+
+    const completed = computeConstructionSnapshot(
+      CONSTRUCTION_SITE_PREP_MS + CONSTRUCTION_STRUCTURE_MS + CONSTRUCTION_FINISHING_MS,
+      CONSTRUCTION_FINISHING_MS,
+      true,
+      26.8
+    );
+    expect(completed.stage).toBe('completed');
+    expect(completed.progressPercent).toBe(100);
+    expect(completed.currentElevationM).toBe(26.8);
+  });
+
+  it('buildConstructionSlabPolygon y buildConstructionPlumbLines generan geometría cerrada y 4 plomadas verticales', () => {
+    const slab = buildConstructionSlabPolygon(
+      ALTAMIRA_EXACT_COORDS.lat,
+      ALTAMIRA_EXACT_COORDS.lng,
+      0.86,
+      15,
+      0.74,
+      13.2
+    );
+    expect(slab.length).toBeGreaterThan(4);
+    expect(slab[0]).toEqual(slab[slab.length - 1]);
+    expect(slab.every((pt) => pt.altitude === 13.2)).toBe(true);
+
+    const plumbs = buildConstructionPlumbLines(
+      ALTAMIRA_EXACT_COORDS.lat,
+      ALTAMIRA_EXACT_COORDS.lng,
+      0.86,
+      15,
+      0.78,
+      24
+    );
+    expect(plumbs).toHaveLength(4);
+    for (const line of plumbs) {
+      expect(line).toHaveLength(2);
+      expect(line[0].altitude).toBeCloseTo(0.2, 2);
+      expect(line[1].altitude).toBe(24);
+      expect(line[0].lat).toBe(line[1].lat);
+      expect(line[0].lng).toBe(line[1].lng);
+    }
+  });
+
+  it('Maps3DConstructionOverlay muestra fase, cota y dispara onSkip en ES y EN', () => {
+    const onSkip = vi.fn();
+    const { getByText, rerender } = renderWithIntl(
+      'es',
+      <Maps3DConstructionOverlay
+        stage="structure"
+        visibleLevelsCount={3}
+        currentElevationM={13.2}
+        progressPercent={54}
+        waitingForModel={false}
+        showCompletedNotice={false}
+        onSkip={onSkip}
+      />
+    );
+
+    expect(getByText(/Alzado estructural por niveles/i)).toBeTruthy();
+    expect(getByText(/\+13\.2 m/)).toBeTruthy();
+    fireEvent.click(getByText('Omitir'));
+    expect(onSkip).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <IntlProvider locale="en" messages={MESSAGES.en}>
+        <Maps3DConstructionOverlay
+          stage="completed"
+          visibleLevelsCount={5}
+          currentElevationM={26.8}
+          progressPercent={100}
+          waitingForModel={false}
+          showCompletedNotice={true}
+          onSkip={onSkip}
+        />
+      </IntlProvider>
+    );
+    expect(getByText(/Construction complete/i)).toBeTruthy();
+  });
 });
+

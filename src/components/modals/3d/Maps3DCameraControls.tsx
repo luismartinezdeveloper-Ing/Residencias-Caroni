@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useIntl } from 'react-intl';
 import { MapMode } from '@vis.gl/react-google-maps/3d';
 import {
+  Building,
   Building2,
   Camera,
   ChevronLeft,
@@ -45,6 +46,7 @@ interface Maps3DCameraControlsProps {
   activePreset: MapsCameraPresetId;
   activeHotspotId: string | null;
   solarTimeMode: SolarTimeMode;
+  isConstructing?: boolean;
   onSelectSolarMode: (mode: SolarTimeMode) => void;
   onAlignNorth: () => void;
   onZoomIn: () => void;
@@ -53,6 +55,7 @@ interface Maps3DCameraControlsProps {
   onToggleOrbit360: () => void;
   onToggleInteractionMode: () => void;
   onToggleMapLabels: () => void;
+  onReplayConstruction?: () => void;
   onToggleCalibration: () => void;
   onDismissGestureHint: () => void;
   onToggleTour: () => void;
@@ -109,6 +112,7 @@ export const Maps3DCameraControls: React.FC<Maps3DCameraControlsProps> = ({
   activePreset,
   activeHotspotId,
   solarTimeMode,
+  isConstructing = false,
   onSelectSolarMode,
   onAlignNorth,
   onZoomIn,
@@ -117,6 +121,7 @@ export const Maps3DCameraControls: React.FC<Maps3DCameraControlsProps> = ({
   onToggleOrbit360,
   onToggleInteractionMode,
   onToggleMapLabels,
+  onReplayConstruction,
   onToggleCalibration,
   onDismissGestureHint,
   onToggleTour,
@@ -215,6 +220,17 @@ export const Maps3DCameraControls: React.FC<Maps3DCameraControlsProps> = ({
               spin: false,
               onClick: onToggleMapLabels,
             },
+            ...(onReplayConstruction
+              ? [
+                  {
+                    label: intl.formatMessage({ id: 'maps3d.controls.replayConstruction' }),
+                    icon: Building,
+                    active: isConstructing,
+                    spin: false,
+                    onClick: onReplayConstruction,
+                  },
+                ]
+              : []),
           ].map(({ label, icon: Icon, active, spin, onClick }) => (
             <button
               key={label}

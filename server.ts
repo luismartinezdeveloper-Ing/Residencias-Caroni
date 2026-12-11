@@ -92,7 +92,7 @@ async function startServer() {
         }
         res.setHeader('Access-Control-Allow-Origin', '*');
         res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
-        res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
+        res.setHeader('Cache-Control', 'public, max-age=604800, stale-while-revalidate=86400');
       },
     })
   );

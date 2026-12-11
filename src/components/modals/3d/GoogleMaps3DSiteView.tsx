@@ -28,6 +28,7 @@ import {
   Model3D,
   type Model3DElement,
   Polygon3D,
+  Polyline3D,
 } from '@vis.gl/react-google-maps/3d';
 import { Crosshair, Globe, MapPin } from 'lucide-react';
 import type { SolarTimeMode } from './ArchitecturalScene';
@@ -61,6 +62,8 @@ import {
   MIN_VALID_ALTAMIRA_MSL,
   buildRealParcelPolygonLoop,
   clampOffsetMeters,
+  computeCalibratedModelPosition,
+  computeEntryFocusCameras,
   detectWebGL2Support,
   loadInitialCalibration,
   loadSavedMapsCamera,
@@ -72,6 +75,16 @@ import {
 import { Maps3DTourAndHotspotCard } from './Maps3DTourAndHotspotCard';
 import { Maps3DCameraControls } from './Maps3DCameraControls';
 import { Maps3DCalibrationDrawer } from './Maps3DCalibrationDrawer';
+import { Maps3DConstructionOverlay } from './Maps3DConstructionOverlay';
+import {
+  CONSTRUCTION_LEVELS,
+  CONSTRUCTION_SITE_PREP_MS,
+  CONSTRUCTION_STRUCTURE_MS,
+  buildConstructionPlumbLines,
+  buildConstructionSlabPolygon,
+  computeConstructionSnapshot,
+  type ConstructionStageId,
+} from './maps3dConstruction';
 
 export { ALTAMIRA_EXACT_COORDS };
 
@@ -123,15 +136,60 @@ export const GoogleMaps3DSiteView: React.FC<GoogleMaps3DSiteViewProps> = ({
     () => typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches,
     []
   );
+  const prefersReducedMotion = useMemo(
+    () =>
+      typeof window !== 'undefined' &&
+      !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,
+    []
+  );
   const [isModelAssetFetched, setIsModelAssetFetched] = useState<boolean>(false);
   const [modelDownloadProgress, setModelDownloadProgress] = useState<number>(0);
   const [isModelElementReady, setIsModelElementReady] = useState<boolean>(false);
   const [isMapSteady, setIsMapSteady] = useState<boolean>(false);
-  const [isSceneFullyReady, setIsSceneFullyReady] = useState<boolean>(false);
+  const [isTerrainReady, setIsTerrainReady] = useState<boolean>(false);
+  const [isModelGpuReady, setIsModelGpuReady] = useState<boolean>(false);
+  const [constructionStage, setConstructionStage] = useState<ConstructionStageId>(() =>
+    prefersReducedMotion ? 'completed' : 'idle'
+  );
+  const [constructionLevelsCount, setConstructionLevelsCount] = useState<number>(() =>
+    prefersReducedMotion ? CONSTRUCTION_LEVELS.length : 0
+  );
+  const [constructionElevationM, setConstructionElevationM] = useState<number>(() =>
+    prefersReducedMotion ? GLB_ABOVE_GROUND_HEIGHT_AT_UNIT_SCALE : 0
+  );
+  const [constructionProgressPct, setConstructionProgressPct] = useState<number>(() =>
+    prefersReducedMotion ? 100 : 0
+  );
+  const [constructionWaitingForModel, setConstructionWaitingForModel] = useState<boolean>(false);
+  const [hideInteriorSlabs, setHideInteriorSlabs] = useState<boolean>(false);
+  const [showConstructionCompletedNotice, setShowConstructionCompletedNotice] =
+    useState<boolean>(false);
+  const [constructionRunId, setConstructionRunId] = useState<number>(0);
   const [showGestureHint, setShowGestureHint] = useState<boolean>(false);
 
-  // Etapa 1: Descargar y validar el binario GLB completo en caché del navegador antes de montar <Model3D>
-  // para asegurar que el motor WASM de Google Maps 3D lea el edificio al instante y sin cortes de red.
+  const modelAssetReadyAtRef = useRef<number | null>(null);
+  const isModelGpuReadyRef = useRef<boolean>(false);
+  const constructionStageRef = useRef<ConstructionStageId>(constructionStage);
+  constructionStageRef.current = constructionStage;
+  const hasStartedInitialConstructionRef = useRef<boolean>(false);
+  const constructionRafRef = useRef<number>(0);
+  const completedNoticeTimerRef = useRef<number | null>(null);
+  const replayCameraTimerRef = useRef<number | null>(null);
+  const isEntryFocusingRef = useRef<boolean>(false);
+  const hasUserInteractedRef = useRef<boolean>(false);
+
+  const isConstructing =
+    constructionStage === 'site_prep' ||
+    constructionStage === 'structure' ||
+    constructionStage === 'finishing';
+  const isConstructionComplete = constructionStage === 'completed';
+  const isBackdropHidden = prefersReducedMotion
+    ? isTerrainReady && isModelGpuReady
+    : isTerrainReady;
+  const isSceneInteractive = isBackdropHidden && isConstructionComplete;
+
+  // Etapa 1: Precargar y validar el binario GLB en caché del navegador EN PARALELO con <Model3D>
+  // (montado desde t=0 dentro de <Map3D>) para reportar progreso real y confirmar descarga completa.
   useEffect(() => {
     if (!hasWebGL2 || !apiKey) return;
     let cancelled = false;
@@ -142,13 +200,14 @@ export const GoogleMaps3DSiteView: React.FC<GoogleMaps3DSiteViewProps> = ({
     })
       .then(() => {
         if (!cancelled) {
+          modelAssetReadyAtRef.current = Date.now();
           setModelDownloadProgress(1);
           setIsModelAssetFetched(true);
         }
       })
       .catch(() => {
         if (!cancelled) {
-          // Permitir montaje directo de <Model3D> como respaldo si el prefetch falla
+          modelAssetReadyAtRef.current = Date.now();
           setIsModelAssetFetched(true);
         }
       });
@@ -157,38 +216,62 @@ export const GoogleMaps3DSiteView: React.FC<GoogleMaps3DSiteViewProps> = ({
     };
   }, [hasWebGL2, apiKey]);
 
-  // Etapa 2: Esperar a que tanto el modelo 3D GLB (montado y actualizado) como el terreno 3D
-  // alcancen estado estable sostenido + margen de decodificación WASM/GPU antes de retirar la cortina.
+  // Compuerta A (Terreno): en cuanto Google Maps 3D estabiliza Altamira, levantamos la cortina
+  // de inmediato para arrancar la secuencia constructiva arquitectónica sobre la parcela real.
   useEffect(() => {
-    if (isSceneFullyReady || !isModelAssetFetched || !isModelElementReady || !isMapSteady) {
-      return;
-    }
+    if (isTerrainReady || !isMapSteady) return;
     let raf1 = 0;
     let raf2 = 0;
     const settleTimer = window.setTimeout(() => {
       raf1 = window.requestAnimationFrame(() => {
         raf2 = window.requestAnimationFrame(() => {
-          setIsSceneFullyReady(true);
+          setIsTerrainReady(true);
         });
       });
-    }, 1200);
+    }, 320);
     return () => {
       window.clearTimeout(settleTimer);
       if (raf1) window.cancelAnimationFrame(raf1);
       if (raf2) window.cancelAnimationFrame(raf2);
     };
-  }, [isSceneFullyReady, isModelAssetFetched, isModelElementReady, isMapSteady]);
+  }, [isTerrainReady, isMapSteady]);
 
-  // Respaldo de seguridad para nunca bloquear la escena indefinidamente si onSteadyChange no estabiliza
+  // Respaldo de seguridad para la compuerta de terreno si onSteadyChange tarda demasiado
   useEffect(() => {
-    if (isSceneFullyReady || !hasWebGL2 || !apiKey) return;
-    const fallbackMs = isModelAssetFetched && isModelElementReady ? 8500 : 22000;
-    const fallback = window.setTimeout(() => setIsSceneFullyReady(true), fallbackMs);
+    if (isTerrainReady || !hasWebGL2 || !apiKey) return;
+    const fallback = window.setTimeout(() => setIsTerrainReady(true), 4200);
     return () => window.clearTimeout(fallback);
-  }, [isSceneFullyReady, isModelAssetFetched, isModelElementReady, hasWebGL2, apiKey]);
+  }, [isTerrainReady, hasWebGL2, apiKey]);
+
+  // Compuerta B (Modelo 3D en GPU): garantiza que el binario .glb descargó, <gmp-model-3d>
+  // está definido y mirth/WASM tuvo margen suficiente para decodificar la malla PBR antes de
+  // emerger en la Fase 03 (acabados y entrega de obra).
+  useEffect(() => {
+    if (isModelGpuReady || !isModelAssetFetched || !isModelElementReady) return;
+    const elapsedSinceFetch = modelAssetReadyAtRef.current
+      ? Date.now() - modelAssetReadyAtRef.current
+      : 0;
+    const decodeCushionMs = Math.max(450, 950 - elapsedSinceFetch);
+    const readyTimer = window.setTimeout(() => {
+      isModelGpuReadyRef.current = true;
+      setIsModelGpuReady(true);
+    }, decodeCushionMs);
+    return () => window.clearTimeout(readyTimer);
+  }, [isModelGpuReady, isModelAssetFetched, isModelElementReady]);
+
+  // Respaldo de seguridad para nunca retener indefinidamente la coronación si falla la precarga
+  useEffect(() => {
+    if (isModelGpuReady || !hasWebGL2 || !apiKey) return;
+    const fallbackMs = isModelAssetFetched && isModelElementReady ? 5000 : 12000;
+    const fallback = window.setTimeout(() => {
+      isModelGpuReadyRef.current = true;
+      setIsModelGpuReady(true);
+    }, fallbackMs);
+    return () => window.clearTimeout(fallback);
+  }, [isModelGpuReady, isModelAssetFetched, isModelElementReady, hasWebGL2, apiKey]);
 
   useEffect(() => {
-    if (!isSceneFullyReady) return;
+    if (!isSceneInteractive || showConstructionCompletedNotice) return;
     let seen = false;
     try {
       seen = localStorage.getItem('caroni_maps3d_gesture_hint') === '1';
@@ -199,7 +282,7 @@ export const GoogleMaps3DSiteView: React.FC<GoogleMaps3DSiteViewProps> = ({
     setShowGestureHint(true);
     const timer = window.setTimeout(() => setShowGestureHint(false), 7000);
     return () => window.clearTimeout(timer);
-  }, [isSceneFullyReady]);
+  }, [isSceneInteractive, showConstructionCompletedNotice]);
 
   const dismissGestureHint = useCallback(() => {
     setShowGestureHint(false);
@@ -211,6 +294,7 @@ export const GoogleMaps3DSiteView: React.FC<GoogleMaps3DSiteViewProps> = ({
   }, []);
 
   const initialSavedCameraRef = useRef<SavedMapsCameraState | null>(loadSavedMapsCamera());
+  const [calibration, setCalibration] = useState<ParcelCalibrationState>(loadInitialCalibration);
 
   const parcelGroundMsl =
     siteLocation.topography?.parcelElevationMeters ??
@@ -218,45 +302,28 @@ export const GoogleMaps3DSiteView: React.FC<GoogleMaps3DSiteViewProps> = ({
     ALTAMIRA_GROUND_ELEVATION_MSL;
   const buildingPivotAltitudeMsl = Math.round((parcelGroundMsl + BUILDING_MIDPOINT_OFFSET_M) * 10) / 10;
 
-  const initialDefaultCamera = useMemo(() => {
-    const saved = initialSavedCameraRef.current;
-    if (saved) {
-      return {
-        center: saved.center,
-        range: saved.range,
-        heading: saved.heading,
-        tilt: saved.tilt,
-        roll: saved.roll,
-      };
-    }
-    const baseTilt = geodeticConfig.baseMapCamera.tilt >= 28 ? geodeticConfig.baseMapCamera.tilt : 68;
-    const baseRange =
+  // Plan de cámara de enfoque al entrar al Entorno 3D: siempre centrado en la posición calibrada del edificio.
+  // Arranca desde un ángulo aéreo más abierto (tilt 48°, range 255 m) para acelerar la carga inicial de
+  // mosaicos 3D detrás de la cortina y ejecuta un enfoque cinematográfico suave sobre Residencias Caroní.
+  const entryFocusPlan = useMemo(() => {
+    const initialModelPos = computeCalibratedModelPosition(calibration, ALTAMIRA_EXACT_COORDS);
+    const heroHeading =
       geodeticConfig.baseMapCamera.tilt >= 28
-        ? Math.min(165, Math.max(110, geodeticConfig.baseMapCamera.range))
-        : 138;
-    return {
-      center: {
-        lat: geodeticConfig.parcelCoords.lat,
-        lng: geodeticConfig.parcelCoords.lng,
-        altitude: buildingPivotAltitudeMsl,
-      },
-      range: baseRange,
-      heading:
-        geodeticConfig.baseMapCamera.tilt >= 28
-          ? geodeticConfig.baseMapCamera.heading
-          : normalizeDeg360(14 + GLB_TRUE_NORTH_CORRECTION_DEG),
-      tilt: baseTilt,
-      roll: 0,
-    };
+        ? geodeticConfig.baseMapCamera.heading
+        : normalizeDeg360(14 + GLB_TRUE_NORTH_CORRECTION_DEG);
+    return computeEntryFocusCameras(initialModelPos, buildingPivotAltitudeMsl, heroHeading);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const initialDefaultCamera = useMemo(
+    () => (prefersReducedMotion ? entryFocusPlan.focusCamera : entryFocusPlan.approachCamera),
+    [prefersReducedMotion, entryFocusPlan]
+  );
 
   const [mapMode, setMapMode] = useState<MapMode>(
     () => initialSavedCameraRef.current?.mapMode ?? MapMode.HYBRID
   );
-  const [activePreset, setActivePreset] = useState<MapsCameraPresetId>(
-    () => initialSavedCameraRef.current?.activePreset ?? 'avila'
-  );
+  const [activePreset, setActivePreset] = useState<MapsCameraPresetId>('avila');
   const [isOrbiting, setIsOrbiting] = useState<boolean>(false);
   const [interactionMode, setInteractionMode] = useState<'orbit' | 'pan'>('orbit');
   const [isTourActive, setIsTourActive] = useState<boolean>(false);
@@ -268,9 +335,9 @@ export const GoogleMaps3DSiteView: React.FC<GoogleMaps3DSiteViewProps> = ({
     tilt: number;
     range: number;
   }>(() => ({
-    heading: Math.round(initialDefaultCamera.heading),
-    tilt: Math.round(initialDefaultCamera.tilt),
-    range: Math.round(initialDefaultCamera.range),
+    heading: Math.round(entryFocusPlan.focusCamera.heading),
+    tilt: Math.round(entryFocusPlan.focusCamera.tilt),
+    range: Math.round(entryFocusPlan.focusCamera.range),
   }));
   const [showSitePin] = useState<boolean>(
     () => initialSavedCameraRef.current?.showSitePin ?? true
@@ -293,7 +360,6 @@ export const GoogleMaps3DSiteView: React.FC<GoogleMaps3DSiteViewProps> = ({
         })
       : null
   );
-  const [calibration, setCalibration] = useState<ParcelCalibrationState>(loadInitialCalibration);
 
   const map3dRef = useRef<Map3DRef | null>(null);
   const model3dRef = useRef<Model3DElement | null>(null);
@@ -455,12 +521,14 @@ export const GoogleMaps3DSiteView: React.FC<GoogleMaps3DSiteViewProps> = ({
         return { heading: h, tilt: t, range: r };
       });
 
+      if (!isSceneInteractive || isEntryFocusingRef.current) return;
+
       if (cameraSaveTimerRef.current) window.clearTimeout(cameraSaveTimerRef.current);
       cameraSaveTimerRef.current = window.setTimeout(() => {
         persistLiveMapsState(false);
       }, 420);
     },
-    [persistLiveMapsState]
+    [isSceneInteractive, persistLiveMapsState]
   );
 
   useEffect(() => {
@@ -468,7 +536,12 @@ export const GoogleMaps3DSiteView: React.FC<GoogleMaps3DSiteViewProps> = ({
       if (cameraSaveTimerRef.current) window.clearTimeout(cameraSaveTimerRef.current);
       if (savedFeedbackTimerRef.current) window.clearTimeout(savedFeedbackTimerRef.current);
       if (tourAdvanceTimerRef.current) window.clearTimeout(tourAdvanceTimerRef.current);
-      persistLiveMapsState(false);
+      if (completedNoticeTimerRef.current) window.clearTimeout(completedNoticeTimerRef.current);
+      if (replayCameraTimerRef.current) window.clearTimeout(replayCameraTimerRef.current);
+      if (constructionRafRef.current) window.cancelAnimationFrame(constructionRafRef.current);
+      if (hasUserInteractedRef.current) {
+        persistLiveMapsState(false);
+      }
     };
   }, [persistLiveMapsState]);
 
@@ -513,22 +586,14 @@ export const GoogleMaps3DSiteView: React.FC<GoogleMaps3DSiteViewProps> = ({
     void fetchVerifiedSiteTopography();
   }, [hasWebGL2, apiKey, fetchVerifiedSiteTopography]);
 
-  const modelPosition = useMemo(() => {
-    const latOffset = calibration.offsetNorthMeters / METERS_PER_DEG_LAT;
-    const lngMetersPerDeg =
-      METERS_PER_DEG_LAT * Math.max(0.2, Math.cos((ALTAMIRA_EXACT_COORDS.lat * Math.PI) / 180));
-    const lngOffset = calibration.offsetEastMeters / lngMetersPerDeg;
-
-    return {
-      lat: ALTAMIRA_EXACT_COORDS.lat + latOffset,
-      lng: ALTAMIRA_EXACT_COORDS.lng + lngOffset,
-      altitude: calibration.altitudeOffset,
-    };
-  }, [
-    calibration.offsetNorthMeters,
-    calibration.offsetEastMeters,
-    calibration.altitudeOffset,
-  ]);
+  const modelPosition = useMemo(
+    () => computeCalibratedModelPosition(calibration, ALTAMIRA_EXACT_COORDS),
+    [
+      calibration.offsetNorthMeters,
+      calibration.offsetEastMeters,
+      calibration.altitudeOffset,
+    ]
+  );
 
   const realWorldMetrics = useMemo(() => {
     const s = calibration.scale;
@@ -556,6 +621,381 @@ export const GoogleMaps3DSiteView: React.FC<GoogleMaps3DSiteViewProps> = ({
     }),
     [calibration.heading, calibration.tilt, calibration.roll]
   );
+
+  // Referencias sincronizadas para que el bucle rAF a 60 FPS lea siempre la calibración vigente
+  // sin reiniciar la secuencia ni provocar contienda de props con React.
+  const modelPositionRef = useRef(modelPosition);
+  modelPositionRef.current = modelPosition;
+  const modelScaleRef = useRef(modelScale);
+  modelScaleRef.current = modelScale;
+  const buildingPivotAltitudeRef = useRef(buildingPivotAltitudeMsl);
+  buildingPivotAltitudeRef.current = buildingPivotAltitudeMsl;
+  const finalHeightMetersRef = useRef(realWorldMetrics.heightAboveStreetM);
+  finalHeightMetersRef.current = realWorldMetrics.heightAboveStreetM;
+
+  // Mientras dura la secuencia constructiva, React entrega props con identidad estable estacionando
+  // el modelo 3D bajo rasante (residente en GPU desde t=0) para que rAF lo eleve sin saltos ni pop-in.
+  const renderedModelPosition = useMemo(
+    () =>
+      isConstructionComplete
+        ? modelPosition
+        : {
+            lat: modelPosition.lat,
+            lng: modelPosition.lng,
+            altitude: Math.min(modelPosition.altitude, -4.5),
+          },
+    [isConstructionComplete, modelPosition]
+  );
+
+  const renderedModelScale = useMemo<google.maps.Vector3DLiteral>(
+    () =>
+      isConstructionComplete
+        ? modelScale
+        : {
+            x: modelScale.x,
+            y: 0.001,
+            z: modelScale.z,
+          },
+    [isConstructionComplete, modelScale]
+  );
+
+  // Geometría arquitectónica sobria (cimentación + 5 losas translúcidas + 4 plomadas doradas)
+  const constructionGeometry = useMemo(() => {
+    const foundationPath = buildConstructionSlabPolygon(
+      modelPosition.lat,
+      modelPosition.lng,
+      calibration.scale,
+      modelOrientation.heading,
+      0.94,
+      0.45
+    );
+    const slabs = CONSTRUCTION_LEVELS.map((level) => ({
+      ...level,
+      path: buildConstructionSlabPolygon(
+        modelPosition.lat,
+        modelPosition.lng,
+        calibration.scale,
+        modelOrientation.heading,
+        level.footprintScale,
+        level.altitudeMeters
+      ),
+    }));
+    return { foundationPath, slabs };
+  }, [modelPosition.lat, modelPosition.lng, calibration.scale, modelOrientation.heading]);
+
+  const constructionPlumbLines = useMemo(() => {
+    if (!isConstructing || hideInteriorSlabs) return [];
+    const topAltitude =
+      constructionLevelsCount > 0
+        ? CONSTRUCTION_LEVELS[Math.min(CONSTRUCTION_LEVELS.length - 1, constructionLevelsCount - 1)]
+            .altitudeMeters + 1.4
+        : 2.4;
+    return buildConstructionPlumbLines(
+      modelPosition.lat,
+      modelPosition.lng,
+      calibration.scale,
+      modelOrientation.heading,
+      0.78,
+      topAltitude
+    );
+  }, [
+    isConstructing,
+    hideInteriorSlabs,
+    constructionLevelsCount,
+    modelPosition.lat,
+    modelPosition.lng,
+    calibration.scale,
+    modelOrientation.heading,
+  ]);
+
+  const skipConstructionToComplete = useCallback(
+    (shouldFocusCamera = false) => {
+      if (constructionRafRef.current) {
+        window.cancelAnimationFrame(constructionRafRef.current);
+        constructionRafRef.current = 0;
+      }
+      if (replayCameraTimerRef.current) {
+        window.clearTimeout(replayCameraTimerRef.current);
+        replayCameraTimerRef.current = null;
+      }
+      if (completedNoticeTimerRef.current) {
+        window.clearTimeout(completedNoticeTimerRef.current);
+        completedNoticeTimerRef.current = null;
+      }
+
+      const pos = modelPositionRef.current;
+      const scl = modelScaleRef.current;
+      const el = model3dRef.current;
+      if (el) {
+        el.scale = { x: scl.x, y: scl.y, z: scl.z };
+        el.position = { lat: pos.lat, lng: pos.lng, altitude: pos.altitude };
+      }
+
+      setHideInteriorSlabs(false);
+      setConstructionLevelsCount(CONSTRUCTION_LEVELS.length);
+      setConstructionElevationM(finalHeightMetersRef.current);
+      setConstructionProgressPct(100);
+      setConstructionWaitingForModel(false);
+      setShowConstructionCompletedNotice(false);
+      setConstructionStage('completed');
+
+      if (shouldFocusCamera && map3dRef.current) {
+        isEntryFocusingRef.current = true;
+        const targetCamera = {
+          ...entryFocusPlan.focusCamera,
+          center: {
+            lat: pos.lat,
+            lng: pos.lng,
+            altitude: buildingPivotAltitudeRef.current,
+          },
+        };
+        setLiveCamera({
+          heading: Math.round(targetCamera.heading),
+          tilt: Math.round(targetCamera.tilt),
+          range: Math.round(targetCamera.range),
+        });
+        map3dRef.current.flyCameraTo({
+          endCamera: targetCamera,
+          durationMillis: 900,
+        });
+      }
+    },
+    [entryFocusPlan]
+  );
+
+  // Disparo automático de la secuencia constructiva justo al estabilizarse el terreno de Altamira
+  useEffect(() => {
+    if (!isBackdropHidden || hasStartedInitialConstructionRef.current) return;
+    hasStartedInitialConstructionRef.current = true;
+    if (prefersReducedMotion) {
+      setConstructionStage('completed');
+      return;
+    }
+    setConstructionStage('site_prep');
+    setConstructionRunId((prev) => prev + 1);
+  }, [isBackdropHidden, prefersReducedMotion]);
+
+  // Coreografía constructiva a 60 FPS:
+  // Fase 01 (0–0.9s): trazado y cimentación sobre la parcela
+  // Fase 02 (0.9–2.3s): 5 losas translúcidas + plomadas doradas (espera elástica si .glb sigue bajando)
+  // Fase 03 (2.3–3.6s): emergencia suave del edificio terminado + cámara de enfoque hacia Residencias Caroní
+  useEffect(() => {
+    if (constructionRunId === 0) return;
+
+    let cancelled = false;
+    const startTs = performance.now();
+    let finishingStartTs: number | null = null;
+    let finishingCameraStarted = false;
+    let lastStage: ConstructionStageId = 'site_prep';
+    let lastLevels = 0;
+    let lastWaiting = false;
+    let lastHideSlabs = false;
+    let lastHudUpdateTs = 0;
+
+    const initialPos = modelPositionRef.current;
+    const initialScale = modelScaleRef.current;
+    const initialTuckedAlt = Math.min(initialPos.altitude, -4.5);
+    if (model3dRef.current) {
+      model3dRef.current.scale = { x: initialScale.x, y: 0.001, z: initialScale.z };
+      model3dRef.current.position = {
+        lat: initialPos.lat,
+        lng: initialPos.lng,
+        altitude: initialTuckedAlt,
+      };
+    }
+
+    setHideInteriorSlabs(false);
+    setShowConstructionCompletedNotice(false);
+    setConstructionStage('site_prep');
+    setConstructionLevelsCount(0);
+    setConstructionElevationM(0);
+    setConstructionProgressPct(4);
+    setConstructionWaitingForModel(false);
+
+    const tick = (now: number) => {
+      if (cancelled) return;
+      const elapsedMs = now - startTs;
+      const pos = modelPositionRef.current;
+      const scl = modelScaleRef.current;
+      const tuckedAlt = Math.min(pos.altitude, -4.5);
+
+      if (
+        finishingStartTs === null &&
+        elapsedMs >= CONSTRUCTION_SITE_PREP_MS + CONSTRUCTION_STRUCTURE_MS &&
+        isModelGpuReadyRef.current
+      ) {
+        finishingStartTs = now;
+      }
+
+      const finishingElapsedMs = finishingStartTs !== null ? now - finishingStartTs : null;
+      const snapshot = computeConstructionSnapshot(
+        elapsedMs,
+        finishingElapsedMs,
+        isModelGpuReadyRef.current,
+        finalHeightMetersRef.current
+      );
+
+      if (snapshot.stage === 'finishing') {
+        if (!finishingCameraStarted) {
+          finishingCameraStarted = true;
+          const mapRef = map3dRef.current;
+          if (mapRef) {
+            isEntryFocusingRef.current = true;
+            const targetCamera = {
+              ...entryFocusPlan.focusCamera,
+              center: {
+                lat: pos.lat,
+                lng: pos.lng,
+                altitude: buildingPivotAltitudeRef.current,
+              },
+            };
+            setLiveCamera({
+              heading: Math.round(targetCamera.heading),
+              tilt: Math.round(targetCamera.tilt),
+              range: Math.round(targetCamera.range),
+            });
+            mapRef.flyCameraTo({
+              endCamera: targetCamera,
+              durationMillis: entryFocusPlan.durationMillis,
+            });
+          }
+        }
+
+        const el = model3dRef.current;
+        if (el) {
+          const yScale = Math.max(0.002, scl.y * snapshot.finishingRatio);
+          const currentAlt = tuckedAlt + (pos.altitude - tuckedAlt) * snapshot.finishingRatio;
+          el.scale = { x: scl.x, y: yScale, z: scl.z };
+          el.position = { lat: pos.lat, lng: pos.lng, altitude: currentAlt };
+        }
+
+        if (snapshot.finishingRatio > 0.55 && !lastHideSlabs) {
+          lastHideSlabs = true;
+          setHideInteriorSlabs(true);
+        }
+      }
+
+      if (snapshot.stage === 'completed') {
+        const el = model3dRef.current;
+        if (el) {
+          el.scale = { x: scl.x, y: scl.y, z: scl.z };
+          el.position = { lat: pos.lat, lng: pos.lng, altitude: pos.altitude };
+        }
+        constructionRafRef.current = 0;
+        setHideInteriorSlabs(false);
+        setConstructionLevelsCount(CONSTRUCTION_LEVELS.length);
+        setConstructionElevationM(snapshot.currentElevationM);
+        setConstructionProgressPct(100);
+        setConstructionWaitingForModel(false);
+        setConstructionStage('completed');
+        setShowConstructionCompletedNotice(true);
+        if (completedNoticeTimerRef.current) {
+          window.clearTimeout(completedNoticeTimerRef.current);
+        }
+        completedNoticeTimerRef.current = window.setTimeout(() => {
+          setShowConstructionCompletedNotice(false);
+        }, 1800);
+        return;
+      }
+
+      if (
+        snapshot.stage !== lastStage ||
+        snapshot.visibleLevelsCount !== lastLevels ||
+        snapshot.waitingForModel !== lastWaiting ||
+        now - lastHudUpdateTs >= 70
+      ) {
+        lastStage = snapshot.stage;
+        lastLevels = snapshot.visibleLevelsCount;
+        lastWaiting = snapshot.waitingForModel;
+        lastHudUpdateTs = now;
+        setConstructionStage(snapshot.stage);
+        setConstructionLevelsCount(snapshot.visibleLevelsCount);
+        setConstructionElevationM(snapshot.currentElevationM);
+        setConstructionProgressPct(snapshot.progressPercent);
+        setConstructionWaitingForModel(snapshot.waitingForModel);
+      }
+
+      constructionRafRef.current = window.requestAnimationFrame(tick);
+    };
+
+    constructionRafRef.current = window.requestAnimationFrame(tick);
+
+    return () => {
+      cancelled = true;
+      if (constructionRafRef.current) {
+        window.cancelAnimationFrame(constructionRafRef.current);
+        constructionRafRef.current = 0;
+      }
+    };
+  }, [constructionRunId, entryFocusPlan]);
+
+  const replayConstruction = useCallback(() => {
+    if (constructionRafRef.current) {
+      window.cancelAnimationFrame(constructionRafRef.current);
+      constructionRafRef.current = 0;
+    }
+    if (completedNoticeTimerRef.current) {
+      window.clearTimeout(completedNoticeTimerRef.current);
+      completedNoticeTimerRef.current = null;
+    }
+    if (replayCameraTimerRef.current) {
+      window.clearTimeout(replayCameraTimerRef.current);
+      replayCameraTimerRef.current = null;
+    }
+    if (tourAdvanceTimerRef.current) {
+      window.clearTimeout(tourAdvanceTimerRef.current);
+      tourAdvanceTimerRef.current = null;
+    }
+
+    setIsTourActive(false);
+    setIsOrbiting(false);
+    setActiveHotspotId(null);
+    setIsCalibrationOpen(false);
+    setIsPickMode(false);
+    setShowConstructionCompletedNotice(false);
+    setHideInteriorSlabs(false);
+
+    const pos = modelPositionRef.current;
+    const scl = modelScaleRef.current;
+    const el = model3dRef.current;
+    if (el) {
+      el.scale = { x: scl.x, y: 0.001, z: scl.z };
+      el.position = { lat: pos.lat, lng: pos.lng, altitude: Math.min(pos.altitude, -4.5) };
+    }
+
+    const mapRef = map3dRef.current;
+    if (mapRef) {
+      mapRef.stopCameraAnimation();
+      isEntryFocusingRef.current = true;
+      const approachTarget = {
+        ...entryFocusPlan.approachCamera,
+        center: {
+          lat: pos.lat,
+          lng: pos.lng,
+          altitude: buildingPivotAltitudeRef.current,
+        },
+      };
+      setLiveCamera({
+        heading: Math.round(approachTarget.heading),
+        tilt: Math.round(approachTarget.tilt),
+        range: Math.round(approachTarget.range),
+      });
+      mapRef.flyCameraTo({
+        endCamera: approachTarget,
+        durationMillis: 700,
+      });
+    }
+
+    setConstructionLevelsCount(0);
+    setConstructionElevationM(0);
+    setConstructionProgressPct(4);
+    setConstructionWaitingForModel(false);
+    setConstructionStage('site_prep');
+
+    replayCameraTimerRef.current = window.setTimeout(() => {
+      setConstructionRunId((prev) => prev + 1);
+    }, 320);
+  }, [entryFocusPlan]);
 
   const dynamicFov = useMemo(() => {
     const normalized = Math.max(0, Math.min(1, (calibration.verticalScale - 1) / 2));
@@ -701,6 +1141,8 @@ export const GoogleMaps3DSiteView: React.FC<GoogleMaps3DSiteViewProps> = ({
         altitudeOffset: calibration.altitudeOffset,
         offsetNorthMeters: calibration.offsetNorthMeters,
         offsetEastMeters: calibration.offsetEastMeters,
+        verticalScale: calibration.verticalScale,
+        coupleBuildingVerticalScale: calibration.coupleBuildingVerticalScale,
         parcelAreaM2: realWorldMetrics.parcelAreaM2,
       },
       null,
@@ -718,18 +1160,29 @@ export const GoogleMaps3DSiteView: React.FC<GoogleMaps3DSiteViewProps> = ({
     calibration.altitudeOffset,
     calibration.offsetNorthMeters,
     calibration.offsetEastMeters,
+    calibration.verticalScale,
+    calibration.coupleBuildingVerticalScale,
     modelOrientation,
     realWorldMetrics.parcelAreaM2,
   ]);
 
   const stopCinematicTour = useCallback(() => {
+    hasUserInteractedRef.current = true;
+    isEntryFocusingRef.current = false;
+    if (
+      constructionStageRef.current !== 'completed' ||
+      constructionRafRef.current !== 0 ||
+      replayCameraTimerRef.current !== null
+    ) {
+      skipConstructionToComplete(false);
+    }
     setIsTourActive(false);
     if (tourAdvanceTimerRef.current) {
       window.clearTimeout(tourAdvanceTimerRef.current);
       tourAdvanceTimerRef.current = null;
     }
     map3dRef.current?.stopCameraAnimation();
-  }, []);
+  }, [skipConstructionToComplete]);
 
   const flyToPreset = useCallback(
     (preset: MapsCameraPresetId) => {
@@ -1243,24 +1696,24 @@ export const GoogleMaps3DSiteView: React.FC<GoogleMaps3DSiteViewProps> = ({
   } as Partial<Map3DProps>;
 
   const activeTourStop = isTourActive ? CINEMATIC_TOUR_STOPS[tourStepIndex] : null;
-  const loadingProgressPercent = isSceneFullyReady
+  const loadingProgressPercent = isBackdropHidden
     ? 100
-    : !isModelAssetFetched
-      ? Math.round(12 + modelDownloadProgress * 50)
-      : !isModelElementReady || !isMapSteady
-        ? 78
+    : !isMapSteady
+      ? Math.round(18 + modelDownloadProgress * 54)
+      : prefersReducedMotion && !isModelGpuReady
+        ? 86
         : 94;
-  const loadingStageSubtitle = !isModelAssetFetched
+  const loadingStageSubtitle = !isMapSteady
     ? isEn
-      ? 'Downloading the 3D architectural model and preparing Altamira surroundings...'
-      : 'Descargando el modelo arquitectónico 3D y preparando el entorno de Altamira...'
-    : !isModelElementReady || !isMapSteady
+      ? 'Preparing Altamira & El Ávila photorealistic 3D terrain...'
+      : 'Preparando la topografía 3D real de Altamira y El Ávila...'
+    : prefersReducedMotion && !isModelGpuReady
       ? isEn
-        ? 'Positioning Residencias Caroní onto El Ávila photorealistic 3D terrain...'
-        : 'Integrando Residencias Caroní sobre la topografía 3D real de El Ávila...'
+        ? 'Finalizing Residencias Caroní 3D architectural model...'
+        : 'Finalizando el modelo arquitectónico 3D de Residencias Caroní...'
       : isEn
-        ? 'Finalizing 3D building and surrounding render...'
-        : 'Finalizando el renderizado del modelo 3D y su entorno...';
+        ? 'Setting up site survey on Transversal 8...'
+        : 'Preparando replanteo sobre la parcela de Transversal 8...';
 
   return (
     <div
@@ -1318,6 +1771,7 @@ export const GoogleMaps3DSiteView: React.FC<GoogleMaps3DSiteViewProps> = ({
             setIsMapSteady(Boolean(event.detail?.isSteady));
           }}
           onAnimationEnd={() => {
+            isEntryFocusingRef.current = false;
             setIsOrbiting(false);
             handleCameraChanged();
           }}
@@ -1342,18 +1796,58 @@ export const GoogleMaps3DSiteView: React.FC<GoogleMaps3DSiteViewProps> = ({
             />
           )}
 
-          {isModelAssetFetched && (
-            <Model3D
-              ref={handleModel3DRef}
-              src={modelSrc}
-              position={modelPosition}
+          {/* Simulación constructiva arquitectónica sobria: cimentación, losas translúcidas por nivel y plomadas doradas */}
+          {isConstructing && (
+            <Polygon3D
+              path={constructionGeometry.foundationPath}
               altitudeMode={AltitudeMode.RELATIVE_TO_GROUND}
-              scale={modelScale}
-              orientation={modelOrientation}
+              extruded
+              strokeColor="#C9A86A"
+              strokeWidth={2}
+              fillColor="rgba(232, 224, 208, 0.24)"
             />
           )}
 
-          {showSitePin && (
+          {isConstructing &&
+            !hideInteriorSlabs &&
+            constructionGeometry.slabs.slice(0, constructionLevelsCount).map((slab, idx) => (
+              <Polygon3D
+                key={slab.id}
+                path={slab.path}
+                altitudeMode={AltitudeMode.RELATIVE_TO_GROUND}
+                strokeColor="#C9A86A"
+                strokeWidth={2}
+                fillColor={
+                  idx === constructionLevelsCount - 1
+                    ? 'rgba(201, 168, 106, 0.30)'
+                    : 'rgba(244, 240, 232, 0.20)'
+                }
+              />
+            ))}
+
+          {isConstructing &&
+            !hideInteriorSlabs &&
+            constructionPlumbLines.map((coords, idx) => (
+              <Polyline3D
+                key={`plumb-${idx}`}
+                coordinates={coords}
+                altitudeMode={AltitudeMode.RELATIVE_TO_GROUND}
+                strokeColor="rgba(201, 168, 106, 0.80)"
+                strokeWidth={2}
+              />
+            ))}
+
+          {/* Montado desde t=0 en paralelo con los mosaicos 3D para que el motor WASM decodifique el .glb sin esperar etapas secuenciales */}
+          <Model3D
+            ref={handleModel3DRef}
+            src={modelSrc}
+            position={renderedModelPosition}
+            altitudeMode={AltitudeMode.RELATIVE_TO_GROUND}
+            scale={renderedModelScale}
+            orientation={modelOrientation}
+          />
+
+          {showSitePin && isConstructionComplete && (
             <Marker3D
               position={{
                 lat: modelPosition.lat,
@@ -1379,6 +1873,7 @@ export const GoogleMaps3DSiteView: React.FC<GoogleMaps3DSiteViewProps> = ({
           )}
 
           {showSitePin &&
+            isConstructionComplete &&
             hotspotGeoPositions.map((spot) => (
               <Marker3D
                 key={spot.id}
@@ -1421,8 +1916,8 @@ export const GoogleMaps3DSiteView: React.FC<GoogleMaps3DSiteViewProps> = ({
         }`}
       />
 
-      {/* Capa Interactiva de Órbita 3D Directa (activa una vez cargada la escena y el modelo 3D) */}
-      {isSceneFullyReady && interactionMode === 'orbit' && !isPickMode && !mapLoadError && (
+      {/* Capa Interactiva de Órbita 3D Directa (activa en cuanto el terreno es visible; arrastrar o hacer zoom completa la obra al instante) */}
+      {isBackdropHidden && interactionMode === 'orbit' && !isPickMode && !mapLoadError && (
         <div
           role="application"
           aria-label={
@@ -1447,16 +1942,29 @@ export const GoogleMaps3DSiteView: React.FC<GoogleMaps3DSiteViewProps> = ({
         />
       )}
 
-      {/* Carga del terreno y modelo 3D sobre la fachada oficial de Residencias Caroní */}
+      {/* Cortina breve sobre la fachada oficial mientras estabiliza el terreno Photorealistic 3D */}
       {!mapLoadError && (
         <FacadeLoadingBackdrop
           title={intl.formatMessage({ id: 'maps3d.loading.title' })}
           subtitle={loadingStageSubtitle}
           progressPercent={loadingProgressPercent}
           footerLabel={`${loadingProgressPercent}% · ALTAMIRA · EL ÁVILA`}
-          hidden={isSceneFullyReady}
+          hidden={isBackdropHidden}
           fadeOutOnReady
           className="z-[35]"
+        />
+      )}
+
+      {/* Franja arquitectónica minimalista durante la simulación constructiva y aviso breve de obra concluida */}
+      {isBackdropHidden && !mapLoadError && (
+        <Maps3DConstructionOverlay
+          stage={constructionStage}
+          visibleLevelsCount={constructionLevelsCount}
+          currentElevationM={constructionElevationM}
+          progressPercent={constructionProgressPct}
+          waitingForModel={constructionWaitingForModel}
+          showCompletedNotice={showConstructionCompletedNotice}
+          onSkip={() => skipConstructionToComplete(true)}
         />
       )}
 
@@ -1519,14 +2027,13 @@ export const GoogleMaps3DSiteView: React.FC<GoogleMaps3DSiteViewProps> = ({
         </div>
       )}
 
-      {/* Controles y resumen visibles únicamente cuando la escena y el modelo 3D están completamente cargados */}
+      {/* Resumen de ubicación visible desde que se descubre la parcela de Altamira */}
       <div
         className={`transition-opacity duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${
-          isSceneFullyReady ? 'opacity-100' : 'opacity-0 pointer-events-none'
+          isBackdropHidden ? 'opacity-100' : 'opacity-0 pointer-events-none'
         }`}
-        aria-hidden={!isSceneFullyReady}
+        aria-hidden={!isBackdropHidden}
       >
-        {/* Resumen de ubicación en esquina superior izquierda */}
         <div className="absolute top-[102px] left-4 sm:top-[70px] sm:left-6 z-30 pointer-events-none max-w-[calc(100%-88px)] sm:max-w-md [text-shadow:0_1px_14px_rgba(0,0,0,0.65)]">
           <h3 className="font-display text-2xl sm:text-[2rem] leading-[1.05] text-[#FAF8F5]">
             Residencias Caroní
@@ -1550,7 +2057,15 @@ export const GoogleMaps3DSiteView: React.FC<GoogleMaps3DSiteViewProps> = ({
             </p>
           )}
         </div>
+      </div>
 
+      {/* Controles y tarjetas interactivas visibles en cuanto concluye la construcción */}
+      <div
+        className={`transition-opacity duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+          isSceneInteractive ? 'opacity-100' : 'opacity-0 pointer-events-none'
+        }`}
+        aria-hidden={!isSceneInteractive}
+      >
         {!isCalibrationOpen && (
           <Maps3DTourAndHotspotCard
             activeTourStop={activeTourStop}
@@ -1575,6 +2090,7 @@ export const GoogleMaps3DSiteView: React.FC<GoogleMaps3DSiteViewProps> = ({
           showGestureHint={showGestureHint}
           isCoarsePointer={isCoarsePointer}
           isTourActive={isTourActive}
+          isConstructing={isConstructing}
           activePreset={activePreset}
           activeHotspotId={activeHotspotId}
           solarTimeMode={solarTimeMode}
@@ -1588,6 +2104,7 @@ export const GoogleMaps3DSiteView: React.FC<GoogleMaps3DSiteViewProps> = ({
           onToggleMapLabels={() =>
             setMapMode((prev) => (prev === MapMode.HYBRID ? MapMode.SATELLITE : MapMode.HYBRID))
           }
+          onReplayConstruction={replayConstruction}
           onToggleCalibration={() => setIsCalibrationOpen((prev) => !prev)}
           onDismissGestureHint={dismissGestureHint}
           onToggleTour={toggleCinematicTour}

@@ -434,3 +434,78 @@ export function buildRealParcelPolygonLoop(
 
   return [...ring, ring[0]];
 }
+
+export interface EntryFocusCameraPlan {
+  approachCamera: {
+    center: { lat: number; lng: number; altitude: number };
+    range: number;
+    heading: number;
+    tilt: number;
+    roll: number;
+  };
+  focusCamera: {
+    center: { lat: number; lng: number; altitude: number };
+    range: number;
+    heading: number;
+    tilt: number;
+    roll: number;
+  };
+  durationMillis: number;
+}
+
+/**
+ * Calcula la posición geodésica exacta del modelo 3D aplicando los desplazamientos
+ * Norte/Sur y Este/Oeste calibrados sobre las coordenadas base de Altamira.
+ */
+export function computeCalibratedModelPosition(
+  calibration: Pick<ParcelCalibrationState, 'offsetNorthMeters' | 'offsetEastMeters' | 'altitudeOffset'>,
+  baseCoords: { lat: number; lng: number }
+): { lat: number; lng: number; altitude: number } {
+  const latOffset = calibration.offsetNorthMeters / METERS_PER_DEG_LAT;
+  const lngMetersPerDeg =
+    METERS_PER_DEG_LAT * Math.max(0.2, Math.cos((baseCoords.lat * Math.PI) / 180));
+  const lngOffset = calibration.offsetEastMeters / lngMetersPerDeg;
+
+  return {
+    lat: baseCoords.lat + latOffset,
+    lng: baseCoords.lng + lngOffset,
+    altitude: calibration.altitudeOffset,
+  };
+}
+
+/**
+ * Genera el plano de cámara de aproximación y enfoque cinematográfico al entrar al Entorno 3D:
+ * - `approachCamera`: ángulo elevado con menor inclinación (tilt 48°) que acelera la carga inicial
+ *   de mosaicos 3D de Google Maps mientras la cortina está activa.
+ * - `focusCamera`: encuadre arquitectónico protagonista centrado exactamente sobre Residencias Caroní.
+ */
+export function computeEntryFocusCameras(
+  modelPos: { lat: number; lng: number },
+  pivotAltitudeMsl: number,
+  heroHeading: number = normalizeDeg360(14 + GLB_TRUE_NORTH_CORRECTION_DEG)
+): EntryFocusCameraPlan {
+  const center = {
+    lat: modelPos.lat,
+    lng: modelPos.lng,
+    altitude: pivotAltitudeMsl,
+  };
+
+  return {
+    approachCamera: {
+      center,
+      range: 255,
+      heading: normalizeDeg360(heroHeading - 18),
+      tilt: 48,
+      roll: 0,
+    },
+    focusCamera: {
+      center,
+      range: 132,
+      heading: normalizeDeg360(heroHeading),
+      tilt: 67,
+      roll: 0,
+    },
+    durationMillis: 1900,
+  };
+}
+

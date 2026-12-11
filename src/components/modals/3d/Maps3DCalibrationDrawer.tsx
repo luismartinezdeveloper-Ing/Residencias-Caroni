@@ -849,6 +849,7 @@ export const Maps3DCalibrationDrawer: React.FC<Maps3DCalibrationDrawerProps> = (
           <div className="grid grid-cols-2 gap-1.5">
             <button
               onClick={onCopyCalibration}
+              title="Copia las coordenadas exactas en JSON para fijarlas permanentemente en producción"
               className="font-meta text-[9px] py-1.5 rounded-full border border-white/15 bg-black/40 text-[#EFEBE0] hover:border-[#C9A86A]/50 flex items-center justify-center gap-1 cursor-pointer transition-colors"
             >
               {copiedCalib ? (
@@ -872,6 +873,10 @@ export const Maps3DCalibrationDrawer: React.FC<Maps3DCalibrationDrawerProps> = (
               POSICIÓN ORIGINAL
             </button>
           </div>
+
+          <p className="font-mono text-[8.5px] leading-snug text-[#C9C4B5]/70 text-center px-1 pt-0.5">
+            «Guardar» aplica solo a este navegador. Para fijar esta posición en producción para todos los visitantes, pulsa «Copiar cotas».
+          </p>
         </div>
       </div>
     </div>
