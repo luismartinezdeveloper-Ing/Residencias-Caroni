@@ -51,13 +51,13 @@ describe('Gallery Data Model & Assets Integrity', () => {
   it('debe organizar el catálogo por piso y orientación Norte/Sur con estados Próximamente', () => {
     expect(GALLERY_FLOORS.map((f) => f.id)).toEqual(['pb', 'p2-p3', 'penthouse', 'exteriores']);
     expect(getSlidesForWing('pb', 'norte')).toHaveLength(5);
-    expect(getSlidesForWing('pb', 'sur')).toHaveLength(6);
+    expect(getSlidesForWing('pb', 'sur')).toHaveLength(7);
     expect(getSlidesForWing('p2-p3', 'norte')).toHaveLength(5);
     expect(getSlidesForWing('p2-p3', 'sur')).toHaveLength(6);
-    expect(getSlidesForWing('penthouse', 'norte')).toHaveLength(3);
-    expect(getSlidesForWing('penthouse', 'sur')).toHaveLength(6);
+    expect(getSlidesForWing('penthouse', 'norte')).toHaveLength(5);
+    expect(getSlidesForWing('penthouse', 'sur')).toHaveLength(8);
     expect(getSlidesForWing('exteriores', 'general')).toHaveLength(9);
-    expect(GALLERY_SLIDES.length).toBe(40);
+    expect(GALLERY_SLIDES.length).toBe(45);
 
     expect(getWingMeta('p2-p3', 'norte').totalArea).toBe('415,45 m²');
     expect(getWingMeta('penthouse', 'sur').totalArea).toBe('585,50 m²');
@@ -65,7 +65,14 @@ describe('Gallery Data Model & Assets Integrity', () => {
 
   it('solo las imágenes generadas con IA van marcadas como ilustrativas', () => {
     const illustrative = GALLERY_SLIDES.filter((s) => s.illustrative).map((s) => s.id);
-    expect(illustrative).toEqual(['pbs-dormitorio']);
+    expect(illustrative).toEqual([
+      'pbs-cocina',
+      'pbs-dormitorio',
+      'ph-norte-cocina',
+      'ph-norte-dormitorio',
+      'ph-sur-cocina',
+      'ph-sur-dormitorio',
+    ]);
   });
 
   it('cada elemento de la galería debe contar con ficha técnica estructurada', () => {

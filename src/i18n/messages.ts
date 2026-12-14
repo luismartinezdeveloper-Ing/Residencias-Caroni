@@ -212,6 +212,11 @@ export const MESSAGES: Record<SupportedLocale, Record<string, string>> = {
     'gallery.slide.pbs-dormitorio.dock': 'Dormitorio',
     'gallery.slide.pbs-piscina.dock': 'Piscina',
 
+    'gallery.slide.pbs-cocina.tag': 'PLANTA BAJA SUR · IMAGEN ILUSTRATIVA',
+    'gallery.slide.pbs-cocina.title': 'Cocina Abierta · PB Sur',
+    'gallery.slide.pbs-cocina.subtitle': 'Propuesta ilustrativa de la cocina abierta hacia el jardín privado: carpintería en laca mate y nogal, isla en mármol claro y desayunador circular junto a las celosías terracota. No corresponde a un render del proyecto.',
+    'gallery.slide.pbs-cocina.dock': 'Cocina',
+
     'gallery.slide.pbs-bano.tag': 'SUITE PRINCIPAL · PB & PH',
     'gallery.slide.pbs-bano.title': 'Baño Principal en Piedra y Nogal',
     'gallery.slide.pbs-bano.subtitle': 'Revestimiento integral en travertino natural y mármol claro, mueble suspendido en nogal con doble lavamanos, espejo retroiluminado y vestier a toda altura.',
@@ -281,6 +286,16 @@ export const MESSAGES: Record<SupportedLocale, Record<string, string>> = {
     'gallery.slide.ph-norte-terraza.subtitle': 'Terraza techada a doble altura con iluminación lineal empotrada, comedor y estar exterior rodeado de vegetación tropical y conexión franca con el salón.',
     'gallery.slide.ph-norte-terraza.dock': 'Terraza PH',
 
+    'gallery.slide.ph-norte-cocina.tag': 'PH NORTE · IMAGEN ILUSTRATIVA',
+    'gallery.slide.ph-norte-cocina.title': 'Cocina Abierta · PH Norte',
+    'gallery.slide.ph-norte-cocina.subtitle': 'Propuesta ilustrativa de la cocina integrada al salón a doble altura frente a El Ávila: losa en concreto visto, isla en piedra gris oscura y carpintería en laca mate con nicho en nogal. No corresponde a un render del proyecto.',
+    'gallery.slide.ph-norte-cocina.dock': 'Cocina PH',
+
+    'gallery.slide.ph-norte-dormitorio.tag': 'PH NORTE · IMAGEN ILUSTRATIVA',
+    'gallery.slide.ph-norte-dormitorio.title': 'Dormitorio Principal · PH Norte',
+    'gallery.slide.ph-norte-dormitorio.subtitle': 'Propuesta ilustrativa de la suite principal en el último nivel frente a El Ávila: losa en concreto visto, respaldo en nogal acanalado y ventanales a doble altura con celosías exteriores. No corresponde a un render del proyecto.',
+    'gallery.slide.ph-norte-dormitorio.dock': 'Dormitorio PH',
+
     'gallery.slide.ph-norte-bano.tag': 'ACABADO SUITE PRINCIPAL · PB & PH',
     'gallery.slide.ph-norte-bano.title': 'Baño Principal en Travertino y Nogal',
     'gallery.slide.ph-norte-bano.subtitle': 'Especificación de baño principal compartida entre las suites de Planta Baja y Penthouse: travertino de gran formato, doble lavamanos en nogal y espejo retroiluminado.',
@@ -315,6 +330,16 @@ export const MESSAGES: Record<SupportedLocale, Record<string, string>> = {
     'gallery.slide.ph-sur-estudio.title': 'Estudio con Vista al Sur PH Sur',
     'gallery.slide.ph-sur-estudio.subtitle': 'Estar de nivel superior con columnas cilíndricas y ventanales de piso a techo abiertos a la terraza y la panorámica de la ciudad.',
     'gallery.slide.ph-sur-estudio.dock': 'Estudio',
+
+    'gallery.slide.ph-sur-cocina.tag': 'PH SUR · IMAGEN ILUSTRATIVA',
+    'gallery.slide.ph-sur-cocina.title': 'Cocina Abierta · PH Sur',
+    'gallery.slide.ph-sur-cocina.subtitle': 'Propuesta ilustrativa de la cocina abierta hacia el comedor y la doble altura: losa en concreto visto, isla en mármol claro, carpintería en laca mate y nogal. No corresponde a un render del proyecto.',
+    'gallery.slide.ph-sur-cocina.dock': 'Cocina',
+
+    'gallery.slide.ph-sur-dormitorio.tag': 'PH SUR · IMAGEN ILUSTRATIVA',
+    'gallery.slide.ph-sur-dormitorio.title': 'Dormitorio Principal · PH Sur',
+    'gallery.slide.ph-sur-dormitorio.subtitle': 'Propuesta ilustrativa del dormitorio principal en la mezzanina: muro acanalado en nogal con luz indirecta, ventanales a la terraza ajardinada y vista a las colinas del sur. No corresponde a un render del proyecto.',
+    'gallery.slide.ph-sur-dormitorio.dock': 'Dormitorio',
 
     // Elevation & Technical Plates Viewer
     'elevation.title': 'Estratigrafía & Láminas Técnicas',
@@ -875,6 +900,11 @@ export const MESSAGES: Record<SupportedLocale, Record<string, string>> = {
     'gallery.slide.pbs-dormitorio.dock': 'Bedroom',
     'gallery.slide.pbs-piscina.dock': 'Pool',
 
+    'gallery.slide.pbs-cocina.tag': 'GROUND FLOOR SOUTH · ILLUSTRATIVE IMAGE',
+    'gallery.slide.pbs-cocina.title': 'Open Kitchen · Ground Floor South',
+    'gallery.slide.pbs-cocina.subtitle': 'Illustrative proposal of the open kitchen facing the private garden: matte lacquer and walnut cabinetry, light marble island, and round breakfast table beside exterior terracotta fins. Not a project render.',
+    'gallery.slide.pbs-cocina.dock': 'Kitchen',
+
     'gallery.slide.pbs-bano.tag': 'PRIMARY SUITE · GF & PH',
     'gallery.slide.pbs-bano.title': 'Primary Bath in Travertine & Walnut',
     'gallery.slide.pbs-bano.subtitle': 'Full-height natural travertine stone walls, pale veined marble flooring, floating double-basin walnut vanity with backlit perimeter mirror, and floor-to-ceiling closet joinery.',
@@ -944,6 +974,16 @@ export const MESSAGES: Record<SupportedLocale, Record<string, string>> = {
     'gallery.slide.ph-norte-terraza.subtitle': 'Double-height sheltered terrace with recessed linear lighting, outdoor dining and lounge framed by tropical planters and seamless flow into the salon.',
     'gallery.slide.ph-norte-terraza.dock': 'PH Terrace',
 
+    'gallery.slide.ph-norte-cocina.tag': 'PH NORTH · ILLUSTRATIVE IMAGE',
+    'gallery.slide.ph-norte-cocina.title': 'Open Kitchen · PH North',
+    'gallery.slide.ph-norte-cocina.subtitle': 'Illustrative proposal of the open kitchen beside the double-height living room facing El Ávila: board-formed concrete ceiling, dark stone island, and matte cabinetry with a lit walnut niche. Not a project render.',
+    'gallery.slide.ph-norte-cocina.dock': 'PH Kitchen',
+
+    'gallery.slide.ph-norte-dormitorio.tag': 'PH NORTH · ILLUSTRATIVE IMAGE',
+    'gallery.slide.ph-norte-dormitorio.title': 'Primary Bedroom · PH North',
+    'gallery.slide.ph-norte-dormitorio.subtitle': 'Illustrative proposal of the top-floor primary suite facing El Ávila: exposed concrete ceiling, fluted walnut feature wall, and double-height glazing with exterior terracotta fins. Not a project render.',
+    'gallery.slide.ph-norte-dormitorio.dock': 'PH Bedroom',
+
     'gallery.slide.ph-norte-bano.tag': 'PRIMARY SUITE FINISH · GF & PH',
     'gallery.slide.ph-norte-bano.title': 'Primary Bath in Travertine & Walnut',
     'gallery.slide.ph-norte-bano.subtitle': 'Shared primary bathroom specification across Ground-Floor and Penthouse suites: large-format travertine stone, double walnut vanity, and backlit perimeter mirror.',
@@ -978,6 +1018,16 @@ export const MESSAGES: Record<SupportedLocale, Record<string, string>> = {
     'gallery.slide.ph-sur-estudio.title': 'South-Facing Study · PH South',
     'gallery.slide.ph-sur-estudio.subtitle': 'Upper-level lounge with cylindrical columns and floor-to-ceiling glazing opening onto the terrace and the city panorama.',
     'gallery.slide.ph-sur-estudio.dock': 'Study',
+
+    'gallery.slide.ph-sur-cocina.tag': 'PH SOUTH · ILLUSTRATIVE IMAGE',
+    'gallery.slide.ph-sur-cocina.title': 'Open Kitchen · PH South',
+    'gallery.slide.ph-sur-cocina.subtitle': 'Illustrative proposal of the kitchen opening onto the dining area and double-height volume: exposed concrete ceiling, light marble island, matte white lacquer and walnut joinery. Not a project render.',
+    'gallery.slide.ph-sur-cocina.dock': 'Kitchen',
+
+    'gallery.slide.ph-sur-dormitorio.tag': 'PH SOUTH · ILLUSTRATIVE IMAGE',
+    'gallery.slide.ph-sur-dormitorio.title': 'Primary Bedroom · PH South',
+    'gallery.slide.ph-sur-dormitorio.subtitle': 'Illustrative proposal of the mezzanine primary bedroom: backlit fluted walnut wall, floor-to-ceiling glazing onto the planted terrace and wide valley views. Not a project render.',
+    'gallery.slide.ph-sur-dormitorio.dock': 'Bedroom',
 
     // Elevation & Technical Plates Viewer
     'elevation.title': 'Stratigraphy & Technical Plates',
