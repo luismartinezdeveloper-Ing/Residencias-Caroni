@@ -74,7 +74,7 @@ function MainAppContent() {
     void import('./components/modals/Architectural3DModal').catch(() => {});
     void import('./components/modals/3d/GoogleMaps3DSiteView').catch(() => {});
     void import('./components/modals/3d/Progressive3DAssetPipeline')
-      .then((m) => m.prefetchArchitecturalModelBuffer())
+      .then((m) => m.prefetchArchitecturalModelBuffer(m.STUDIO_ARCHITECTURAL_GLB_URL))
       .catch(() => {
         hasPrefetched3DRef.current = false;
       });
@@ -350,8 +350,6 @@ function MainAppContent() {
               setSelectedUnit(unit);
               handleOpen3DOrGate('assembled');
             }}
-            onOpen3DModal={(mode) => handleOpen3DOrGate(mode || 'assembled')}
-            onPrefetch3D={handlePrefetch3D}
           />
         </motion.div>
 

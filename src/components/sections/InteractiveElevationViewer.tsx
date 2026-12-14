@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useIntl } from 'react-intl';
-import { Box, ChevronLeft, ChevronRight, Maximize2, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Maximize2, X } from 'lucide-react';
 import { UnitData } from '../../types/brand';
 import { OptimizedPicture, getModernImageSources } from '../ui/OptimizedPicture';
 
@@ -17,8 +17,6 @@ interface InteractiveElevationViewerProps {
   selectedUnit?: UnitData;
   onSelectUnit?: (unit: UnitData) => void;
   onInspectUnitDetails?: (unit: UnitData) => void;
-  onOpen3DModal?: (initialMode?: 'assembled' | 'exploded' | 'floorplan') => void;
-  onPrefetch3D?: () => void;
 }
 
 type ViewCategoryId = 'elevacion' | 'corte' | 'explotado' | 'perspectiva';
@@ -403,10 +401,7 @@ const PlateCanvasWithLoupe: React.FC<PlateCanvasWithLoupeProps> = ({
   );
 };
 
-export const InteractiveElevationViewer: React.FC<InteractiveElevationViewerProps> = ({
-  onOpen3DModal,
-  onPrefetch3D,
-}) => {
+export const InteractiveElevationViewer: React.FC<InteractiveElevationViewerProps> = () => {
   const intl = useIntl();
   const [activeCategory, setActiveCategory] = useState<ViewCategoryId>('elevacion');
   const [activeVariantIndex, setActiveVariantIndex] = useState<number>(0);
@@ -533,7 +528,7 @@ export const InteractiveElevationViewer: React.FC<InteractiveElevationViewerProp
       tabIndex={0}
       onKeyDown={handleSectionKeyDown}
       aria-label={intl.formatMessage({ id: 'elevation.title' })}
-      className="relative w-full min-h-[100dvh] bg-[#FAF9F6] border-t border-[#1B1813]/10 flex flex-col justify-between px-3 sm:px-6 lg:px-8 pt-[108px] md:pt-[76px] pb-6 sm:pb-8 gap-4 sm:gap-5 select-none scroll-mt-24 md:scroll-mt-16 focus-visible:outline-none"
+      className="relative w-full min-h-[100dvh] bg-[#FAF9F6] border-t border-[#1B1813]/10 flex flex-col justify-between px-3 sm:px-6 lg:px-8 pt-[108px] lg:pt-[76px] pb-6 sm:pb-8 gap-4 sm:gap-5 select-none scroll-mt-24 lg:scroll-mt-16 focus-visible:outline-none"
     >
       {/* Resplandor ambiental marfil cálido */}
       <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_18%,rgba(140,116,82,0.06)_0%,transparent_65%)] pointer-events-none" />
@@ -551,23 +546,6 @@ export const InteractiveElevationViewer: React.FC<InteractiveElevationViewerProp
             {currentCategoryConfig.badge}
           </span>
         </div>
-
-        {onOpen3DModal && (
-          <button
-            type="button"
-            onClick={() => onOpen3DModal(activeCategory === 'explotado' ? 'exploded' : 'assembled')}
-            onMouseEnter={onPrefetch3D}
-            onFocus={onPrefetch3D}
-            className="min-h-[42px] sm:min-h-[40px] w-full sm:w-auto justify-center px-4.5 rounded-full bg-[#1B1813] hover:bg-[#2A241C] text-[#FAF9F6] font-meta text-[10px] tracking-[0.15em] uppercase font-semibold inline-flex items-center gap-2 whitespace-nowrap transition-all active:scale-95 cursor-pointer shadow-[0_6px_18px_rgba(27,24,19,0.16)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8C7452] shrink-0"
-          >
-            <Box className="w-3.5 h-3.5 text-[#C9A86A] shrink-0" aria-hidden="true" />
-            <span>
-              {activeCategory === 'explotado'
-                ? intl.formatMessage({ id: 'elevation.open3dExploded' })
-                : intl.formatMessage({ id: 'elevation.open3dAssembled' })}
-            </span>
-          </button>
-        )}
       </div>
 
       {/* ── ESCENARIO PRINCIPAL MONOGRÁFICO 2K (LÁMINA PROTAGÓNICA DE GRAN FORMATO) ── */}
