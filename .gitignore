@@ -13,3 +13,6 @@ data/*.tmp.*
 
 # Salidas regenerables de scripts/blender/caroni_build.py
 assets-source/build/
+
+# Texturas fuente Poly Haven (~60 MB): se descargan con scripts/fetch-polyhaven-textures.mjs
+assets-source/textures/
