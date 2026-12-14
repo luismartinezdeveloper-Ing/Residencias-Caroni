@@ -12,7 +12,8 @@
     "preview": "vite preview",
     "clean": "node -e \"fs.rmSync('dist', { recursive: true, force: true }); try { fs.unlinkSync('server.js'); } catch {}\"",
     "lint": "tsc --noEmit",
-    "test": "vitest run --no-file-parallelism"
+    "test": "vitest run --no-file-parallelism",
+    "thumbs": "node scripts/generate-gallery-thumbnails.mjs"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

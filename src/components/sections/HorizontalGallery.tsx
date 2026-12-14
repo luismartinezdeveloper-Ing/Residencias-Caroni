@@ -16,6 +16,7 @@ import {
   GalleryFloorId,
   GalleryOrientationId,
   getAllUniqueGallerySlides,
+  getGalleryThumbnail,
   getSlidesForWing,
   getWingMeta,
 } from '../../data/galleryData';
@@ -31,6 +32,9 @@ import { UnitData } from '../../types/brand';
 type GallerySelectionId = 'todas' | GalleryFloorId;
 
 /** Códigos cortos para el rótulo vertical de cada grupo en la tira de miniaturas. */
+/** Las miniaturas viven en tiras con scroll horizontal: se cargan al acercarse por los lados. */
+const THUMB_ROOT_MARGIN = '200px 480px';
+
 const THUMB_GROUP_FLOOR_CODE: Record<GalleryFloorId, string> = {
   pb: 'PB',
   'p2-p3': 'P2–3',
@@ -737,9 +741,9 @@ export const HorizontalGallery: React.FC<HorizontalGalleryProps> = ({
                         >
                           <div className="relative w-full aspect-[16/10] rounded-lg overflow-hidden bg-[#EFEBE0]">
                             <OptimizedPicture
-                              src={slide.image}
+                              src={getGalleryThumbnail(slide.image)}
                               alt={slideTitle}
-                              priority
+                              rootMargin={THUMB_ROOT_MARGIN}
                               wrapperClassName="absolute inset-0 w-full h-full"
                               className="block w-full h-full object-cover object-center transition-transform duration-200 group-hover:scale-[1.04]"
                             />
@@ -916,9 +920,9 @@ export const HorizontalGallery: React.FC<HorizontalGalleryProps> = ({
                     >
                       <div className="relative w-full aspect-[16/10] bg-black/40">
                         <OptimizedPicture
-                          src={slide.image}
+                          src={getGalleryThumbnail(slide.image)}
                           alt={dockLabel}
-                          priority
+                          rootMargin={THUMB_ROOT_MARGIN}
                           wrapperClassName="absolute inset-0 w-full h-full"
                           className="block w-full h-full object-cover object-center"
                         />

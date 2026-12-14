@@ -827,6 +827,13 @@ export const GALLERY_SLIDES: GallerySlide[] = [
   },
 ];
 
+/**
+ * Miniatura de 360 px (.jpg + .webp) que acompaña a cada render con el sufijo `-thumb`.
+ * Se generan con `npm run thumbs`; la tira de miniaturas nunca descarga el render de 2400 px.
+ */
+export const getGalleryThumbnail = (image: string): string =>
+  image.replace(/\.(jpe?g|png)(\?.*)?$/i, '-thumb.jpg');
+
 export const getSlidesForWing = (
   floorId: GalleryFloorId,
   orientation: GalleryOrientationId

@@ -1,14 +1,29 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, it, expect } from 'vitest';
 import {
   GALLERY_CATEGORIES,
   GALLERY_ITEMS,
   GALLERY_FLOORS,
   GALLERY_SLIDES,
+  getGalleryThumbnail,
   getSlidesForWing,
   getWingMeta,
 } from '../galleryData';
 
 describe('Gallery Data Model & Assets Integrity', () => {
+  it('cada render de la galería tiene su miniatura ligera (.jpg + .webp) generada con npm run thumbs', () => {
+    const publicDir = path.resolve(__dirname, '../../../public');
+    const missing = GALLERY_SLIDES.flatMap((slide) => {
+      const thumb = getGalleryThumbnail(slide.image);
+      return [thumb, thumb.replace(/\.jpg$/, '.webp')].filter(
+        (file) => !fs.existsSync(path.join(publicDir, file))
+      );
+    });
+    expect(missing).toEqual([]);
+    expect(getGalleryThumbnail('/imagen/a/b.jpeg?v=2')).toBe('/imagen/a/b-thumb.jpg');
+  });
+
   it('debe contener todas las categorías institucionales definidas', () => {
     const categoryIds = GALLERY_CATEGORIES.map((c) => c.id);
     expect(categoryIds).toContain('todos');
