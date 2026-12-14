@@ -16,3 +16,6 @@ assets-source/build/
 
 # Texturas fuente Poly Haven (~60 MB): se descargan con scripts/fetch-polyhaven-textures.mjs
 assets-source/textures/
+
+# Referencias numeradas para AI Studio (copias de public/, se regeneran)
+docs/referencias-ai-studio/

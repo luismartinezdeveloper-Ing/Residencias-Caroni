@@ -17,6 +17,37 @@ Para generar en **Google AI Studio** con un modelo de imagen de Gemini («Nano B
    - No sobran cortinas.
 5. **Guarda el resultado** con el nombre sugerido y pásamelo. Yo lo convierto a 2400 px (.jpg + .webp) y lo añado a la galería.
 
+## Prompt único (las 5 imágenes en un solo chat)
+
+1. Genera las referencias numeradas en `docs/referencias-ai-studio/` (13 imágenes, ~4 MB). Esa carpeta no se sube a git.
+2. Adjunta **las 13 imágenes en orden** (01 → 13) en un chat nuevo de AI Studio con un modelo de imagen de Gemini.
+3. Pega el prompt de abajo. Si el modelo entrega solo la primera imagen, responde `Next image` para cada una de las siguientes.
+
+```
+I am attaching 13 reference renders of the same residential building, Residencias Caroni in Caracas, numbered in upload order:
+01 Penthouse North living room · 02 Penthouse North terrace · 03 Ground floor North bedroom · 04 Penthouse South double-height living · 05 Penthouse South study · 06 Penthouse South terrace · 07 Floors 2-3 South bedroom · 08 Ground floor South living room · 09 Ground floor South terrace · 10 Floors 2-3 North kitchen · 11 Ground floor North kitchen · 12 Penthouse South living and dining · 13 Floors 2-3 South kitchen.
+
+Create 5 separate images, one at a time, in this order. Each one is a new room of the same building and must look like it belongs to the same project and the same render set.
+
+Rules for all 5 images: photorealistic high-end architectural visualization, same materials and rendering style as the references, cylindrical exposed-concrete columns, slim bronze aluminium floor-to-ceiling glazing, tall terracotta timber vertical fins always OUTSIDE the glass, light warm-grey large-format marble floor, recessed linear LED lines in the ceiling, natural daylight, soft shadows, eye-level camera at 1.5 m, 24 mm lens, perfectly vertical lines, landscape 3:2, no people, no text, no watermark, no logos.
+
+IMAGE 1 - Penthouse North primary bedroom (use references 01, 02, 03). Exposed board-formed concrete ceiling, double-height glazing with an elevated panoramic view over the green Caracas valley and the El Avila mountain, tropical planters on the terrace edge. Fluted walnut feature wall behind a low upholstered king bed in warm grey with white and sand linens, floating walnut nightstands with ceramic lamps, cognac leather lounge chair with ottoman facing the view, large textured wool rug, sheer curtain on one side only.
+
+IMAGE 2 - Penthouse South primary bedroom on the mezzanine (use references 04, 05, 06, 07). Smooth white ceiling with long linear LED lines, glazing opening to a planted terrace with palms and a wide view of green hills. Walnut fluted wall with integrated backlight behind a light taupe upholstered bed, white and beige layered linens, floating walnut nightstands, cream boucle armchair with a round side table, neutral abstract artwork, large ivory rug. Calm, airy, gallery-like.
+
+IMAGE 3 - Ground floor South open kitchen (use references 08, 09, 10, 11). Glazing onto a lush private garden with lawn and palms. Full-height handleless cabinetry in matte warm-white lacquer, walnut upper section and appliance wall, long central island with light marble top and waterfall edge, warm under-cabinet LED, built-in black ovens, three slim bronze bar stools with leather seats, round marble breakfast table with four upholstered chairs by the window, white orchids.
+
+IMAGE 4 - Penthouse North open kitchen next to the double-height living room (use references 01, 02, 10). Exposed board-formed concrete ceiling, view of the El Avila mountain. Long dark grey stone island with integrated cooktop, full-height matte warm-white cabinetry with a lit walnut niche, built-in appliances, four cognac leather bar stools, black dome pendant over the island, the hexagonal ceramic wall art of the living room visible in the background.
+
+IMAGE 5 - Penthouse South kitchen opening to the dining area (use references 04, 12, 13). Exposed concrete ceiling, mezzanine edge with glass balustrade above, black marble feature wall with a floating stair in the background, palms and green hills outside. Full-height matte warm-white cabinetry, walnut upper cabinets, white marble backsplash with warm LED, built-in ovens, light marble island, round marble breakfast table with four taupe upholstered chairs, white orchids.
+
+Start with IMAGE 1 now.
+```
+
+Guarda cada resultado con el nombre de su sección (más abajo): `PH_Norte_Dormitorio_Ilustrativo.png`, `PH_Sur_Dormitorio_Ilustrativo.png`, `PB_Sur_Cocina_Ilustrativa.png`, `PH_Norte_Cocina_Ilustrativa.png`, `PH_Sur_Cocina_Ilustrativa.png`.
+
+Las secciones siguientes tienen los mismos prompts por separado, por si prefieres un chat por imagen (suele dar resultados más fieles).
+
 ## Bloque común
 
 Va al final de todos los prompts y ya está incluido en cada uno:
