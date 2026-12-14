@@ -80,38 +80,9 @@ function MainAppContent() {
       });
   };
 
-  // Precarga silenciosa en tiempo inactivo (tras el LCP inicial) para que al abrir "Maqueta 3D"
-  // el archivo GLB (4.5 MB) ya resida en caché local del navegador y cargue junto con el mapa 3D.
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    if (typeof navigator !== 'undefined') {
-      if (/jsdom/i.test(navigator.userAgent || '')) return;
-      const conn = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
-      if (conn?.saveData || (conn?.effectiveType && /^(slow-2g|2g|3g)$/i.test(conn.effectiveType))) {
-        return;
-      }
-    }
-    let idleId: number | null = null;
-    const win = window as Window & {
-      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
-      cancelIdleCallback?: (id: number) => void;
-    };
-    const timer = window.setTimeout(() => {
-      if (typeof win.requestIdleCallback === 'function') {
-        idleId = win.requestIdleCallback(() => handlePrefetch3D(), { timeout: 3500 });
-      } else {
-        handlePrefetch3D();
-      }
-    }, 2800);
-
-    return () => {
-      window.clearTimeout(timer);
-      if (idleId !== null && typeof win.cancelIdleCallback === 'function') {
-        win.cancelIdleCallback(idleId);
-      }
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  // Sin precarga automática en tiempo inactivo: el GLB (4,5 MB) y el chunk de three.js solo se
+  // descargan cuando hay intención de abrir la maqueta (hover/toque/foco en "Maqueta 3D" o al
+  // abrir la puerta de acceso), para no cobrar ~5 MB a cada visitante que nunca la abre.
 
   useEffect(() => {
     trackConversionEvent('page_view', {
