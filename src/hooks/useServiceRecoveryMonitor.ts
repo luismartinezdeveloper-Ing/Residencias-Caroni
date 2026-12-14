@@ -145,6 +145,8 @@ export function useServiceRecoveryMonitor(): ServiceRecoveryState {
   );
   const [isDismissed, setIsDismissed] = useState<boolean>(false);
   const hasReportedDegradationRef = useRef<boolean>(false);
+  const reasonRef = useRef<RecoveryReason>(reason);
+  reasonRef.current = reason;
 
   const registerSampleAndEvaluate = useCallback(
     (ms: number, status: 'ok' | 'high_latency' | 'error') => {
@@ -291,7 +293,7 @@ export function useServiceRecoveryMonitor(): ServiceRecoveryState {
         }
       }
 
-      if (reason === 'latency' && rtt > 0 && rtt < 600) {
+      if (reasonRef.current === 'latency' && rtt > 0 && rtt < 600) {
         setIsInRecoveryMode(false);
         setReason(null);
       }
@@ -312,7 +314,7 @@ export function useServiceRecoveryMonitor(): ServiceRecoveryState {
       }
       window.clearInterval(intervalId);
     };
-  }, [probeHealth, reason, registerSampleAndEvaluate]);
+  }, [probeHealth, registerSampleAndEvaluate]);
 
   const dismissBanner = useCallback(() => {
     setIsDismissed(true);

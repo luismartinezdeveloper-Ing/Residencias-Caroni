@@ -1,12 +1,14 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
-import { defineConfig } from 'vite';
+import { defineConfig, loadEnv } from 'vite';
 
-export default defineConfig(() => {
+export default defineConfig(({ mode }) => {
   // Solo la llave pública del navegador (restringida por HTTP referrer en Google Cloud).
   // Nunca usar GOOGLE_MAPS_API_KEY aquí: es la llave del servidor y quedaría incrustada en el bundle.
-  const googleMapsApiKey = process.env.VITE_GOOGLE_MAPS_API_KEY || '';
+  const viteEnv = loadEnv(mode, process.cwd(), 'VITE_');
+  const googleMapsApiKey =
+    process.env.VITE_GOOGLE_MAPS_API_KEY || viteEnv.VITE_GOOGLE_MAPS_API_KEY || '';
 
   return {
     plugins: [react(), tailwindcss()],

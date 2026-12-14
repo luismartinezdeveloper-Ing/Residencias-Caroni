@@ -4,6 +4,8 @@ import { AI_MODELS, AI_PROMPTS } from '../../src/config/aiConfig';
 import { getDomainFallbackReply } from '../../src/utils/aiDomainFallback';
 import { buildProjectContext, findUnitById } from '../../src/config/aiContext';
 import { parseChatHistory, parseUnitId } from '../security/aiInput';
+import { getClientIp } from '../security/http';
+import { rateLimit } from '../security/rateLimit';
 
 export const chatRouter = Router();
 
@@ -16,6 +18,15 @@ chatRouter.post('/api/chat', async (req, res) => {
   });
 
   try {
+    // Anti-abuso: máximo 20 mensajes por IP cada 5 minutos (paridad con Vercel Serverless)
+    const limit = await rateLimit('chat', getClientIp(req), 20, 300);
+    if (!limit.allowed) {
+      res.setHeader('Retry-After', String(limit.retryAfterSeconds));
+      return res.status(429).json({
+        error: 'Ha alcanzado el límite de consultas. Intente de nuevo en unos minutos.',
+      });
+    }
+
     const history = parseChatHistory(req.body?.history);
     if (!history) {
       return res.status(400).json({ error: 'Conversación inválida o demasiado extensa.' });

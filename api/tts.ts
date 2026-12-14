@@ -1,5 +1,5 @@
 import type { VercelRequest, VercelResponse } from './_vercelTypes';
-import { getAIClient } from '../server/services/aiClient';
+import { getV1BetaAIClient } from '../server/services/aiClient';
 import { parseTtsText } from '../server/security/aiInput';
 import { getClientIp, handleCors } from '../server/security/http';
 import { rateLimit } from '../server/security/rateLimit';
@@ -25,14 +25,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(400).json({ error: 'Texto inválido o demasiado largo.' });
     }
 
-    const ai = getAIClient();
+    const ai = getV1BetaAIClient();
     if (!ai) {
       return res.status(503).json({ error: 'Servicio de voz no disponible.' });
     }
 
     const response = await ai.models.generateContent({
       model: AI_MODELS.TTS,
-      contents: [{ parts: [{ text }] }],
+      contents: [{ role: 'user', parts: [{ text }] }],
       config: {
         responseModalities: ['AUDIO'],
         speechConfig: {

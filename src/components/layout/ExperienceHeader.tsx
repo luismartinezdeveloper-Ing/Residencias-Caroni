@@ -96,15 +96,15 @@ export const ExperienceHeader: React.FC<ExperienceHeaderProps> = ({
         </div>
 
         {/* 2. Barra de Navegación Principal */}
-        <div className="max-w-7xl mx-auto px-3.5 sm:px-6 py-2 md:py-2.5 lg:py-3 flex items-center justify-between gap-2 sm:gap-4">
+        <div className="max-w-7xl mx-auto px-3 sm:px-5 md:px-4 lg:px-6 py-2 md:py-2.5 lg:py-3 flex items-center justify-between gap-2 md:gap-2.5 lg:gap-4">
           {/* Logotipo & Firma de Autor */}
           <div
             onClick={() => onNavigate('obra')}
-            className="flex items-center space-x-2 sm:space-x-3 cursor-pointer group select-none shrink-0"
+            className="flex items-center space-x-2 sm:space-x-2.5 lg:space-x-3 cursor-pointer group select-none min-w-0 shrink"
           >
             <CaroniIsotype size={24} color="#1B1813" className="shrink-0 sm:w-7 sm:h-7" />
-            <div className="border-l border-[#C9C4B5] pl-2 sm:pl-3">
-              <div className="font-display text-base sm:text-xl lg:text-2xl tracking-tight text-[#1B1813] leading-none whitespace-nowrap group-hover:text-[#8C7452] transition-colors">
+            <div className="border-l border-[#C9C4B5] pl-2 sm:pl-2.5 lg:pl-3 min-w-0">
+              <div className="font-display text-[15px] min-[390px]:text-base sm:text-xl md:text-lg lg:text-2xl tracking-tight text-[#1B1813] leading-none whitespace-nowrap truncate group-hover:text-[#8C7452] transition-colors">
                 Residencias Caroní
               </div>
               <div className="font-meta text-[9px] lg:text-[10px] text-[#8C8678] mt-0.5 tracking-[0.16em] lg:tracking-[0.22em] hidden xl:block whitespace-nowrap">
@@ -113,7 +113,23 @@ export const ExperienceHeader: React.FC<ExperienceHeaderProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            {/* Acceso directo a Maqueta 3D siempre visible en la fila principal móvil (< 768px) */}
+            <button
+              type="button"
+              onClick={onOpen3DModal}
+              onTouchStart={onPrefetch3D}
+              onFocus={onPrefetch3D}
+              aria-label={intl.formatMessage({ id: 'header.nav.model3d.title' })}
+              className="md:hidden font-meta text-[10px] px-2.5 min-[390px]:px-3 min-h-[38px] whitespace-nowrap shrink-0 flex items-center gap-1.5 rounded-full cursor-pointer bg-[#1B1813] text-[#FAF9F6] border border-[#8C7452]/60 hover:bg-[#2A241C] font-semibold tracking-wider active:scale-95 transition-all shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8C7452]"
+            >
+              <Sparkles className="w-3 h-3 text-[#C9A86A] shrink-0" aria-hidden="true" />
+              <span className="hidden min-[360px]:inline">
+                {intl.formatMessage({ id: 'header.nav.model3d' })}
+              </span>
+              <span className="min-[360px]:hidden">3D</span>
+            </button>
+
             {/* Selector Sobrio de Idioma ES / EN */}
             <div
               role="group"
@@ -127,7 +143,7 @@ export const ExperienceHeader: React.FC<ExperienceHeaderProps> = ({
                   trackConversionEvent('locale_change', { locale: 'es' });
                 }}
                 aria-pressed={locale === 'es'}
-                className={`font-meta text-[10px] px-1.5 sm:px-2 py-1 tracking-widest transition-colors cursor-pointer ${
+                className={`font-meta text-[10px] px-2 md:px-1.5 lg:px-2 min-h-[34px] md:min-h-[28px] inline-flex items-center justify-center tracking-widest transition-colors cursor-pointer ${
                   locale === 'es'
                     ? 'bg-[#1B1813] text-[#FAF9F6] font-semibold'
                     : 'text-[#5A554A] hover:text-[#1B1813]'
@@ -142,7 +158,7 @@ export const ExperienceHeader: React.FC<ExperienceHeaderProps> = ({
                   trackConversionEvent('locale_change', { locale: 'en' });
                 }}
                 aria-pressed={locale === 'en'}
-                className={`font-meta text-[10px] px-1.5 sm:px-2 py-1 tracking-widest transition-colors cursor-pointer ${
+                className={`font-meta text-[10px] px-2 md:px-1.5 lg:px-2 min-h-[34px] md:min-h-[28px] inline-flex items-center justify-center tracking-widest transition-colors cursor-pointer ${
                   locale === 'en'
                     ? 'bg-[#1B1813] text-[#FAF9F6] font-semibold'
                     : 'text-[#5A554A] hover:text-[#1B1813]'
@@ -161,7 +177,7 @@ export const ExperienceHeader: React.FC<ExperienceHeaderProps> = ({
                     key={item.id}
                     type="button"
                     onClick={() => onNavigate(item.id)}
-                    className={`relative font-meta text-[10px] lg:text-[11px] px-2.5 lg:px-3.5 py-1.5 whitespace-nowrap shrink-0 transition-all duration-200 flex items-center cursor-pointer rounded-full tracking-wider active:scale-95 ${item.id === 'contacto'
+                    className={`relative font-meta text-[9.5px] lg:text-[11px] px-2 lg:px-3.5 py-1.5 whitespace-nowrap shrink-0 transition-all duration-200 flex items-center cursor-pointer rounded-full tracking-normal lg:tracking-wider active:scale-95 ${item.id === 'contacto'
                         ? 'bg-[#1B1813] text-[#FAF9F6] font-semibold hover:bg-[#2d2820]'
                         : isActive
                           ? 'text-[#1B1813] font-semibold'
@@ -172,7 +188,7 @@ export const ExperienceHeader: React.FC<ExperienceHeaderProps> = ({
                     {isActive && item.id !== 'contacto' && (
                       <motion.span
                         layoutId="activeNavUnderlineDesktop"
-                        className="absolute bottom-0 left-2.5 right-2.5 h-[2px] bg-[#8C7452]"
+                        className="absolute bottom-0 left-2 lg:left-2.5 right-2 lg:right-2.5 h-[2px] bg-[#8C7452]"
                         transition={{ type: 'spring', stiffness: 450, damping: 35 }}
                       />
                     )}
@@ -189,7 +205,7 @@ export const ExperienceHeader: React.FC<ExperienceHeaderProps> = ({
                 onClick={onOpen3DModal}
                 onMouseEnter={onPrefetch3D}
                 onFocus={onPrefetch3D}
-                className="font-meta text-[10px] lg:text-[11px] px-2.5 lg:px-3.5 py-1.5 whitespace-nowrap shrink-0 transition-all flex items-center space-x-1.5 cursor-pointer rounded-full text-[#75603F] hover:text-[#1B1813] hover:bg-[#8C7452]/10 font-semibold tracking-wider active:scale-95"
+                className="font-meta text-[9.5px] lg:text-[11px] px-2 lg:px-3.5 py-1.5 whitespace-nowrap shrink-0 transition-all flex items-center space-x-1 lg:space-x-1.5 cursor-pointer rounded-full text-[#75603F] hover:text-[#1B1813] hover:bg-[#8C7452]/10 font-semibold tracking-normal lg:tracking-wider active:scale-95"
                 title={intl.formatMessage({ id: 'header.nav.model3d.title' })}
               >
                 <Sparkles className="w-3 h-3 text-[#8C7452] shrink-0" />
@@ -200,8 +216,8 @@ export const ExperienceHeader: React.FC<ExperienceHeaderProps> = ({
         </div>
 
         {/* 3. Sub-Barra de Navegación Móvil (< 768px · Compacta bajo límite 15% viewport) */}
-        <div className="md:hidden border-t border-[#C9C4B5]/40 bg-[#FAF9F6]/95 backdrop-blur-md px-2.5 py-1 overflow-hidden">
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 px-0.5 scroll-smooth">
+        <div className="md:hidden border-t border-[#C9C4B5]/40 bg-[#FAF9F6]/95 backdrop-blur-md px-2.5 py-1.5 overflow-hidden">
+          <div className="flex items-center sm:justify-center gap-1.5 overflow-x-auto no-scrollbar snap-x snap-mandatory px-0.5 scroll-smooth">
             {navItems.map((item) => {
               const isActive = activeSection === item.id;
               return (
@@ -209,7 +225,7 @@ export const ExperienceHeader: React.FC<ExperienceHeaderProps> = ({
                   key={item.id}
                   type="button"
                   onClick={() => onNavigate(item.id)}
-                  className={`relative font-meta text-[10px] px-3 h-7 whitespace-nowrap transition-all duration-200 shrink-0 flex items-center space-x-1 rounded-full cursor-pointer tracking-wider active:scale-95 ${isActive
+                  className={`relative snap-start font-meta text-[10px] px-3 min-h-[34px] whitespace-nowrap transition-all duration-200 shrink-0 flex items-center space-x-1 rounded-full cursor-pointer tracking-wider active:scale-95 ${isActive
                       ? 'bg-[#1B1813] text-[#FAF9F6] font-semibold shadow-xs'
                       : 'bg-[#FAF8F5] text-[#5A554A] border border-[#C9C4B5]/50 hover:text-[#1B1813] hover:border-[#1B1813]/30'
                     }`}
@@ -218,18 +234,6 @@ export const ExperienceHeader: React.FC<ExperienceHeaderProps> = ({
                 </button>
               );
             })}
-
-            {/* Maqueta 3D en versión móvil */}
-            <button
-              type="button"
-              onClick={onOpen3DModal}
-              onTouchStart={onPrefetch3D}
-              onFocus={onPrefetch3D}
-              className="relative font-meta text-[10px] px-3 h-7 whitespace-nowrap transition-all duration-200 shrink-0 flex items-center space-x-1 rounded-full cursor-pointer bg-[#FAF8F5] text-[#75603F] border border-[#8C7452]/40 hover:text-[#1B1813] font-semibold tracking-wider"
-            >
-              <Sparkles className="w-2.5 h-2.5 text-[#8C7452] shrink-0" />
-              <span>{intl.formatMessage({ id: 'header.nav.model3d' })}</span>
-            </button>
           </div>
         </div>
       </header>

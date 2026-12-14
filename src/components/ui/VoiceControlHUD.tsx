@@ -29,16 +29,16 @@ export const VoiceControlHUD: React.FC<VoiceControlHUDProps> = ({
 
   return (
     <div className={`relative ${className}`}>
-      {/* Main Microphone Button & Live Speech Indicator (Solo Iconos · Cristal Hero Transparente) */}
-      <div className="flex items-center gap-1 rounded-full bg-black/30 backdrop-blur-xl border border-white/18 p-0.5 shadow-[0_8px_24px_rgba(0,0,0,0.3)]">
+      {/* Main Microphone Button & Live Speech Indicator (Solo Iconos · Alto Contraste) */}
+      <div className="flex items-center rounded-full bg-[#0D0B09]/80 backdrop-blur-xl border border-[#C9A86A]/40 p-0.5 shadow-[0_10px_28px_rgba(0,0,0,0.55)]">
         <motion.button
           type="button"
           onClick={onToggleListening}
           whileTap={{ scale: 0.94 }}
-          className={`relative w-8 h-8 grid place-items-center rounded-full cursor-pointer transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9A86A] ${
+          className={`relative w-9 h-9 sm:w-8 sm:h-8 grid place-items-center rounded-full cursor-pointer transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9A86A] ${
             isListening
-              ? 'bg-rose-600/90 text-white border border-rose-400 shadow-[0_2px_12px_rgba(225,29,72,0.4)]'
-              : 'text-[#C9A86A] hover:text-white hover:bg-white/12 border border-transparent hover:border-white/25'
+              ? 'bg-rose-600/95 text-white border border-rose-400 shadow-[0_2px_12px_rgba(225,29,72,0.45)]'
+              : 'text-[#E5C98E] hover:text-white hover:bg-white/16 border border-transparent hover:border-white/25'
           }`}
           aria-pressed={isListening}
           aria-label={
@@ -72,7 +72,7 @@ export const VoiceControlHUD: React.FC<VoiceControlHUDProps> = ({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 10, scale: 0.95 }}
             transition={{ duration: 0.2 }}
-            className="absolute top-12 left-0 sm:left-auto sm:right-0 min-w-[220px] max-w-xs z-50 bg-[#1B1813]/95 backdrop-blur-xl border border-rose-500/40 rounded-2xl p-3 shadow-2xl text-left"
+            className="absolute top-12 right-0 w-[min(260px,calc(100vw-1.5rem))] z-50 bg-[#1B1813]/95 backdrop-blur-xl border border-rose-500/40 rounded-2xl p-3 shadow-2xl text-left"
           >
             <div className="flex items-center justify-between text-[10px] font-mono text-rose-400 uppercase tracking-wider mb-1">
               <span>{intl.formatMessage({ id: 'voice.detected' })}</span>

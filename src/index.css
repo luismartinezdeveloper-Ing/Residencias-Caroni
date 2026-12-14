@@ -293,13 +293,6 @@ html, body {
   from { opacity: 0; transform: translateY(8px); filter: blur(4px); }
   to { opacity: 1; transform: translateY(0); filter: blur(0); }
 }
-/* Si la barra no cabe, se desplaza: el borde derecho se desvanece para insinuarlo */
-@media (max-width: 1439px) {
-  .maps3d-scenes {
-    mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
-    padding-right: 32px;
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   .terrain-load-bar { animation: none; width: 100%; opacity: 0.6; }
   .maps3d-hint { animation: none; }

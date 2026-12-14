@@ -1,5 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import { GALLERY_CATEGORIES, GALLERY_ITEMS } from '../galleryData';
+import {
+  GALLERY_CATEGORIES,
+  GALLERY_ITEMS,
+  GALLERY_FLOORS,
+  GALLERY_SLIDES,
+  getSlidesForWing,
+  getWingMeta,
+} from '../galleryData';
 
 describe('Gallery Data Model & Assets Integrity', () => {
   it('debe contener todas las categorías institucionales definidas', () => {
@@ -13,7 +20,7 @@ describe('Gallery Data Model & Assets Integrity', () => {
 
   it('debe incluir los renders exteriores oficiales', () => {
     const exteriorItems = GALLERY_ITEMS.filter((item) => item.category === 'exterior');
-    expect(exteriorItems.length).toBeGreaterThanOrEqual(1);
+    expect(exteriorItems.length).toBeGreaterThanOrEqual(6);
     expect(exteriorItems[0].image).toContain('RC-exterior.frontal.jpeg');
   });
 
@@ -21,20 +28,40 @@ describe('Gallery Data Model & Assets Integrity', () => {
     const pbNorteItems = GALLERY_ITEMS.filter((item) => item.category === 'pb-norte');
     const pbSurItems = GALLERY_ITEMS.filter((item) => item.category === 'pb-sur');
 
-    expect(pbNorteItems.length).toBeGreaterThanOrEqual(3);
-    expect(pbSurItems.length).toBeGreaterThanOrEqual(3);
+    expect(pbNorteItems.length).toBeGreaterThanOrEqual(5);
+    expect(pbSurItems.length).toBeGreaterThanOrEqual(6);
 
-    // Salón, terraza y cocina de PB Norte
+    // Salón, terraza, gazebo, cocina y suite principal de PB Norte
     const norteImages = pbNorteItems.map((i) => i.image);
-    expect(norteImages.some((img) => img?.includes('01_PB_Norte_Terraza.jpeg'))).toBe(true);
-    expect(norteImages.some((img) => img?.includes('02_PB_Norte_Salon.jpeg'))).toBe(true);
-    expect(norteImages.some((img) => img?.includes('03_PB_Norte_Cocina.jpeg'))).toBe(true);
+    expect(norteImages.some((img) => img?.includes('PB_Sala_Apto_Norte_d1933330.jpg'))).toBe(true);
+    expect(norteImages.some((img) => img?.includes('PB_Norte_Terraza_4b03d1f3.jpeg'))).toBe(true);
+    expect(norteImages.some((img) => img?.includes('PB_NORTE_GAZEBO_0b0e0f3b.jpg'))).toBe(true);
+    expect(norteImages.some((img) => img?.includes('PB_Norte_Cocina.jpg_0916b555.jpg'))).toBe(true);
+    expect(norteImages.some((img) => img?.includes('PB_Norte_Masterbed.jpg_aac43608.jpg'))).toBe(true);
 
-    // Salón, terraza y cocina de PB Sur
+    // Salón, terrazas, piscina, cocina y baño de PB Sur
     const surImages = pbSurItems.map((i) => i.image);
-    expect(surImages.some((img) => img?.includes('04_PB_Sur_Terraza.jpeg'))).toBe(true);
-    expect(surImages.some((img) => img?.includes('05_PB_Sur_Salon.jpeg'))).toBe(true);
+    expect(surImages.some((img) => img?.includes('PB_Sur_Salon_0ae0ae40.jpeg'))).toBe(true);
+    expect(surImages.some((img) => img?.includes('PB_Sur_Terraza_2143b155.jpg'))).toBe(true);
+    expect(surImages.some((img) => img?.includes('PB_Sur_Terraza_2_ff54df85.jpg'))).toBe(true);
+    expect(surImages.some((img) => img?.includes('PB_Sur_Piscina_49950e80.jpg'))).toBe(true);
     expect(surImages.some((img) => img?.includes('06_PB_Sur_Cocina.jpeg'))).toBe(true);
+    expect(surImages.some((img) => img?.includes('PB_Sur_Ba_o_PB_PH_f62cf60c.jpg'))).toBe(true);
+  });
+
+  it('debe organizar el catálogo por piso y orientación Norte/Sur con estados Próximamente', () => {
+    expect(GALLERY_FLOORS.map((f) => f.id)).toEqual(['pb', 'p2-p3', 'penthouse', 'exteriores']);
+    expect(getSlidesForWing('pb', 'norte')).toHaveLength(5);
+    expect(getSlidesForWing('pb', 'sur')).toHaveLength(6);
+    expect(getSlidesForWing('p2-p3', 'norte')).toHaveLength(2);
+    expect(getSlidesForWing('p2-p3', 'sur')).toHaveLength(2);
+    expect(getSlidesForWing('penthouse', 'norte')).toHaveLength(4);
+    expect(getSlidesForWing('penthouse', 'sur')).toHaveLength(0);
+    expect(getSlidesForWing('exteriores', 'general')).toHaveLength(8);
+    expect(GALLERY_SLIDES.length).toBe(27);
+
+    expect(getWingMeta('p2-p3', 'norte').totalArea).toBe('415,45 m²');
+    expect(getWingMeta('penthouse', 'sur').totalArea).toBe('585,50 m²');
   });
 
   it('cada elemento de la galería debe contar con ficha técnica estructurada', () => {
@@ -46,5 +73,19 @@ describe('Gallery Data Model & Assets Integrity', () => {
       expect(item.orientation).toBeTruthy();
       expect(item.specs.length).toBeGreaterThanOrEqual(3);
     });
+  });
+
+  it('todos los renders de GALLERY_SLIDES y sus variantes .webp deben existir físicamente en public/', async () => {
+    const fs = await import('fs');
+    const path = await import('path');
+    const publicRoot = path.resolve(process.cwd(), 'public');
+
+    for (const slide of GALLERY_SLIDES) {
+      const rel = slide.image.replace(/^\/+/, '');
+      const origPath = path.join(publicRoot, rel);
+      const webpPath = origPath.replace(/\.(jpe?g|png)$/i, '.webp');
+      expect(fs.existsSync(origPath), `Falta archivo original: ${slide.image}`).toBe(true);
+      expect(fs.existsSync(webpPath), `Falta archivo WebP: ${webpPath}`).toBe(true);
+    }
   });
 });

@@ -75,7 +75,7 @@ export const Studio2DFloorPlanOverlay: React.FC<Studio2DFloorPlanOverlayProps> =
       animate={{ opacity: 1, scale: 1 }}
       exit={{ opacity: 0, scale: 0.98 }}
       transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
-      className="absolute inset-0 z-20 bg-[#FAF9F6] flex flex-col pt-[102px] sm:pt-[76px] pb-6 px-4 sm:px-10 lg:px-16 overflow-y-auto"
+      className="absolute inset-0 z-20 bg-[#FAF9F6] flex flex-col pt-[calc(env(safe-area-inset-top)+4.25rem)] sm:pt-[76px] pb-6 px-4 sm:px-10 lg:px-16 overflow-y-auto"
     >
       {/* Selector directo de las 8 residencias */}
       <div className="max-w-4xl mx-auto w-full mb-4 z-30 pointer-events-auto">
@@ -253,11 +253,11 @@ const SOLAR_MODES: ReadonlyArray<{
 ];
 
 const HERO_GLASS_DOCK =
-  'bg-black/30 backdrop-blur-xl border border-white/18 shadow-[0_8px_24px_rgba(0,0,0,0.3)]';
+  'bg-[#0D0B09]/80 backdrop-blur-xl border border-[#C9A86A]/40 shadow-[0_12px_32px_rgba(0,0,0,0.6)]';
 const HERO_GLASS_BTN_ACTIVE =
-  'bg-[#C9A86A] text-[#070706] border border-[#C9A86A] font-bold shadow-[0_4px_16px_rgba(201,168,106,0.28)]';
+  'bg-[#C9A86A] text-[#070706] border border-[#E5C98E] font-bold shadow-[0_4px_16px_rgba(201,168,106,0.45)]';
 const HERO_GLASS_BTN_INACTIVE =
-  'text-white/85 hover:text-white hover:bg-white/12 border border-transparent hover:border-white/20';
+  'text-[#FAF9F6] hover:text-white hover:bg-white/16 border border-transparent hover:border-white/25';
 
 const EXPLODED_CALLOUT_ITEMS: ReadonlyArray<{
   levelKey: 'pb' | 'p2' | 'p3' | 'mirador';
@@ -773,14 +773,16 @@ export const Studio3DViewportOverlays: React.FC<Studio3DViewportOverlaysProps> =
         </div>
       )}
 
-      {/* Barra inferior desplegable solo iconos (mismo diseño transparente tipo Hero) */}
+      {/* Barra inferior desplegable solo iconos (alto contraste y ajuste completo en pantalla) */}
       <div
-        className={`absolute left-3 right-[124px] sm:left-5 sm:right-[172px] bottom-4 sm:bottom-6 z-30 pointer-events-none flex transition-[opacity,translate] duration-300 ${
+        className={`absolute left-3 right-[124px] sm:left-5 sm:right-[172px] bottom-[max(1rem,env(safe-area-inset-bottom))] sm:bottom-6 z-30 pointer-events-none flex items-end transition-[opacity,translate] duration-300 ${
           is3DVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'
         }`}
       >
         <div
-          className={`rounded-full p-1 max-w-full flex items-center transition-all duration-300 ${HERO_GLASS_DOCK} ${
+          className={`p-1.5 sm:p-1 max-w-full flex items-center transition-all duration-300 ${
+            isBottomDockOpen ? 'rounded-2xl sm:rounded-full items-start sm:items-center' : 'rounded-full'
+          } ${HERO_GLASS_DOCK} ${
             is3DVisible ? 'pointer-events-auto' : 'pointer-events-none'
           }`}
         >
@@ -794,7 +796,7 @@ export const Studio3DViewportOverlays: React.FC<Studio3DViewportOverlaysProps> =
             className={`shrink-0 w-9 h-9 grid place-items-center rounded-full cursor-pointer transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9A86A] ${
               isBottomDockOpen
                 ? HERO_GLASS_BTN_ACTIVE
-                : 'text-[#C9A86A] hover:text-white hover:bg-white/12 border border-transparent hover:border-white/20'
+                : 'text-[#E5C98E] hover:text-white hover:bg-white/16 border border-transparent hover:border-white/25'
             }`}
           >
             {isBottomDockOpen ? (
@@ -809,8 +811,8 @@ export const Studio3DViewportOverlays: React.FC<Studio3DViewportOverlaysProps> =
             aria-label={intl.formatMessage({ id: 'studio3d.presets.aria' })}
             className={`flex items-center gap-1 min-w-0 transition-all duration-300 ${
               isBottomDockOpen
-                ? 'maps3d-scenes max-w-[calc(100vw-11.5rem)] opacity-100 overflow-x-auto no-scrollbar pl-1.5 pr-0.5'
-                : 'max-w-0 opacity-0 overflow-hidden pointer-events-none p-0'
+                ? 'flex-wrap sm:flex-nowrap max-w-full opacity-100 sm:overflow-x-auto no-scrollbar pl-1.5 pr-0.5'
+                : 'max-w-0 max-h-0 opacity-0 overflow-hidden pointer-events-none p-0'
             }`}
           >
             <button
@@ -837,7 +839,7 @@ export const Studio3DViewportOverlays: React.FC<Studio3DViewportOverlaysProps> =
               )}
             </button>
 
-            <span className="shrink-0 w-[1px] h-5 bg-white/18 mx-0.5" aria-hidden="true" />
+            <span className="hidden sm:inline-block shrink-0 w-[1px] h-5 bg-white/20 mx-0.5" aria-hidden="true" />
 
             {CAMERA_PRESETS.map((cam) => {
               const Icon = cam.icon;
@@ -861,7 +863,7 @@ export const Studio3DViewportOverlays: React.FC<Studio3DViewportOverlaysProps> =
               );
             })}
 
-            <span className="shrink-0 w-[1px] h-5 bg-white/18 mx-0.5" aria-hidden="true" />
+            <span className="hidden sm:inline-block shrink-0 w-[1px] h-5 bg-white/20 mx-0.5" aria-hidden="true" />
 
             {SOLAR_MODES.map((mode) => {
               const SolarIcon = mode.icon;
@@ -879,7 +881,7 @@ export const Studio3DViewportOverlays: React.FC<Studio3DViewportOverlaysProps> =
                   className={`shrink-0 w-9 h-9 grid place-items-center rounded-full cursor-pointer transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9A86A] ${
                     isActive
                       ? HERO_GLASS_BTN_ACTIVE
-                      : 'text-[#C9A86A] hover:text-white hover:bg-white/12 border border-transparent hover:border-white/20'
+                      : 'text-[#E5C98E] hover:text-white hover:bg-white/16 border border-transparent hover:border-white/25'
                   }`}
                 >
                   <SolarIcon className="w-4 h-4" aria-hidden="true" />
@@ -887,7 +889,7 @@ export const Studio3DViewportOverlays: React.FC<Studio3DViewportOverlaysProps> =
               );
             })}
 
-            <span className="shrink-0 w-[1px] h-5 bg-white/18 mx-0.5" aria-hidden="true" />
+            <span className="hidden sm:inline-block shrink-0 w-[1px] h-5 bg-white/20 mx-0.5" aria-hidden="true" />
 
             <button
               type="button"

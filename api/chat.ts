@@ -62,7 +62,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           streamResponse = await ai.models.generateContentStream({
             model: modelName,
             contents,
-            config: { systemInstruction, temperature: 0.7, maxOutputTokens: 512 },
+            config: { systemInstruction },
           });
           break;
         } catch (modelErr) {

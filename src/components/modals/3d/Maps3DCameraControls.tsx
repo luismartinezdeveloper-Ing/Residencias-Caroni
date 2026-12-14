@@ -93,11 +93,11 @@ const SOLAR_MODES: ReadonlyArray<{
 ];
 
 const HERO_GLASS_DOCK =
-  'bg-black/30 backdrop-blur-xl border border-white/18 shadow-[0_8px_24px_rgba(0,0,0,0.3)]';
+  'bg-[#0D0B09]/80 backdrop-blur-xl border border-[#C9A86A]/40 shadow-[0_12px_32px_rgba(0,0,0,0.6)]';
 const HERO_GLASS_BTN_ACTIVE =
-  'bg-[#C9A86A] text-[#070706] border border-[#C9A86A] font-bold shadow-[0_4px_16px_rgba(201,168,106,0.28)]';
+  'bg-[#C9A86A] text-[#070706] border border-[#E5C98E] font-bold shadow-[0_4px_16px_rgba(201,168,106,0.45)]';
 const HERO_GLASS_BTN_INACTIVE =
-  'text-white/85 hover:text-white hover:bg-white/12 border border-transparent hover:border-white/20';
+  'text-[#FAF9F6] hover:text-white hover:bg-white/16 border border-transparent hover:border-white/25';
 
 export const Maps3DCameraControls: React.FC<Maps3DCameraControlsProps> = ({
   liveHeading,
@@ -136,7 +136,7 @@ export const Maps3DCameraControls: React.FC<Maps3DCameraControlsProps> = ({
   return (
     <>
       {/* Riel de cámara estilo cristal Hero transparente: brújula, acercar/alejar, centrar y modos de navegación */}
-      <div className="absolute right-3 sm:right-5 top-1/2 -translate-y-1/2 z-30 pointer-events-auto flex flex-col items-center gap-2.5">
+      <div className="absolute right-[max(0.625rem,env(safe-area-inset-right))] sm:right-5 top-1/2 -translate-y-1/2 z-30 pointer-events-auto flex flex-col items-center gap-1.5 sm:gap-2.5">
         <button
           type="button"
           onClick={onAlignNorth}
@@ -276,10 +276,10 @@ export const Maps3DCameraControls: React.FC<Maps3DCameraControlsProps> = ({
       {showGestureHint && interactionMode === 'orbit' && !isTourActive && (
         <div
           role="status"
-          className={`maps3d-hint absolute left-1/2 -translate-x-1/2 bottom-[112px] sm:bottom-[120px] z-30 pointer-events-auto flex items-center gap-2.5 rounded-full pl-4 pr-1 py-1 text-[13px] whitespace-nowrap ${HERO_GLASS_DOCK}`}
+          className={`maps3d-hint absolute left-1/2 -translate-x-1/2 bottom-[calc(env(safe-area-inset-bottom)+6.5rem)] sm:bottom-[120px] z-30 pointer-events-auto flex items-center gap-2 rounded-full pl-3.5 pr-1 py-1 text-xs sm:text-[13px] max-w-[calc(100vw-2rem)] ${HERO_GLASS_DOCK}`}
         >
           <Hand className="w-4 h-4 text-[#C9A86A] shrink-0" aria-hidden="true" />
-          <span className="text-[#FAF9F6] font-medium">
+          <span className="text-[#FAF9F6] font-medium truncate">
             {intl.formatMessage({
               id: isCoarsePointer ? 'maps3d.hint.touch' : 'maps3d.hint.desktop',
             })}
@@ -288,17 +288,19 @@ export const Maps3DCameraControls: React.FC<Maps3DCameraControlsProps> = ({
             type="button"
             onClick={onDismissGestureHint}
             aria-label={intl.formatMessage({ id: 'maps3d.hint.close' })}
-            className="w-8 h-8 grid place-items-center rounded-full text-white/75 hover:text-white hover:bg-white/12 cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9A86A]"
+            className="w-8 h-8 grid place-items-center rounded-full text-white/75 hover:text-white hover:bg-white/12 cursor-pointer transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9A86A]"
           >
             <X className="w-3.5 h-3.5" />
           </button>
         </div>
       )}
 
-      {/* Barra inferior desplegable solo iconos (mismo diseño transparente tipo Hero) */}
-      <div className="absolute inset-x-0 bottom-0 z-30 pointer-events-none flex items-end px-3 pb-12 sm:px-6 sm:pb-12">
+      {/* Barra inferior desplegable solo iconos (alto contraste y ajuste completo en pantalla) */}
+      <div className="absolute inset-x-0 bottom-0 z-30 pointer-events-none flex items-end px-3 pb-[max(2.75rem,calc(env(safe-area-inset-bottom)+1.5rem))] sm:px-6 sm:pb-12">
         <div
-          className={`rounded-full p-1 max-w-full flex items-center pointer-events-auto transition-all duration-300 ${HERO_GLASS_DOCK}`}
+          className={`p-1.5 sm:p-1 max-w-[calc(100vw-5.25rem)] sm:max-w-[calc(100vw-3rem)] flex items-center pointer-events-auto transition-all duration-300 ${
+            isBottomDockOpen ? 'rounded-2xl sm:rounded-full items-start sm:items-center' : 'rounded-full'
+          } ${HERO_GLASS_DOCK}`}
         >
           <button
             type="button"
@@ -310,7 +312,7 @@ export const Maps3DCameraControls: React.FC<Maps3DCameraControlsProps> = ({
             className={`shrink-0 w-9 h-9 grid place-items-center rounded-full cursor-pointer transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9A86A] ${
               isBottomDockOpen
                 ? HERO_GLASS_BTN_ACTIVE
-                : 'text-[#C9A86A] hover:text-white hover:bg-white/12 border border-transparent hover:border-white/20'
+                : 'text-[#E5C98E] hover:text-white hover:bg-white/16 border border-transparent hover:border-white/25'
             }`}
           >
             {isBottomDockOpen ? (
@@ -325,8 +327,8 @@ export const Maps3DCameraControls: React.FC<Maps3DCameraControlsProps> = ({
             aria-label={intl.formatMessage({ id: 'maps3d.controls.navAria' })}
             className={`flex items-center gap-1 min-w-0 transition-all duration-300 ${
               isBottomDockOpen
-                ? 'maps3d-scenes max-w-[calc(100vw-8.5rem)] opacity-100 overflow-x-auto no-scrollbar pl-1.5 pr-0.5'
-                : 'max-w-0 opacity-0 overflow-hidden pointer-events-none p-0'
+                ? 'flex-wrap sm:flex-nowrap max-w-full opacity-100 sm:overflow-x-auto no-scrollbar pl-1.5 pr-0.5'
+                : 'max-w-0 max-h-0 opacity-0 overflow-hidden pointer-events-none p-0'
             }`}
           >
             <button
@@ -343,7 +345,7 @@ export const Maps3DCameraControls: React.FC<Maps3DCameraControlsProps> = ({
               className={`shrink-0 w-9 h-9 grid place-items-center rounded-full cursor-pointer transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9A86A] ${
                 isTourActive
                   ? HERO_GLASS_BTN_ACTIVE
-                  : 'text-[#C9A86A] hover:text-white hover:bg-white/12 border border-transparent hover:border-white/20'
+                  : 'text-[#E5C98E] hover:text-white hover:bg-white/16 border border-transparent hover:border-white/25'
               }`}
             >
               {isTourActive ? (
@@ -353,7 +355,7 @@ export const Maps3DCameraControls: React.FC<Maps3DCameraControlsProps> = ({
               )}
             </button>
 
-            <span className="shrink-0 w-[1px] h-5 bg-white/18 mx-0.5" aria-hidden="true" />
+            <span className="hidden sm:inline-block shrink-0 w-[1px] h-5 bg-white/20 mx-0.5" aria-hidden="true" />
 
             {CAMERA_PRESETS.map((preset) => {
               const Icon = preset.icon;
@@ -378,7 +380,7 @@ export const Maps3DCameraControls: React.FC<Maps3DCameraControlsProps> = ({
               );
             })}
 
-            <span className="shrink-0 w-[1px] h-5 bg-white/18 mx-0.5" aria-hidden="true" />
+            <span className="hidden sm:inline-block shrink-0 w-[1px] h-5 bg-white/20 mx-0.5" aria-hidden="true" />
 
             {ARCHITECTURAL_HOTSPOTS.map((spot) => {
               const HotspotIcon = HOTSPOT_ICONS[spot.id] ?? MapPin;
@@ -396,7 +398,7 @@ export const Maps3DCameraControls: React.FC<Maps3DCameraControlsProps> = ({
                   className={`shrink-0 w-9 h-9 grid place-items-center rounded-full cursor-pointer transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9A86A] ${
                     isActive
                       ? HERO_GLASS_BTN_ACTIVE
-                      : 'text-[#C9A86A] hover:text-white hover:bg-white/12 border border-transparent hover:border-white/20'
+                      : 'text-[#E5C98E] hover:text-white hover:bg-white/16 border border-transparent hover:border-white/25'
                   }`}
                 >
                   <HotspotIcon className="w-4 h-4" aria-hidden="true" />
@@ -404,7 +406,7 @@ export const Maps3DCameraControls: React.FC<Maps3DCameraControlsProps> = ({
               );
             })}
 
-            <span className="shrink-0 w-[1px] h-5 bg-white/18 mx-0.5" aria-hidden="true" />
+            <span className="hidden sm:inline-block shrink-0 w-[1px] h-5 bg-white/20 mx-0.5" aria-hidden="true" />
 
             {SOLAR_MODES.map((mode) => {
               const SolarIcon = mode.icon;
@@ -422,7 +424,7 @@ export const Maps3DCameraControls: React.FC<Maps3DCameraControlsProps> = ({
                   className={`shrink-0 w-9 h-9 grid place-items-center rounded-full cursor-pointer transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9A86A] ${
                     isActive
                       ? HERO_GLASS_BTN_ACTIVE
-                      : 'text-[#C9A86A] hover:text-white hover:bg-white/12 border border-transparent hover:border-white/20'
+                      : 'text-[#E5C98E] hover:text-white hover:bg-white/16 border border-transparent hover:border-white/25'
                   }`}
                 >
                   <SolarIcon className="w-4 h-4" aria-hidden="true" />

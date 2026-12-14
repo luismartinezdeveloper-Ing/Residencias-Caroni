@@ -1,6 +1,7 @@
 import { Router } from 'express';
-import { getAIClient } from '../services/aiClient';
+import { getV1BetaAIClient } from '../services/aiClient';
 import { AI_MODELS, AI_VOICES } from '../../src/config/aiConfig';
+import { getClientIp } from '../security/http';
 
 export const ttsRouter = Router();
 
@@ -35,10 +36,7 @@ function isTtsRateLimited(ip: string): boolean {
 
 ttsRouter.post('/api/tts', async (req, res) => {
   try {
-    const clientIp =
-      (req.headers['x-forwarded-for'] as string)?.split(',')[0].trim() ||
-      req.socket.remoteAddress ||
-      'unknown';
+    const clientIp = getClientIp(req);
 
     if (isTtsRateLimited(clientIp)) {
       return res.status(429).json({
@@ -57,7 +55,7 @@ ttsRouter.post('/api/tts', async (req, res) => {
       });
     }
 
-    const ai = getAIClient();
+    const ai = getV1BetaAIClient();
     if (!ai) {
       return res.status(200).json({
         audio: null,
@@ -68,7 +66,7 @@ ttsRouter.post('/api/tts', async (req, res) => {
 
     const response = await ai.models.generateContent({
       model: AI_MODELS.TTS,
-      contents: [{ parts: [{ text: text.trim() }] }],
+      contents: [{ role: 'user', parts: [{ text: text.trim() }] }],
       config: {
         responseModalities: ['AUDIO'],
         speechConfig: {

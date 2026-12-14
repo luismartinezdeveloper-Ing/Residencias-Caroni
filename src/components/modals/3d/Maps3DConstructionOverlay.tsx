@@ -68,11 +68,13 @@ export const Maps3DConstructionOverlay: React.FC<Maps3DConstructionOverlayProps>
     <div
       role="status"
       aria-live="polite"
-      className={`pointer-events-none absolute inset-x-0 z-30 flex justify-center px-4 sm:px-6 transition-[bottom] duration-300 ${
-        showCompletedNotice ? 'bottom-[116px] sm:bottom-[120px]' : 'bottom-12'
+      className={`pointer-events-none absolute inset-x-0 z-30 flex justify-center pl-3 pr-16 sm:px-6 transition-[bottom] duration-300 ${
+        showCompletedNotice
+          ? 'bottom-[calc(env(safe-area-inset-bottom)+7.25rem)] sm:bottom-[120px]'
+          : 'bottom-[max(2.75rem,calc(env(safe-area-inset-bottom)+1.5rem))] sm:bottom-12'
       }`}
     >
-      <div className="pointer-events-auto w-full max-w-md rounded-xl bg-[#0F0E0C]/82 backdrop-blur-md border border-[#C9A86A]/32 px-4 py-3 shadow-[0_18px_48px_rgba(0,0,0,0.68)] transition-opacity duration-500">
+      <div className="pointer-events-auto w-full max-w-md rounded-xl bg-[#0F0E0C]/82 backdrop-blur-md border border-[#C9A86A]/32 px-3.5 sm:px-4 py-3 shadow-[0_18px_48px_rgba(0,0,0,0.68)] transition-opacity duration-500">
         <div className="flex items-center justify-between gap-4">
           <div className="min-w-0 flex-1">
             <p className="font-display text-base sm:text-[17px] leading-snug text-[#FAF8F5] truncate">

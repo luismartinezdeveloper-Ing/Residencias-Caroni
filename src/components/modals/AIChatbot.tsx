@@ -373,19 +373,19 @@ export const AIChatbot: React.FC<AIChatbotProps> = ({ isOpen, onClose, selectedU
               <div className="flex items-center gap-1.5 shrink-0">
                 <button
                   onClick={() => setIsMinimized(true)}
-                  className="w-8 h-8 rounded-full bg-black/[0.04] hover:bg-black/[0.08] text-[#5A554A] hover:text-[#1B1813] flex items-center justify-center transition-all cursor-pointer"
+                  className="w-10 h-10 sm:w-8 sm:h-8 rounded-full bg-black/[0.04] hover:bg-black/[0.08] text-[#5A554A] hover:text-[#1B1813] flex items-center justify-center transition-all cursor-pointer"
                   title="Minimizar"
                   aria-label="Minimizar Asesor"
                 >
-                  <Minus className="w-3.5 h-3.5" />
+                  <Minus className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                 </button>
                 <button
                   onClick={onClose}
-                  className="w-8 h-8 rounded-full bg-black/[0.04] hover:bg-rose-500 hover:text-white text-[#5A554A] flex items-center justify-center transition-all cursor-pointer shadow-2xs"
+                  className="w-10 h-10 sm:w-8 sm:h-8 rounded-full bg-black/[0.04] hover:bg-rose-500 hover:text-white text-[#5A554A] flex items-center justify-center transition-all cursor-pointer shadow-2xs"
                   title="Cerrar"
                   aria-label="Cerrar Asesor"
                 >
-                  <X className="w-3.5 h-3.5" />
+                  <X className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                 </button>
               </div>
             </div>
@@ -398,7 +398,7 @@ export const AIChatbot: React.FC<AIChatbotProps> = ({ isOpen, onClose, selectedU
                   className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
                 >
                   <div
-                    className={`max-w-[85%] px-4 py-3 text-xs sm:text-[13px] leading-relaxed whitespace-pre-wrap font-sans transition-all ${
+                    className={`max-w-[85%] px-4 py-3 text-[13px] leading-relaxed whitespace-pre-wrap font-sans transition-all ${
                       msg.role === 'user'
                         ? 'bg-[#1B1813] text-[#FAF9F6] rounded-2xl rounded-tr-xs shadow-[0_2px_8px_rgba(27,24,19,0.12)]'
                         : 'bg-white/95 backdrop-blur-md border border-black/[0.05] text-[#1B1813] rounded-2xl rounded-tl-xs shadow-[0_2px_12px_rgba(0,0,0,0.03)]'
@@ -438,13 +438,13 @@ export const AIChatbot: React.FC<AIChatbotProps> = ({ isOpen, onClose, selectedU
                       ? 'Ask about Residencias Caroní...'
                       : 'Escriba su consulta sobre Residencias Caroní...'
                   }
-                  className="w-full bg-white/90 border border-black/[0.08] focus:border-[#8C7452] focus:ring-2 focus:ring-[#8C7452]/10 rounded-full pl-4 pr-12 py-2.5 text-xs sm:text-sm text-[#1B1813] placeholder-[#8C8678] outline-none transition-all shadow-[inset_0_1px_2px_rgba(0,0,0,0.03)]"
+                  className="w-full min-h-[44px] bg-white/90 border border-black/[0.08] focus:border-[#8C7452] focus:ring-2 focus:ring-[#8C7452]/10 rounded-full pl-4 pr-12 py-2.5 text-base sm:text-sm text-[#1B1813] placeholder-[#8C8678] outline-none transition-all shadow-[inset_0_1px_2px_rgba(0,0,0,0.03)]"
                   disabled={isLoadingText}
                 />
                 <button
                   type="submit"
                   disabled={!inputValue.trim() || isLoadingText}
-                  className="absolute right-1.5 w-8 h-8 rounded-full bg-[#1B1813] hover:bg-[#8C7452] text-white disabled:bg-black/10 disabled:text-black/30 flex items-center justify-center transition-all cursor-pointer shadow-sm active:scale-95"
+                  className="absolute right-1.5 w-9 h-9 rounded-full bg-[#1B1813] hover:bg-[#8C7452] text-white disabled:bg-black/10 disabled:text-black/30 flex items-center justify-center transition-all cursor-pointer shadow-sm active:scale-95"
                   title="Enviar consulta"
                   aria-label="Enviar consulta"
                 >

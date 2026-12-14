@@ -326,8 +326,15 @@ function MainAppContent() {
           onVideoPlay={() => setIsVideoEnded(false)}
         />
 
-        {/* 02. PERSPECTIVAS Y MATERIALIDAD (Galería Editorial Horizontal con Renders de Autor) */}
-        <HorizontalGallery />
+        {/* 02. PERSPECTIVAS Y MATERIALIDAD (Galería Arquitectónica por Piso y Orientación) */}
+        <HorizontalGallery
+          onOpen3DModal={(unit, mode) => {
+            if (unit) setSelectedUnit(unit);
+            handleOpen3DOrGate(mode || 'assembled');
+          }}
+          onNavigatePlans={() => handleNavigate('elevacion')}
+          onPrefetch3D={handlePrefetch3D}
+        />
 
         {/* 03. FACHADAS & COTAS (Interactive Elevation) */}
         <motion.div
@@ -409,32 +416,32 @@ function MainAppContent() {
           </div>
 
           {/* Right: Quick Links & Back to Top */}
-          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 sm:gap-x-5 text-[10px] uppercase tracking-wider">
+          <div className="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 sm:gap-x-5 text-[10px] uppercase tracking-wider">
             <button
               type="button"
               onClick={() => handleNavigate('obra')}
-              className="text-[#C9C4B5] hover:text-[#8C7452] transition-colors cursor-pointer py-1 whitespace-nowrap"
+              className="text-[#C9C4B5] hover:text-[#8C7452] transition-colors cursor-pointer min-h-[40px] sm:min-h-0 px-1.5 sm:px-0 py-1 inline-flex items-center whitespace-nowrap"
             >
               {intl.formatMessage({ id: 'footer.home' })}
             </button>
             <button
               type="button"
               onClick={() => handleNavigate('galeria')}
-              className="text-[#C9C4B5] hover:text-[#8C7452] transition-colors cursor-pointer py-1 whitespace-nowrap"
+              className="text-[#C9C4B5] hover:text-[#8C7452] transition-colors cursor-pointer min-h-[40px] sm:min-h-0 px-1.5 sm:px-0 py-1 inline-flex items-center whitespace-nowrap"
             >
               {intl.formatMessage({ id: 'footer.gallery' })}
             </button>
             <button
               type="button"
               onClick={() => handleNavigate('elevacion')}
-              className="text-[#C9C4B5] hover:text-[#8C7452] transition-colors cursor-pointer py-1 whitespace-nowrap"
+              className="text-[#C9C4B5] hover:text-[#8C7452] transition-colors cursor-pointer min-h-[40px] sm:min-h-0 px-1.5 sm:px-0 py-1 inline-flex items-center whitespace-nowrap"
             >
               {intl.formatMessage({ id: 'footer.residences' })}
             </button>
             <button
               type="button"
               onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-              className="text-[#8C7452] hover:text-[#EFEBE0] transition-colors cursor-pointer flex items-center space-x-1 py-1 whitespace-nowrap"
+              className="text-[#8C7452] hover:text-[#EFEBE0] transition-colors cursor-pointer min-h-[40px] sm:min-h-0 px-1.5 sm:px-0 py-1 inline-flex items-center space-x-1 whitespace-nowrap"
             >
               <span>{intl.formatMessage({ id: 'footer.top' })}</span>
               <span>↑</span>

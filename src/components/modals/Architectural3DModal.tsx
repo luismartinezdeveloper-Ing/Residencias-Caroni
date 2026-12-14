@@ -131,7 +131,7 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
       dismissGestureHint();
     }, 8000);
     return () => window.clearTimeout(timer);
-  }, [isOpen, engine.isSceneReady, dismissGestureHint]);
+  }, [isOpen, onlyMaps3D, engine.isSceneReady, dismissGestureHint]);
 
   const onSelectUnitRef = useRef(onSelectUnit);
   const selectedUnitIdRef = useRef(selectedUnit.id);
@@ -305,7 +305,7 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
           onClick={(e) => {
             if (e.target === e.currentTarget) onClose();
           }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0A0908]/85 backdrop-blur-xl p-2 sm:p-4 md:p-6 cursor-default"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0A0908]/85 backdrop-blur-xl p-0 sm:p-4 md:p-6 cursor-default"
         >
           <motion.div
             ref={dialogRef}
@@ -317,10 +317,10 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.97, y: 10 }}
             transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-            className={`relative w-full bg-[#14120E] text-[#FAF8F5] border border-[#C9A86A]/30 shadow-[0_30px_90px_rgba(0,0,0,0.8)] flex flex-col overflow-hidden transition-all duration-300 ${
+            className={`relative w-full bg-[#14120E] text-[#FAF8F5] shadow-[0_30px_90px_rgba(0,0,0,0.8)] flex flex-col overflow-hidden transition-all duration-300 ${
               isFullscreen
-                ? 'h-screen max-h-none w-screen max-w-none m-0 border-none rounded-none'
-                : 'w-full h-full max-w-[1800px] rounded-3xl'
+                ? 'h-[100dvh] max-h-none w-screen max-w-none m-0 border-none rounded-none'
+                : 'w-full h-[100dvh] sm:h-full max-w-[1800px] border-0 sm:border sm:border-[#C9A86A]/30 rounded-none sm:rounded-3xl'
             }`}
           >
             <Studio3DHeader

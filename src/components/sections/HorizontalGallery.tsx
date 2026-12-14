@@ -1,214 +1,70 @@
-import React, { useRef, useState, useMemo, useEffect } from 'react';
-import { motion, AnimatePresence, useScroll, useTransform, useMotionValueEvent } from 'motion/react';
+import React, { useRef, useState, useMemo, useEffect, useCallback } from 'react';
+import { motion, AnimatePresence } from 'motion/react';
 import { useIntl } from 'react-intl';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Maximize2,
+  X,
+  ZoomIn,
+  Layers,
+  Box,
+} from 'lucide-react';
 import { OptimizedPicture } from '../ui/OptimizedPicture';
+import {
+  GALLERY_FLOORS,
+  GalleryFloorId,
+  GalleryOrientationId,
+  getAllUniqueGallerySlides,
+  getSlidesForWing,
+  getWingMeta,
+} from '../../data/galleryData';
+import {
+  LIQUID_GLASS_DOCK_SURFACE,
+  LIQUID_GLASS_DIVIDER_V,
+  LIQUID_GLASS_BTN_ACTIVE_INK,
+  LIQUID_GLASS_BTN_ACTIVE_BRONZE,
+  LIQUID_GLASS_BTN_INACTIVE,
+} from '../modals/3d/liquidGlassTokens';
+import { UNITS_DATA } from '../../data/brandData';
+import { UnitData } from '../../types/brand';
 
-type GalleryCategoryId = 'exteriores' | 'pb-norte' | 'pb-sur' | 'penthouse';
+type GallerySelectionId = 'todas' | GalleryFloorId;
 
-interface CategoryConfig {
-  id: GalleryCategoryId;
-  label: string;
-  badge: string;
+export interface HorizontalGalleryProps {
+  onOpen3DModal?: (
+    unit?: UnitData,
+    mode?: 'assembled' | 'exploded' | 'floorplan' | 'maps3d'
+  ) => void;
+  onNavigatePlans?: () => void;
+  onPrefetch3D?: () => void;
 }
 
-const CATEGORIES: CategoryConfig[] = [
-  { id: 'exteriores', label: 'Exteriores', badge: 'FACHADAS & ENTORNO' },
-  { id: 'pb-norte', label: 'PB Norte · Ávila', badge: 'RESIDENCIAS PB NORTE' },
-  { id: 'pb-sur', label: 'PB Sur · Valle', badge: 'RESIDENCIAS PB SUR' },
-  { id: 'penthouse', label: 'Penthouse', badge: 'MIRADORES SUPERIORES' },
-];
-
-interface GallerySlide {
-  id: string;
-  categoryId: GalleryCategoryId;
-  tag: string;
-  title: string;
-  subtitle: string;
-  image: string;
-  dockLabel: string;
-  frameAspect?: 'square' | 'wide';
-}
-
-const ALL_SLIDES: GallerySlide[] = [
-  // 1. EXTERIORES & FACHADAS
-  {
-    id: 'ext-frontal',
-    categoryId: 'exteriores',
-    tag: 'FACHADA PRINCIPAL',
-    title: 'El Ávila como Testigo',
-    subtitle: 'Implantación al pie del Parque Nacional en Altamira. Ocho residencias concebidas como un solo volumen escultórico que dialoga con la tradición moderna caraqueña.',
-    image: '/imagen/exterior/RC-exterior.frontal.jpeg',
-    dockLabel: 'Frontal',
-    frameAspect: 'square',
-  },
-  {
-    id: 'ext-urbana',
-    categoryId: 'exteriores',
-    tag: 'IMPLANTACIÓN URBANA',
-    title: 'Presencia en la 8va Transversal',
-    subtitle: 'Relación armónica con el perfil urbano de Altamira. El edificio se retranquea generando un zócalo vegetal que aporta privacidad absoluta a las residencias de cota baja.',
-    image: '/imagen/exterior/RC-exterior.frontal-lejos.jpeg',
-    dockLabel: 'Urbana',
-    frameAspect: 'square',
-  },
-  {
-    id: 'ext-celosias',
-    categoryId: 'exteriores',
-    tag: 'HONESTIDAD CONSTRUCTIVA',
-    title: 'Materia y Verdad',
-    subtitle: 'Concreto visto en obra limpia, celosías de protección solar y perfilería arquitectónica. Materiales nobles que dialogan con el clima y envejecen con carácter.',
-    image: '/imagen/exterior/RC.exterior.ventanal-p1op2.jpeg',
-    dockLabel: 'Celosías',
-    frameAspect: 'wide',
-  },
-  {
-    id: 'ext-lateral',
-    categoryId: 'exteriores',
-    tag: 'VOLUMETRÍA ESCULTÓRICA',
-    title: 'Alzado Lateral y Muros Pantalla',
-    subtitle: 'Muros ciegos en concreto visto intercalados con aberturas estratégicas. Una arquitectura que resguarda la privacidad entre vecinos y orienta las miradas hacia la naturaleza.',
-    image: '/imagen/exterior/RC-exterior.costado.izquierdo.jpeg',
-    dockLabel: 'Lateral',
-    frameAspect: 'square',
-  },
-  {
-    id: 'ext-acceso',
-    categoryId: 'exteriores',
-    tag: 'ACCESO & UMBRAL',
-    title: 'Pórtico y Entrada Peatonal',
-    subtitle: 'El umbral de ingreso está concebido como una transición de serenidad: control de acceso biométrico discreto, pavimento en granito pulido y muro vegetal de bienvenida.',
-    image: '/imagen/exterior/RC-exterior.entrada-costado.jpeg',
-    dockLabel: 'Acceso',
-    frameAspect: 'square',
-  },
-  {
-    id: 'ext-patio',
-    categoryId: 'exteriores',
-    tag: 'JARDINES & PAISAJISMO',
-    title: 'Patio Ajardinado de Planta Baja',
-    subtitle: 'Un microclima fresco al pie del Ávila que ofrece el confort de una casa unifamiliar aislada con la total seguridad de un conjunto privado de autor.',
-    image: '/imagen/exterior/RC-exterior.PB-patio.jpeg',
-    dockLabel: 'Patio',
-    frameAspect: 'wide',
-  },
-
-  // 2. PB NORTE · EL ÁVILA
-  {
-    id: 'pbn-salon',
-    categoryId: 'pb-norte',
-    tag: 'ÁREA SOCIAL',
-    title: 'Espacios sin Fronteras',
-    subtitle: 'Alturas libres imponentes de 3.20 metros, salones diáfanos sin columnas intermedias y una transición fluida hacia los ventanales que baña el interior de luz natural tamizada.',
-    image: '/imagen/interior/pb-norte/02_PB_Norte_Salon.jpeg',
-    dockLabel: 'Salón',
-    frameAspect: 'wide',
-  },
-  {
-    id: 'pbn-terraza',
-    categoryId: 'pb-norte',
-    tag: 'EXTERIOR DE AUTOR',
-    title: 'El Jardín y la Terraza Norte',
-    subtitle: 'Terrazas continuas y jardines privados protegidos del entorno urbano. Un oasis de calma diseñado para la contemplación directa de la cresta verde del Parque Nacional.',
-    image: '/imagen/interior/pb-norte/01_PB_Norte_Terraza.jpeg',
-    dockLabel: 'Terraza',
-    frameAspect: 'wide',
-  },
-  {
-    id: 'pbn-cocina',
-    categoryId: 'pb-norte',
-    tag: 'ALTA COCINA DE AUTOR',
-    title: 'Cocina Gourmet & Isla Social',
-    subtitle: 'Isla central escultórica en cuarcita exótica con carpintería europea oculta sin tiradores. Equipada con electrodomésticos empotrados de grado profesional e iluminación cenital.',
-    image: '/imagen/interior/pb-norte/03_PB_Norte_Cocina.jpeg',
-    dockLabel: 'Cocina',
-    frameAspect: 'wide',
-  },
-
-  // 3. PB SUR · EL VALLE
-  {
-    id: 'pbs-salon',
-    categoryId: 'pb-sur',
-    tag: 'ÁREA SOCIAL',
-    title: 'Salón Principal Diáfano PB Sur',
-    subtitle: 'Composición sobria orientada al sur hacia la panorámica del valle de Caracas. Su orientación captura una calidez solar envolvente durante las mañanas y tardes caraqueñas.',
-    image: '/imagen/interior/pb-sur/05_PB_Sur_Salon.jpeg',
-    dockLabel: 'Salón',
-    frameAspect: 'wide',
-  },
-  {
-    id: 'pbs-terraza',
-    categoryId: 'pb-sur',
-    tag: 'EXPANSIÓN PRIVADA',
-    title: 'Terraza y Deck Perimetral PB Sur',
-    subtitle: 'Refugio al aire libre con aleros de concreto que proporcionan sombra permanente y resguardo de la lluvia tropical sin restar luminosidad al interior.',
-    image: '/imagen/interior/pb-sur/04_PB_Sur_Terraza.jpeg',
-    dockLabel: 'Terraza',
-    frameAspect: 'wide',
-  },
-  {
-    id: 'pbs-cocina',
-    categoryId: 'pb-sur',
-    tag: 'ALTA COCINA DE AUTOR',
-    title: 'Cocina & Desayunador PB Sur',
-    subtitle: 'Concepto abierto que articula elegancia minimalista con funcionalidad gastronómica. Tonos minerales cálidos y conexión directa con el comedor formal y área de servicio.',
-    image: '/imagen/interior/pb-sur/06_PB_Sur_Cocina.jpeg',
-    dockLabel: 'Cocina',
-    frameAspect: 'wide',
-  },
-
-  // 4. PENTHOUSE
-  {
-    id: 'ph-cima',
-    categoryId: 'penthouse',
-    tag: 'MIRADOR SUPERIOR',
-    title: 'La Cima Panorámica',
-    subtitle: 'Perspectivas de 180° sobre el valle de Caracas y la cresta verde del Ávila, con terrazas perimetrales y privacidad absoluta.',
-    image: '/imagen/exterior/RC-exterior.ventanal-PH.jpeg',
-    dockLabel: 'Mirador',
-    frameAspect: 'square',
-  },
-  {
-    id: 'ph-doble-altura',
-    categoryId: 'penthouse',
-    tag: 'VOLADIZOS Y VENTANALES',
-    title: 'Doble Altura y Voladizos Perimetrales',
-    subtitle: 'Grandes luces estructurales con losas en voladizo continuo. Fachadas completamente acristaladas con atenuación solar y acústica de máxima especificación.',
-    image: '/imagen/exterior/RC.exterior.ventanal.jpeg',
-    dockLabel: 'Doble Altura',
-    frameAspect: 'square',
-  },
-  {
-    id: 'ph-transicion',
-    categoryId: 'penthouse',
-    tag: 'LUCES Y CELOSÍAS',
-    title: 'Transición Vidriada y Luz Cenital',
-    subtitle: 'La modulación de celosías regula el asoleamiento de la tarde, creando un juego dinámico de luces y sombras en los salones de doble altura.',
-    image: '/imagen/exterior/RC.exterior.sala-ventanal-p1op2.jpeg',
-    dockLabel: 'Ventanales',
-    frameAspect: 'wide',
-  },
-];
-
-interface AppleCircularLoupeImageProps {
+interface CircularLoupeStageProps {
   src: string;
   alt: string;
   zoomAlt: string;
   loupeHint: string;
+  loupeActiveHint: string;
+  fit?: 'cover' | 'contain';
   priority?: boolean;
   onSwipeLeft?: () => void;
   onSwipeRight?: () => void;
+  onLoupeChange?: (active: boolean) => void;
   children?: React.ReactNode;
 }
 
-const AppleCircularLoupeImage: React.FC<AppleCircularLoupeImageProps> = ({
+const CircularLoupeStage: React.FC<CircularLoupeStageProps> = ({
   src,
   alt,
   zoomAlt,
   loupeHint,
+  loupeActiveHint,
+  fit = 'cover',
   priority = false,
   onSwipeLeft,
   onSwipeRight,
+  onLoupeChange,
   children,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -217,24 +73,27 @@ const AppleCircularLoupeImage: React.FC<AppleCircularLoupeImageProps> = ({
   const [coords, setCoords] = useState({ x: 0, y: 0 });
   const [dimensions, setDimensions] = useState({ width: 0, height: 0 });
 
-  const LENS_DIAMETER = 190;
+  const LENS_DIAMETER = 196;
   const LENS_RADIUS = LENS_DIAMETER / 2;
   const ZOOM_FACTOR = 2;
 
   useEffect(() => {
     setIsLoupeActive(false);
-  }, [src]);
+    onLoupeChange?.(false);
+  }, [src, onLoupeChange]);
 
   useEffect(() => {
     if (!isLoupeActive) return;
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
+        event.stopPropagation();
         setIsLoupeActive(false);
+        onLoupeChange?.(false);
       }
     };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isLoupeActive]);
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
+  }, [isLoupeActive, onLoupeChange]);
 
   const updateCoordinates = (clientX: number, clientY: number) => {
     if (!containerRef.current) return;
@@ -249,12 +108,14 @@ const AppleCircularLoupeImage: React.FC<AppleCircularLoupeImageProps> = ({
     if (!containerRef.current) return;
     if (isLoupeActive) {
       setIsLoupeActive(false);
+      onLoupeChange?.(false);
       return;
     }
     const rect = containerRef.current.getBoundingClientRect();
     setDimensions({ width: rect.width, height: rect.height });
     updateCoordinates(e.clientX, e.clientY);
     setIsLoupeActive(true);
+    onLoupeChange?.(true);
   };
 
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -265,6 +126,7 @@ const AppleCircularLoupeImage: React.FC<AppleCircularLoupeImageProps> = ({
   const handleMouseLeave = () => {
     if (isLoupeActive) {
       setIsLoupeActive(false);
+      onLoupeChange?.(false);
     }
   };
 
@@ -287,11 +149,13 @@ const AppleCircularLoupeImage: React.FC<AppleCircularLoupeImageProps> = ({
     const dx = e.changedTouches[0].clientX - touchStartRef.current.x;
     const dy = e.changedTouches[0].clientY - touchStartRef.current.y;
     touchStartRef.current = null;
-    if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+    if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.35) {
       if (dx < 0) onSwipeLeft?.();
       else onSwipeRight?.();
     }
   };
+
+  const objectFitClass = fit === 'contain' ? 'object-contain' : 'object-cover';
 
   return (
     <div
@@ -302,27 +166,24 @@ const AppleCircularLoupeImage: React.FC<AppleCircularLoupeImageProps> = ({
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
-      className={`relative w-full h-full bg-[#EFEBE0] group select-none overflow-hidden ${
-        isLoupeActive ? 'cursor-zoom-out' : 'cursor-zoom-in'
-      }`}
+      className={`absolute inset-0 w-full h-full select-none overflow-hidden ${
+        fit === 'contain' ? 'bg-[#14120E]' : 'bg-[#EFEBE0]'
+      } ${isLoupeActive ? 'cursor-zoom-out' : 'cursor-zoom-in'}`}
     >
-      {/* Imagen Arquitectónica HD Full-Bleed */}
       <OptimizedPicture
         src={src}
         alt={alt}
         priority={priority}
-        rootMargin="300px 700px"
-        wrapperClassName="relative w-full h-full"
-        className="absolute inset-0 w-full h-full object-cover object-center contrast-[1.03] saturate-[1.05] brightness-[1.02]"
+        rootMargin="300px 500px"
+        wrapperClassName="absolute inset-0 w-full h-full"
+        className={`block w-full h-full ${objectFitClass} object-center contrast-[1.02] saturate-[1.03]`}
       />
-
-      {/* Sutil halo interior para acabado editorial */}
-      <div className="absolute inset-0 shadow-[inset_0_0_0_1px_rgba(27,24,19,0.06)] pointer-events-none" />
 
       {children}
 
-      {/* Lupa Circular Clásica Estilo Apple (Activada al hacer clic · Zoom 2x) */}
+      {/* Lupa Circular 2× */}
       <div
+        aria-hidden="true"
         className="pointer-events-none absolute z-30 rounded-full overflow-hidden transition-opacity duration-150 ease-out"
         style={{
           width: `${LENS_DIAMETER}px`,
@@ -332,8 +193,8 @@ const AppleCircularLoupeImage: React.FC<AppleCircularLoupeImageProps> = ({
           transform: 'translate(-50%, -50%)',
           opacity: isLoupeActive ? 1 : 0,
           boxShadow:
-            '0 25px 60px -10px rgba(27,24,19,0.45), 0 10px 20px -5px rgba(27,24,19,0.25), inset 0 0 15px rgba(255,255,255,0.45)',
-          border: '2.5px solid rgba(255, 255, 255, 0.95)',
+            '0 25px 60px -10px rgba(27,24,19,0.5), 0 10px 20px -5px rgba(27,24,19,0.28), inset 0 0 14px rgba(255,255,255,0.4)',
+          border: '2px solid rgba(250, 249, 246, 0.92)',
         }}
       >
         {isLoupeActive && dimensions.width > 0 && (
@@ -348,429 +209,629 @@ const AppleCircularLoupeImage: React.FC<AppleCircularLoupeImageProps> = ({
               height: `${dimensions.height * ZOOM_FACTOR}px`,
               left: `${LENS_RADIUS - coords.x * ZOOM_FACTOR}px`,
               top: `${LENS_RADIUS - coords.y * ZOOM_FACTOR}px`,
-              objectFit: 'cover',
+              objectFit: fit,
               objectPosition: 'center',
             }}
           />
         )}
 
-        {/* Reflejo Especular Diagonal */}
-        <div className="absolute inset-0 rounded-full bg-gradient-to-tr from-transparent via-white/[0.1] to-white/[0.3] pointer-events-none" />
-
-        {/* Anillo Perimetral Biselado Oro Cálido */}
         <div className="absolute inset-0 rounded-full border border-[#8C7452]/40 pointer-events-none" />
-
-        {/* Retícula de Precisión */}
         <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-          <div className="w-5 h-[1px] bg-white/80 absolute shadow-[0_0_2px_rgba(0,0,0,0.6)]" />
-          <div className="h-5 w-[1px] bg-white/80 absolute shadow-[0_0_2px_rgba(0,0,0,0.6)]" />
-          <div className="w-2 h-2 rounded-full bg-[#C9A86A] shadow-[0_0_8px_#C9A86A] z-10 border border-black/40" />
+          <div className="w-4 h-[1px] bg-white/80 absolute" />
+          <div className="h-4 w-[1px] bg-white/80 absolute" />
+          <div className="w-1.5 h-1.5 rounded-full bg-[#C9A86A] z-10 border border-black/40" />
         </div>
-
-        {/* Micro-Píldora Flotante Superior en Lupa */}
-        <div className="absolute top-2.5 left-1/2 -translate-x-1/2 px-2.5 py-0.5 rounded-full bg-[#1B1813]/85 backdrop-blur-md border border-white/25 text-[10px] font-mono tracking-widest text-[#FAF9F6] uppercase whitespace-nowrap shadow-md">
+        <div className="absolute top-2.5 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-full bg-[#1B1813]/85 text-[10px] font-mono tabular-nums tracking-widest text-[#FAF9F6] uppercase">
           2×
         </div>
       </div>
 
-      {/* Pista de la lupa */}
+      {/* Indicador discreto de lupa */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute top-3 right-3 sm:top-4 sm:right-4 z-20 px-2.5 sm:px-3 py-1 rounded-full bg-white/20 backdrop-blur-md border border-white/35 text-[9.5px] sm:text-[10.5px] font-mono tracking-wider text-[#FAF9F6] [text-shadow:0_1px_6px_rgba(0,0,0,0.65)] shadow-[0_8px_24px_rgba(27,24,19,0.12)] transition-opacity duration-200"
-        style={{ opacity: isLoupeActive ? 0 : 1 }}
+        className="pointer-events-none absolute top-3 left-3 sm:top-4 sm:left-4 z-20 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#1B1813]/52 backdrop-blur-md text-[10.5px] font-mono tracking-wider text-[#FAF9F6]/90 transition-opacity duration-150"
       >
-        {loupeHint}
+        <ZoomIn className="w-3 h-3 text-[#C9A86A] shrink-0" />
+        <span className="whitespace-nowrap">
+          {isLoupeActive ? loupeActiveHint : loupeHint}
+        </span>
       </div>
     </div>
   );
 };
 
-export const HorizontalGallery = () => {
+export const HorizontalGallery: React.FC<HorizontalGalleryProps> = ({
+  onOpen3DModal,
+  onNavigatePlans,
+  onPrefetch3D,
+}) => {
   const intl = useIntl();
-  const targetRef = useRef<HTMLDivElement>(null);
-  const [selectedCategory, setSelectedCategory] = useState<GalleryCategoryId>('exteriores');
-  const [activeSlideIndex, setActiveSlideIndex] = useState(0);
-  const [isMobileViewport, setIsMobileViewport] = useState<boolean>(() =>
-    typeof window !== 'undefined' ? window.innerWidth < 768 : false
+  const thumbnailStripRef = useRef<HTMLDivElement>(null);
+  const lightboxStripRef = useRef<HTMLDivElement>(null);
+
+  const [selectedFloor, setSelectedFloor] = useState<GallerySelectionId>('todas');
+  const [selectedOrientation, setSelectedOrientation] = useState<'norte' | 'sur'>('norte');
+  const [activeSlideIndex, setActiveSlideIndex] = useState<number>(0);
+  const [isLightboxOpen, setIsLightboxOpen] = useState<boolean>(false);
+  const [isLoupeActive, setIsLoupeActive] = useState<boolean>(false);
+
+  const allUniqueSlides = useMemo(() => getAllUniqueGallerySlides(), []);
+
+  const activeFloorConfig = useMemo(
+    () =>
+      selectedFloor === 'todas'
+        ? null
+        : GALLERY_FLOORS.find((f) => f.id === selectedFloor) || GALLERY_FLOORS[0],
+    [selectedFloor]
+  );
+
+  const showOrientationToggle = Boolean(activeFloorConfig?.hasOrientation);
+
+  const effectiveOrientation: GalleryOrientationId = showOrientationToggle
+    ? selectedOrientation
+    : 'general';
+
+  const currentSlides = useMemo(() => {
+    if (selectedFloor === 'todas') return allUniqueSlides;
+    return getSlidesForWing(selectedFloor, effectiveOrientation);
+  }, [selectedFloor, effectiveOrientation, allUniqueSlides]);
+
+  const wingMeta = useMemo(() => {
+    if (selectedFloor === 'todas') return null;
+    return getWingMeta(selectedFloor, effectiveOrientation);
+  }, [selectedFloor, effectiveOrientation]);
+
+  const northCount = useMemo(
+    () =>
+      selectedFloor !== 'todas' && showOrientationToggle
+        ? getSlidesForWing(selectedFloor, 'norte').length
+        : 0,
+    [selectedFloor, showOrientationToggle]
+  );
+
+  const southCount = useMemo(
+    () =>
+      selectedFloor !== 'todas' && showOrientationToggle
+        ? getSlidesForWing(selectedFloor, 'sur').length
+        : 0,
+    [selectedFloor, showOrientationToggle]
+  );
+
+  const safeIndex =
+    currentSlides.length > 0 ? Math.min(activeSlideIndex, currentSlides.length - 1) : 0;
+  const activeSlide = currentSlides[safeIndex] || null;
+
+  const centerActiveThumbnail = useCallback(
+    (strip: HTMLDivElement | null, index: number) => {
+      if (!strip) return;
+      const button = strip.querySelector<HTMLButtonElement>(`[data-thumb-index="${index}"]`);
+      if (!button) return;
+      const targetLeft = Math.max(
+        0,
+        button.offsetLeft - strip.clientWidth / 2 + button.offsetWidth / 2
+      );
+      if (typeof strip.scrollTo === 'function') {
+        strip.scrollTo({
+          left: targetLeft,
+          behavior: 'smooth',
+        });
+      } else {
+        strip.scrollLeft = targetLeft;
+      }
+    },
+    []
   );
 
   useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const mq = window.matchMedia('(max-width: 767px)');
-    const sync = () => setIsMobileViewport(mq.matches);
-    sync();
-    mq.addEventListener('change', sync);
-    return () => mq.removeEventListener('change', sync);
-  }, []);
+    centerActiveThumbnail(thumbnailStripRef.current, safeIndex);
+    if (isLightboxOpen) {
+      centerActiveThumbnail(lightboxStripRef.current, safeIndex);
+    }
+  }, [safeIndex, selectedFloor, effectiveOrientation, isLightboxOpen, centerActiveThumbnail]);
 
-  const currentSlides = useMemo(() => {
-    return ALL_SLIDES.filter((slide) => slide.categoryId === selectedCategory);
-  }, [selectedCategory]);
+  useEffect(() => {
+    if (!isLightboxOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
 
-  const { scrollYProgress } = useScroll({
-    target: targetRef,
-  });
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsLightboxOpen(false);
+      } else if (event.key === 'ArrowRight' && currentSlides.length > 1) {
+        setActiveSlideIndex((prev) => (prev + 1) % currentSlides.length);
+      } else if (event.key === 'ArrowLeft' && currentSlides.length > 1) {
+        setActiveSlideIndex((prev) => (prev - 1 + currentSlides.length) % currentSlides.length);
+      }
+    };
 
-  const maxTranslatePercent = useMemo(() => {
-    if (currentSlides.length <= 1) return '0%';
-    return `-${((currentSlides.length - 1) / currentSlides.length) * 100}%`;
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isLightboxOpen, currentSlides.length]);
+
+  const handleSelectFloor = (floorId: GallerySelectionId) => {
+    setSelectedFloor(floorId);
+    setActiveSlideIndex(0);
+    setIsLoupeActive(false);
+  };
+
+  const handleSelectOrientation = (orientation: 'norte' | 'sur') => {
+    setSelectedOrientation(orientation);
+    setActiveSlideIndex(0);
+    setIsLoupeActive(false);
+  };
+
+  const handlePrevSlide = useCallback(() => {
+    if (currentSlides.length <= 1) return;
+    setActiveSlideIndex((prev) => (prev - 1 + currentSlides.length) % currentSlides.length);
   }, [currentSlides.length]);
 
-  const x = useTransform(scrollYProgress, [0, 1], ['0%', maxTranslatePercent]);
+  const handleNextSlide = useCallback(() => {
+    if (currentSlides.length <= 1) return;
+    setActiveSlideIndex((prev) => (prev + 1) % currentSlides.length);
+  }, [currentSlides.length]);
 
-  useMotionValueEvent(scrollYProgress, 'change', (latest) => {
-    if (isMobileViewport) return;
-    const total = currentSlides.length;
-    if (total <= 1) {
-      setActiveSlideIndex(0);
+  const handleOpenUnitIn3D = () => {
+    const matchedUnit = wingMeta?.unitId
+      ? UNITS_DATA.find((u) => u.id === wingMeta.unitId)
+      : undefined;
+    if (onOpen3DModal) {
+      onOpen3DModal(matchedUnit, 'assembled');
+    }
+  };
+
+  const handleGoToPlans = () => {
+    if (onNavigatePlans) {
+      onNavigatePlans();
       return;
     }
-    const index = Math.min(total - 1, Math.max(0, Math.round(latest * (total - 1))));
-    setActiveSlideIndex(index);
+    const el = document.getElementById('elevacion');
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth' });
+    }
+  };
+
+  const activeTitle = activeSlide
+    ? intl.formatMessage({
+        id: `gallery.slide.${activeSlide.id}.title`,
+        defaultMessage: activeSlide.title,
+      })
+    : '';
+
+  const comingSoonShort = intl.formatMessage({
+    id: 'gallery.comingSoonShort',
+    defaultMessage: 'Próx.',
   });
 
-  const handleSelectCategory = (categoryId: GalleryCategoryId) => {
-    setSelectedCategory(categoryId);
-    setActiveSlideIndex(0);
-    if (!isMobileViewport && targetRef.current) {
-      const rect = targetRef.current.getBoundingClientRect();
-      const sectionTop = rect.top + window.pageYOffset;
-      window.scrollTo({ top: sectionTop, behavior: 'smooth' });
-    }
-  };
-
-  const scrollToSlide = (index: number) => {
-    const safeIndex = Math.max(0, Math.min(index, currentSlides.length - 1));
-    if (isMobileViewport) {
-      setActiveSlideIndex(safeIndex);
-      return;
-    }
-    if (!targetRef.current) return;
-    const total = currentSlides.length;
-    if (total <= 1) return;
-    const rect = targetRef.current.getBoundingClientRect();
-    const sectionTop = rect.top + window.pageYOffset;
-    const sectionHeight = targetRef.current.offsetHeight - window.innerHeight;
-    const targetY = sectionTop + (safeIndex / (total - 1)) * sectionHeight;
-    window.scrollTo({ top: targetY, behavior: 'smooth' });
-  };
-
-  const handlePrevSlide = () => {
-    const nextIdx = (activeSlideIndex - 1 + currentSlides.length) % currentSlides.length;
-    scrollToSlide(nextIdx);
-  };
-
-  const handleNextSlide = () => {
-    const nextIdx = (activeSlideIndex + 1) % currentSlides.length;
-    scrollToSlide(nextIdx);
-  };
-
-  const activeMobileSlide = currentSlides[activeSlideIndex] || currentSlides[0];
-
-  const renderDock = (compact?: boolean) => (
-    <div
-      className={`flex flex-col lg:flex-row items-center gap-1 lg:gap-2 px-2 py-1.5 lg:px-2.5 lg:py-1.5 rounded-2xl lg:rounded-full bg-[#FAF9F6]/92 backdrop-blur-2xl border border-[#1B1813]/12 shadow-[0_12px_32px_rgba(27,24,19,0.09),inset_0_1px_0_rgba(255,255,255,0.95)] ${
-        compact ? 'w-full max-w-full' : 'max-w-[96vw]'
-      }`}
-    >
-      {/* Categorías Principales */}
-      <div className="flex items-center gap-0.5 sm:gap-1 overflow-x-auto no-scrollbar max-w-full">
-        {CATEGORIES.map((cat) => {
-          const isCatActive = selectedCategory === cat.id;
-          return (
-            <button
-              key={cat.id}
-              type="button"
-              onClick={() => handleSelectCategory(cat.id)}
-              aria-pressed={isCatActive}
-              className={`px-3 lg:px-3.5 h-8 sm:h-8 rounded-full text-[10px] font-mono tracking-[0.13em] uppercase whitespace-nowrap shrink-0 transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8C7452] ${
-                isCatActive
-                  ? 'bg-[#1B1813] text-[#FAF9F6] font-semibold shadow-[0_2px_8px_rgba(27,24,19,0.22)]'
-                  : 'text-[#5A554A] hover:text-[#1B1813] hover:bg-[#1B1813]/[0.06]'
-              }`}
-            >
-              {intl.formatMessage({
-                id: `gallery.cat.${cat.id}.label`,
-                defaultMessage: cat.label,
-              })}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Separador Arquitectónico */}
-      <div
-        aria-hidden="true"
-        className="w-[92%] h-[1px] lg:w-[1px] lg:h-5 bg-[#1B1813]/12 shrink-0"
-      />
-
-      {/* Perspectivas de la Categoría Activa */}
-      <div className="flex items-center gap-0.5 sm:gap-1 overflow-x-auto no-scrollbar max-w-full">
-        {currentSlides.map((slide, idx) => {
-          const isActive = activeSlideIndex === idx;
-          return (
-            <button
-              key={slide.id}
-              type="button"
-              onClick={() => scrollToSlide(idx)}
-              aria-pressed={isActive}
-              className={`px-2.5 lg:px-3 h-7 sm:h-8 rounded-full text-[10px] font-mono tracking-[0.12em] uppercase whitespace-nowrap shrink-0 transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8C7452] ${
-                isActive
-                  ? 'bg-[#8C7452] text-[#FAF9F6] font-medium shadow-[0_2px_10px_rgba(140,116,82,0.3)]'
-                  : 'text-[#5A554A] hover:text-[#1B1813] hover:bg-[#1B1813]/[0.06]'
-              }`}
-            >
-              {intl.formatMessage({
-                id: `gallery.slide.${slide.id}.dock`,
-                defaultMessage: slide.dockLabel,
-              })}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Contador Editorial */}
-      <span
-        aria-hidden="true"
-        className="hidden xl:inline-flex items-center pl-1.5 pr-2 font-mono text-[10px] tabular-nums tracking-widest text-[#8C7452] border-l border-[#1B1813]/10 shrink-0"
-      >
-        {String(activeSlideIndex + 1).padStart(2, '0')}/{String(currentSlides.length).padStart(2, '0')}
-      </span>
-    </div>
-  );
-
-  const renderSlideCaption = (slide: GallerySlide) => {
-    const translatedTitle = intl.formatMessage({
-      id: `gallery.slide.${slide.id}.title`,
-      defaultMessage: slide.title,
-    });
-    const translatedTag = intl.formatMessage({
-      id: `gallery.slide.${slide.id}.tag`,
-      defaultMessage: slide.tag,
-    });
-    const translatedSubtitle = intl.formatMessage({
-      id: `gallery.slide.${slide.id}.subtitle`,
-      defaultMessage: slide.subtitle,
-    });
-    const translatedBadge = intl.formatMessage({
-      id: `gallery.cat.${slide.categoryId}.badge`,
-      defaultMessage:
-        CATEGORIES.find((c) => c.id === slide.categoryId)?.badge || 'RESIDENCIAS',
-    });
-
-    return (
-      <div className="pointer-events-none absolute left-3 right-3 sm:right-auto bottom-3 sm:left-6 sm:bottom-6 lg:left-8 lg:bottom-8 z-20 max-w-md lg:max-w-xl rounded-2xl bg-transparent backdrop-blur-[4px] border border-white/25 p-3.5 sm:p-5 flex flex-col space-y-1.5 sm:space-y-2.5">
-        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-          <span className="text-[9.5px] sm:text-[10px] font-mono tracking-[0.18em] text-[#FAF9F6] uppercase font-semibold [text-shadow:0_1px_6px_rgba(0,0,0,0.75)]">
-            {translatedBadge}
-          </span>
-          <span className="text-white/75 text-xs font-mono [text-shadow:0_1px_6px_rgba(0,0,0,0.75)]" aria-hidden="true">
-            ·
-          </span>
-          <span className="text-[9.5px] sm:text-[10px] font-mono tracking-widest text-[#FAF9F6]/95 uppercase font-medium [text-shadow:0_1px_8px_rgba(0,0,0,0.85)]">
-            {translatedTag}
-          </span>
-        </div>
-
-        <h2 className="font-display text-xl sm:text-3xl lg:text-[2.35rem] text-[#FAF9F6] leading-[1.08] tracking-tight [text-wrap:balance] [text-shadow:0_2px_14px_rgba(0,0,0,0.75),0_1px_3px_rgba(0,0,0,0.9)]">
-          {translatedTitle}
-        </h2>
-
-        <p className="font-serif text-xs sm:text-sm md:text-[15px] text-[#FAF9F6]/95 leading-relaxed font-light line-clamp-3 sm:line-clamp-none [text-shadow:0_1px_10px_rgba(0,0,0,0.8),0_1px_2px_rgba(0,0,0,0.9)]">
-          {translatedSubtitle}
-        </p>
-      </div>
-    );
-  };
+  const wingKey = wingMeta ? `${wingMeta.floorId}:${wingMeta.orientation}` : '';
+  const wingName = wingMeta
+    ? intl.formatMessage({
+        id: `gallery.wing.${wingKey}.name`,
+        defaultMessage: wingMeta.defaultName,
+      })
+    : '';
 
   return (
     <section
-      ref={targetRef}
       id="galeria"
-      className="relative md:h-[380vh] bg-[#FAF9F6] border-t border-[#1B1813]/10"
+      aria-label={intl.formatMessage({ id: 'gallery.heading', defaultMessage: 'Galería Arquitectónica' })}
+      className="relative w-full min-h-[100dvh] bg-[#FAF9F6] text-[#1B1813] border-t border-[#1B1813]/8 pt-16 pb-6 sm:pt-20 sm:pb-8 flex flex-col justify-center scroll-mt-12"
     >
-      {/* ── VISTA MÓVIL (< 768px): EXPERIENCIA TÁCTIL SWIPEABLE CON IMÁGENES DE GRAN FORMATO ── */}
-      <div className="md:hidden relative w-full bg-[#FAF9F6] pt-[92px] pb-7 px-3 flex flex-col gap-3.5">
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_0%,rgba(140,116,82,0.06)_0%,transparent_60%)] pointer-events-none" />
+      <h2 className="sr-only">
+        {intl.formatMessage({
+          id: 'gallery.heading',
+          defaultMessage: 'Recorrido por Piso y Orientación',
+        })}
+      </h2>
 
-        {/* Cabecera Editorial Móvil */}
-        <div className="relative z-10 flex items-center justify-between gap-2 px-1">
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="font-mono text-[10px] text-[#75603F] tracking-[0.2em] uppercase font-semibold truncate">
-              {intl.formatMessage({ id: 'gallery.kickerLeft' })}
-            </span>
-            <span className="text-[#1B1813]/25 text-xs font-mono" aria-hidden="true">·</span>
-            <span className="font-mono text-[10px] tabular-nums text-[#8C7452] shrink-0">
-              {String(activeSlideIndex + 1).padStart(2, '0')}/{String(currentSlides.length).padStart(2, '0')}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-1.5 shrink-0">
+      <div className="w-full max-w-[1560px] mx-auto px-3 sm:px-6 lg:px-8 flex flex-col gap-3 sm:gap-3.5">
+        {/* ── 1. BARRA FLOTANTE COMPACTA LIQUID GLASS (PISO + NORTE / SUR) ── */}
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          <div
+            role="group"
+            aria-label={intl.formatMessage({
+              id: 'gallery.heading',
+              defaultMessage: 'Recorrido por Piso y Orientación',
+            })}
+            className={`${LIQUID_GLASS_DOCK_SURFACE} rounded-full p-1 flex items-center gap-0.5 overflow-x-auto no-scrollbar max-w-full`}
+          >
             <button
               type="button"
-              onClick={handlePrevSlide}
-              aria-label={intl.formatMessage({ id: 'gallery.prevSlide' })}
-              className="w-9 h-9 rounded-full bg-white/90 border border-[#1B1813]/12 text-[#1B1813] flex items-center justify-center active:scale-95 transition-transform cursor-pointer"
+              aria-pressed={selectedFloor === 'todas'}
+              onClick={() => handleSelectFloor('todas')}
+              className={`min-h-[38px] px-3.5 sm:px-4 rounded-full text-xs whitespace-nowrap shrink-0 flex items-center gap-1.5 transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8C7452] ${
+                selectedFloor === 'todas'
+                  ? LIQUID_GLASS_BTN_ACTIVE_INK
+                  : LIQUID_GLASS_BTN_INACTIVE
+              }`}
             >
-              <ChevronLeft className="w-4 h-4" />
-            </button>
-            <button
-              type="button"
-              onClick={handleNextSlide}
-              aria-label={intl.formatMessage({ id: 'gallery.nextSlide' })}
-              className="w-9 h-9 rounded-full bg-white/90 border border-[#1B1813]/12 text-[#1B1813] flex items-center justify-center active:scale-95 transition-transform cursor-pointer"
-            >
-              <ChevronRight className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-
-        {/* Marco Fotográfico Móvil Amplio (64dvh) */}
-        <div className="relative z-10 w-full h-[64dvh] min-h-[420px] max-h-[640px] rounded-2xl overflow-hidden border border-[#1B1813]/10 shadow-[0_20px_48px_-12px_rgba(27,24,19,0.16)] bg-[#EFEBE0]">
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={activeMobileSlide.id}
-              initial={{ opacity: 0.25 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0.25 }}
-              transition={{ duration: 0.25, ease: 'easeOut' }}
-              className="w-full h-full"
-            >
-              <AppleCircularLoupeImage
-                src={activeMobileSlide.image}
-                alt={intl.formatMessage({
-                  id: `gallery.slide.${activeMobileSlide.id}.title`,
-                  defaultMessage: activeMobileSlide.title,
+              <span>
+                {intl.formatMessage({
+                  id: 'gallery.floor.todas.label',
+                  defaultMessage: 'Todas',
                 })}
-                zoomAlt={intl.formatMessage(
-                  { id: 'gallery.zoomAlt' },
-                  {
-                    title: intl.formatMessage({
-                      id: `gallery.slide.${activeMobileSlide.id}.title`,
-                      defaultMessage: activeMobileSlide.title,
-                    }),
-                  }
-                )}
-                loupeHint={intl.formatMessage({ id: 'gallery.loupeHint' })}
-                priority
-                onSwipeLeft={handleNextSlide}
-                onSwipeRight={handlePrevSlide}
+              </span>
+              <span
+                className={`font-mono text-[10px] tabular-nums ${
+                  selectedFloor === 'todas' ? 'text-[#C9A86A]' : 'text-[#8C7452]'
+                }`}
               >
-                {renderSlideCaption(activeMobileSlide)}
-              </AppleCircularLoupeImage>
-            </motion.div>
-          </AnimatePresence>
+                {allUniqueSlides.length}
+              </span>
+            </button>
+
+            {GALLERY_FLOORS.map((floor) => {
+              const isSelected = selectedFloor === floor.id;
+              return (
+                <button
+                  key={floor.id}
+                  type="button"
+                  aria-pressed={isSelected}
+                  onClick={() => handleSelectFloor(floor.id)}
+                  className={`min-h-[38px] px-3.5 sm:px-4 rounded-full text-xs whitespace-nowrap shrink-0 transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8C7452] ${
+                    isSelected ? LIQUID_GLASS_BTN_ACTIVE_INK : LIQUID_GLASS_BTN_INACTIVE
+                  }`}
+                >
+                  {intl.formatMessage({
+                    id: `gallery.floor.${floor.id}.label`,
+                    defaultMessage: floor.defaultLabel,
+                  })}
+                </button>
+              );
+            })}
+
+            {showOrientationToggle && (
+              <>
+                <span aria-hidden="true" className={LIQUID_GLASS_DIVIDER_V} />
+                <button
+                  type="button"
+                  onClick={() => handleSelectOrientation('norte')}
+                  aria-pressed={selectedOrientation === 'norte'}
+                  className={`min-h-[38px] px-3 sm:px-3.5 rounded-full text-xs whitespace-nowrap shrink-0 flex items-center gap-1.5 transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8C7452] ${
+                    selectedOrientation === 'norte'
+                      ? LIQUID_GLASS_BTN_ACTIVE_BRONZE
+                      : LIQUID_GLASS_BTN_INACTIVE
+                  }`}
+                >
+                  <span>
+                    {intl.formatMessage({ id: 'gallery.orient.norte.label', defaultMessage: 'Norte' })}
+                  </span>
+                  <span
+                    className={`font-mono text-[10px] tabular-nums ${
+                      selectedOrientation === 'norte' ? 'text-white/85' : 'text-[#8C7452]'
+                    }`}
+                  >
+                    {northCount > 0 ? northCount : comingSoonShort}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleSelectOrientation('sur')}
+                  aria-pressed={selectedOrientation === 'sur'}
+                  className={`min-h-[38px] px-3 sm:px-3.5 rounded-full text-xs whitespace-nowrap shrink-0 flex items-center gap-1.5 transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8C7452] ${
+                    selectedOrientation === 'sur'
+                      ? LIQUID_GLASS_BTN_ACTIVE_BRONZE
+                      : LIQUID_GLASS_BTN_INACTIVE
+                  }`}
+                >
+                  <span>
+                    {intl.formatMessage({ id: 'gallery.orient.sur.label', defaultMessage: 'Sur' })}
+                  </span>
+                  <span
+                    className={`font-mono text-[10px] tabular-nums ${
+                      selectedOrientation === 'sur' ? 'text-white/85' : 'text-[#8C7452]'
+                    }`}
+                  >
+                    {southCount > 0 ? southCount : comingSoonShort}
+                  </span>
+                </button>
+              </>
+            )}
+          </div>
         </div>
 
-        {/* Barra de Navegación Arquitectónica Inferior Móvil (Cero Colisión) */}
-        <div className="relative z-10 w-full flex justify-center">
-          {renderDock(true)}
-        </div>
+        {/* ── 2. VISOR PROTAGONISTA DOMINANTE (LA IMAGEN ES EL CENTRO TOTAL) ── */}
+        {activeSlide ? (
+          <>
+            <div className="relative w-full h-[54vh] sm:h-[64vh] lg:h-[70vh] min-h-[320px] max-h-[760px] rounded-2xl overflow-hidden border border-[#1B1813]/10 bg-[#EFEBE0] shadow-[0_24px_60px_-24px_rgba(27,24,19,0.18)]">
+              <AnimatePresence mode="wait">
+                <motion.div
+                  key={activeSlide.id}
+                  initial={{ opacity: 0.25 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0.25 }}
+                  transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                  className="absolute inset-0 w-full h-full"
+                >
+                  <CircularLoupeStage
+                    src={activeSlide.image}
+                    alt={activeTitle}
+                    zoomAlt={intl.formatMessage({ id: 'gallery.zoomAlt' }, { title: activeTitle })}
+                    loupeHint={intl.formatMessage({ id: 'gallery.loupeHint' })}
+                    loupeActiveHint={intl.formatMessage({ id: 'gallery.loupeActiveHint' })}
+                    fit="cover"
+                    priority
+                    onSwipeLeft={handleNextSlide}
+                    onSwipeRight={handlePrevSlide}
+                    onLoupeChange={setIsLoupeActive}
+                  />
+                </motion.div>
+              </AnimatePresence>
+
+              {/* Botón discreto Pantalla Completa */}
+              <button
+                type="button"
+                onClick={() => setIsLightboxOpen(true)}
+                aria-label={intl.formatMessage({ id: 'gallery.fullscreenOpen' })}
+                title={intl.formatMessage({ id: 'gallery.fullscreenOpen' })}
+                className="absolute top-3 right-3 sm:top-4 sm:right-4 z-20 w-10 h-10 rounded-full bg-[#1B1813]/58 hover:bg-[#1B1813] text-[#FAF9F6] backdrop-blur-md flex items-center justify-center transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9A86A]"
+              >
+                <Maximize2 className="w-4 h-4" aria-hidden="true" />
+              </button>
+
+              {/* Flechas laterales Anterior / Siguiente */}
+              {currentSlides.length > 1 && !isLoupeActive && (
+                <>
+                  <button
+                    type="button"
+                    onClick={handlePrevSlide}
+                    aria-label={intl.formatMessage({ id: 'gallery.prevSlide' })}
+                    className="absolute left-3 sm:left-4 top-1/2 -translate-y-1/2 z-20 w-11 h-11 rounded-full bg-[#FAF9F6]/82 hover:bg-[#1B1813] text-[#1B1813] hover:text-[#FAF9F6] backdrop-blur-md border border-white/60 flex items-center justify-center transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8C7452]"
+                  >
+                    <ChevronLeft className="w-5 h-5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleNextSlide}
+                    aria-label={intl.formatMessage({ id: 'gallery.nextSlide' })}
+                    className="absolute right-3 sm:right-4 top-1/2 -translate-y-1/2 z-20 w-11 h-11 rounded-full bg-[#FAF9F6]/82 hover:bg-[#1B1813] text-[#1B1813] hover:text-[#FAF9F6] backdrop-blur-md border border-white/60 flex items-center justify-center transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8C7452]"
+                  >
+                    <ChevronRight className="w-5 h-5" />
+                  </button>
+                </>
+              )}
+
+              {/* Título mínimo y contador sobre degradado sutil */}
+              <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-[#14120E]/70 via-[#14120E]/20 to-transparent px-4 sm:px-6 pt-12 pb-3.5 sm:pb-4 flex items-end justify-between gap-4">
+                <h3 className="font-display text-lg sm:text-2xl text-[#FAF9F6] leading-tight truncate drop-shadow-sm">
+                  {activeTitle}
+                </h3>
+                <span
+                  aria-live="polite"
+                  className="font-mono text-[11px] tabular-nums tracking-widest text-[#FAF9F6]/85 shrink-0"
+                >
+                  {String(safeIndex + 1).padStart(2, '0')} / {String(currentSlides.length).padStart(2, '0')}
+                </span>
+              </div>
+            </div>
+
+            {/* ── 3. DOCK LIQUID GLASS DE MINIATURAS VISIBLES ── */}
+            <div className="flex justify-center">
+              <div
+                className={`${LIQUID_GLASS_DOCK_SURFACE} rounded-2xl p-1.5 sm:p-2 max-w-full overflow-hidden`}
+              >
+                <div
+                  ref={thumbnailStripRef}
+                  className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar snap-x snap-mandatory scroll-smooth"
+                >
+                  {currentSlides.map((slide, idx) => {
+                    const isSelected = idx === safeIndex;
+                    const dockLabel = intl.formatMessage({
+                      id: `gallery.slide.${slide.id}.dock`,
+                      defaultMessage: slide.dockLabel,
+                    });
+                    const slideTitle = intl.formatMessage({
+                      id: `gallery.slide.${slide.id}.title`,
+                      defaultMessage: slide.title,
+                    });
+
+                    return (
+                      <button
+                        key={slide.id}
+                        type="button"
+                        data-thumb-index={idx}
+                        onClick={() => setActiveSlideIndex(idx)}
+                        aria-pressed={isSelected}
+                        aria-label={`${String(idx + 1).padStart(2, '0')} · ${slideTitle}`}
+                        className={`group relative snap-start w-[88px] sm:w-[112px] lg:w-[126px] shrink-0 rounded-xl overflow-hidden transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8C7452] ${
+                          isSelected
+                            ? 'ring-2 ring-[#8C7452] shadow-md scale-[1.02]'
+                            : 'opacity-72 hover:opacity-100'
+                        }`}
+                      >
+                        <div className="relative w-full aspect-[16/10] bg-[#EFEBE0]">
+                          <OptimizedPicture
+                            src={slide.image}
+                            alt={slideTitle}
+                            priority
+                            wrapperClassName="absolute inset-0 w-full h-full"
+                            className="block w-full h-full object-cover object-center transition-transform duration-200 group-hover:scale-[1.04]"
+                          />
+                          <div
+                            aria-hidden="true"
+                            className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#14120E]/75 via-[#14120E]/20 to-transparent px-1.5 pt-4 pb-1"
+                          >
+                            <span className="block text-[10px] font-medium text-[#FAF9F6] truncate text-left leading-tight">
+                              {dockLabel}
+                            </span>
+                          </div>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          </>
+        ) : (
+          /* ── ESTADO SOBRIO "PRÓXIMAMENTE" (MINIMALISTA, SIN BLOQUES DE TEXTO) ── */
+          <div className="relative w-full h-[54vh] sm:h-[64vh] lg:h-[70vh] min-h-[320px] max-h-[760px] rounded-2xl border border-[#1B1813]/10 bg-[#F4F1EA] overflow-hidden flex items-center justify-center p-6 text-center">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 opacity-[0.3]"
+              style={{
+                backgroundImage:
+                  'linear-gradient(to right, rgba(27,24,19,0.06) 1px, transparent 1px), linear-gradient(to bottom, rgba(27,24,19,0.06) 1px, transparent 1px)',
+                backgroundSize: '48px 48px',
+              }}
+            />
+
+            <div className="relative z-10 max-w-md space-y-4">
+              <p className="font-mono text-[11px] tracking-[0.2em] uppercase text-[#75603F]">
+                {intl.formatMessage({ id: 'gallery.comingSoonBadge' })}
+              </p>
+              <h3 className="font-display text-3xl sm:text-4xl text-[#1B1813] leading-tight">
+                {wingName}
+              </h3>
+              {wingMeta?.totalArea && (
+                <p className="font-mono text-xs tabular-nums text-[#5A554A]">
+                  {wingMeta.totalArea}
+                  {wingMeta.terraceArea ? ` · ${wingMeta.terraceArea}` : ''}
+                </p>
+              )}
+              <div className="pt-2 flex flex-wrap items-center justify-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={handleGoToPlans}
+                  className="min-h-[42px] px-4 py-2 rounded-full border border-[#1B1813]/20 bg-[#FAF9F6] hover:bg-[#EFEBE0] text-[#1B1813] text-xs font-medium whitespace-nowrap inline-flex items-center gap-2 transition-colors cursor-pointer"
+                >
+                  <Layers className="w-3.5 h-3.5 text-[#8C7452]" aria-hidden="true" />
+                  <span>{intl.formatMessage({ id: 'gallery.ctaPlans' })}</span>
+                </button>
+                {onOpen3DModal && (
+                  <button
+                    type="button"
+                    onClick={handleOpenUnitIn3D}
+                    onMouseEnter={onPrefetch3D}
+                    className="min-h-[42px] px-4 py-2 rounded-full bg-[#1B1813] hover:bg-[#2F2A22] text-[#FAF9F6] text-xs font-medium whitespace-nowrap inline-flex items-center gap-2 transition-colors cursor-pointer"
+                  >
+                    <Box className="w-3.5 h-3.5 text-[#C9A86A]" aria-hidden="true" />
+                    <span>{intl.formatMessage({ id: 'gallery.cta3D' })}</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
-      {/* ── VISTA TABLET & ESCRITORIO (>= 768px): GALERÍA HORIZONTAL FULL-STAGE DE GRAN ESCALA ── */}
-      <div className="hidden md:flex sticky top-0 h-[100dvh] flex-col justify-between overflow-hidden pt-[62px] lg:pt-[64px]">
-        {/* Resplandor ambiental marfil cálido */}
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_0%,rgba(140,116,82,0.06)_0%,transparent_60%)] pointer-events-none" />
+      {/* ── 4. LIGHTBOX PANTALLA COMPLETA (IMAGEN ÍNTEGRA + LUPA 2× + MINIATURAS) ── */}
+      <AnimatePresence>
+        {isLightboxOpen && activeSlide && (
+          <motion.div
+            role="dialog"
+            aria-modal="true"
+            aria-label={activeTitle}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18 }}
+            className="fixed inset-0 z-[100] bg-[#14120E]/96 backdrop-blur-xl flex flex-col justify-between p-3 sm:p-5"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setIsLightboxOpen(false);
+            }}
+          >
+            <div className="flex items-center justify-between gap-4 pb-2 shrink-0">
+              <div className="flex items-baseline gap-3 min-w-0">
+                <h3 className="font-display text-lg sm:text-2xl text-[#FAF9F6] truncate">
+                  {activeTitle}
+                </h3>
+                <span className="font-mono text-xs tabular-nums text-[#C9A86A] shrink-0">
+                  {String(safeIndex + 1).padStart(2, '0')} / {String(currentSlides.length).padStart(2, '0')}
+                </span>
+              </div>
 
-        {/* Barra Láser de Progreso Superior */}
-        <motion.div
-          style={{ scaleX: scrollYProgress }}
-          className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-[#8C7452] via-[#C9A86A] to-[#8C7452] origin-left z-30"
-        />
-
-        {/* Cabecera Editorial Fina (Siempre debajo del Header fijo, nunca tapada) */}
-        <div className="relative z-20 shrink-0 w-full max-w-[1780px] mx-auto px-5 lg:px-8 pt-2.5 pb-2 flex items-center justify-between gap-4">
-          <div className="flex items-center space-x-2.5 min-w-0">
-            <span className="font-mono text-[10px] text-[#75603F] tracking-[0.24em] uppercase font-semibold truncate">
-              {intl.formatMessage({ id: 'gallery.kickerLeft' })}
-            </span>
-            <span className="text-[#1B1813]/20 text-xs font-mono" aria-hidden="true">·</span>
-            <span className="font-meta text-[10px] text-[#5A554A] tracking-[0.2em] uppercase truncate">
-              {intl.formatMessage({ id: 'gallery.kickerRight' })}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-3 shrink-0">
-            <div className="hidden lg:flex items-center space-x-2 text-[10px] font-mono text-[#5A554A] tracking-widest pointer-events-none">
-              <span>{intl.formatMessage({ id: 'gallery.scrollHint' })}</span>
-              <span className="text-[#8C7452]">→</span>
-            </div>
-
-            <div className="flex items-center gap-1">
               <button
                 type="button"
-                onClick={handlePrevSlide}
-                aria-label={intl.formatMessage({ id: 'gallery.prevSlide' })}
-                className="w-7 h-7 rounded-full bg-white/85 hover:bg-[#1B1813] text-[#1B1813] hover:text-[#FAF9F6] border border-[#1B1813]/12 flex items-center justify-center transition-colors cursor-pointer"
+                onClick={() => setIsLightboxOpen(false)}
+                aria-label={intl.formatMessage({ id: 'gallery.fullscreenClose' })}
+                className="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 text-[#FAF9F6] flex items-center justify-center shrink-0 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9A86A]"
               >
-                <ChevronLeft className="w-3.5 h-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={handleNextSlide}
-                aria-label={intl.formatMessage({ id: 'gallery.nextSlide' })}
-                className="w-7 h-7 rounded-full bg-white/85 hover:bg-[#1B1813] text-[#1B1813] hover:text-[#FAF9F6] border border-[#1B1813]/12 flex items-center justify-center transition-colors cursor-pointer"
-              >
-                <ChevronRight className="w-3.5 h-3.5" />
+                <X className="w-5 h-5" />
               </button>
             </div>
-          </div>
-        </div>
 
-        {/* Escenario Horizontal de Imágenes de Gran Formato (ocupa todo el alto útil entre cabecera y dock) */}
-        <div className="relative z-10 flex-1 min-h-0 w-full flex items-center overflow-hidden">
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={selectedCategory}
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.3, ease: 'easeOut' }}
-              style={{ x, width: `${currentSlides.length * 100}vw` }}
-              className="flex h-full"
-            >
-              {currentSlides.map((slide, index) => {
-                const translatedTitle = intl.formatMessage({
-                  id: `gallery.slide.${slide.id}.title`,
-                  defaultMessage: slide.title,
-                });
+            <div className="relative flex-1 min-h-0 my-2 flex items-center justify-center">
+              <div className="relative w-full h-full max-w-[1680px] mx-auto rounded-xl overflow-hidden">
+                <CircularLoupeStage
+                  src={activeSlide.image}
+                  alt={activeTitle}
+                  zoomAlt={intl.formatMessage({ id: 'gallery.zoomAlt' }, { title: activeTitle })}
+                  loupeHint={intl.formatMessage({ id: 'gallery.loupeHint' })}
+                  loupeActiveHint={intl.formatMessage({ id: 'gallery.loupeActiveHint' })}
+                  fit="contain"
+                  priority
+                  onSwipeLeft={handleNextSlide}
+                  onSwipeRight={handlePrevSlide}
+                />
+              </div>
 
-                return (
-                  <div
-                    key={slide.id}
-                    className="relative w-screen h-full flex items-center justify-center px-3 md:px-5 lg:px-7 py-1"
+              {currentSlides.length > 1 && (
+                <>
+                  <button
+                    type="button"
+                    onClick={handlePrevSlide}
+                    aria-label={intl.formatMessage({ id: 'gallery.prevSlide' })}
+                    className="absolute left-2 sm:left-4 top-1/2 -translate-y-1/2 z-20 w-11 h-11 rounded-full bg-[#1B1813]/85 hover:bg-[#8C7452] text-[#FAF9F6] border border-white/15 flex items-center justify-center transition-colors cursor-pointer"
                   >
-                    <div
-                      className={`relative w-full h-full min-h-0 rounded-2xl lg:rounded-3xl overflow-hidden border border-[#1B1813]/10 shadow-[0_24px_60px_-15px_rgba(27,24,19,0.14)] bg-[#EFEBE0] ${
-                        slide.frameAspect === 'square' ? 'max-w-[1260px]' : 'max-w-[1760px]'
+                    <ChevronLeft className="w-5 h-5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleNextSlide}
+                    aria-label={intl.formatMessage({ id: 'gallery.nextSlide' })}
+                    className="absolute right-2 sm:right-4 top-1/2 -translate-y-1/2 z-20 w-11 h-11 rounded-full bg-[#1B1813]/85 hover:bg-[#8C7452] text-[#FAF9F6] border border-white/15 flex items-center justify-center transition-colors cursor-pointer"
+                  >
+                    <ChevronRight className="w-5 h-5" />
+                  </button>
+                </>
+              )}
+            </div>
+
+            <div className="shrink-0 pt-2 flex justify-center">
+              <div
+                ref={lightboxStripRef}
+                className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 snap-x snap-mandatory max-w-full"
+              >
+                {currentSlides.map((slide, idx) => {
+                  const isSelected = idx === safeIndex;
+                  const dockLabel = intl.formatMessage({
+                    id: `gallery.slide.${slide.id}.dock`,
+                    defaultMessage: slide.dockLabel,
+                  });
+                  return (
+                    <button
+                      key={slide.id}
+                      type="button"
+                      data-thumb-index={idx}
+                      onClick={() => setActiveSlideIndex(idx)}
+                      aria-pressed={isSelected}
+                      className={`snap-start w-[92px] sm:w-[112px] shrink-0 rounded-lg overflow-hidden transition-all cursor-pointer ${
+                        isSelected
+                          ? 'ring-2 ring-[#C9A86A] opacity-100'
+                          : 'opacity-55 hover:opacity-100'
                       }`}
                     >
-                      <AppleCircularLoupeImage
-                        src={slide.image}
-                        alt={translatedTitle}
-                        zoomAlt={intl.formatMessage(
-                          { id: 'gallery.zoomAlt' },
-                          { title: translatedTitle }
-                        )}
-                        loupeHint={intl.formatMessage({ id: 'gallery.loupeHint' })}
-                        priority={index === activeSlideIndex || index === activeSlideIndex + 1}
-                      >
-                        {renderSlideCaption(slide)}
-                      </AppleCircularLoupeImage>
-                    </div>
-                  </div>
-                );
-              })}
-            </motion.div>
-          </AnimatePresence>
-        </div>
-
-        {/* Barra de Navegación Arquitectónica Inferior (Fila independiente · Cero Colisión) */}
-        <div className="relative z-30 shrink-0 w-full flex justify-center px-4 py-2.5 lg:py-3">
-          {renderDock(false)}
-        </div>
-      </div>
+                      <div className="relative w-full aspect-[16/10] bg-black/40">
+                        <OptimizedPicture
+                          src={slide.image}
+                          alt={dockLabel}
+                          priority
+                          wrapperClassName="absolute inset-0 w-full h-full"
+                          className="block w-full h-full object-cover object-center"
+                        />
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </section>
   );
 };

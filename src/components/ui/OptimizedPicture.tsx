@@ -64,7 +64,7 @@ export const OptimizedPicture: React.FC<OptimizedPictureProps> = ({
   priority = false,
   rootMargin = '250px 0px',
   className = '',
-  pictureClassName = 'contents',
+  pictureClassName,
   wrapperClassName = 'relative w-full h-full',
   style,
   imgRef,
@@ -76,20 +76,28 @@ export const OptimizedPicture: React.FC<OptimizedPictureProps> = ({
   onMouseLeave,
 }) => {
   const observerTargetRef = useRef<HTMLDivElement>(null);
+  const imgNodeRef = useRef<HTMLImageElement | null>(null);
   const [isInView, setIsInView] = useState<boolean>(
     () => priority || typeof IntersectionObserver === 'undefined'
   );
-  const [isLoaded, setIsLoaded] = useState<boolean>(false);
+  const [isLoaded, setIsLoaded] = useState<boolean>(() => priority);
   const [useFallbackOnly, setUseFallbackOnly] = useState<boolean>(false);
   const [hasFailed, setHasFailed] = useState<boolean>(false);
 
   const sources = getModernImageSources(src);
+  const resolvedPictureClassName =
+    pictureClassName ?? (disableWrapper ? 'contents' : 'block w-full h-full');
 
   useEffect(() => {
-    setIsLoaded(false);
     setUseFallbackOnly(false);
     setHasFailed(false);
-  }, [src]);
+    const node = imgNodeRef.current;
+    if (priority || (node && node.complete && node.naturalWidth > 0)) {
+      setIsLoaded(true);
+    } else {
+      setIsLoaded(false);
+    }
+  }, [src, priority]);
 
   useEffect(() => {
     if (priority) {
@@ -132,6 +140,7 @@ export const OptimizedPicture: React.FC<OptimizedPictureProps> = ({
   }, [priority, rootMargin, isInView]);
 
   const assignImgRef = (node: HTMLImageElement | null) => {
+    imgNodeRef.current = node;
     if (node && node.complete && node.naturalWidth > 0) {
       setIsLoaded(true);
     }
@@ -170,7 +179,10 @@ export const OptimizedPicture: React.FC<OptimizedPictureProps> = ({
       <span className="font-display text-sm text-[#1B1813]/80 mt-1.5 max-w-xs">{alt}</span>
     </div>
   ) : (
-    <picture className={pictureClassName}>
+    <picture
+      key={`${src}:${useFallbackOnly ? 'fallback' : 'modern'}`}
+      className={resolvedPictureClassName}
+    >
       {sources.hasModernVariants && !useFallbackOnly && (
         <source type="image/webp" srcSet={sources.webp} />
       )}
@@ -189,7 +201,7 @@ export const OptimizedPicture: React.FC<OptimizedPictureProps> = ({
         onMouseEnter={onMouseEnter}
         onMouseLeave={onMouseLeave}
         style={style}
-        className={`${className} transition-opacity duration-400 ${
+        className={`${className} transition-opacity duration-300 ${
           isLoaded || priority || disableWrapper ? 'opacity-100' : 'opacity-0'
         }`}
       />

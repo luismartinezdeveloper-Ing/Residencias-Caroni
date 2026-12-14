@@ -43,7 +43,7 @@ export const Maps3DTourAndHotspotCard: React.FC<Maps3DTourAndHotspotCardProps> =
 
   return (
     <div
-      className={`absolute z-30 pointer-events-auto left-3 right-[64px] bottom-[112px] sm:left-auto sm:bottom-auto sm:top-[70px] sm:right-[76px] sm:w-[320px] rounded-2xl sm:rounded-3xl p-4 ${LIQUID_GLASS_DOCK_SURFACE}`}
+      className={`absolute z-30 pointer-events-auto left-3 right-[68px] bottom-[calc(env(safe-area-inset-bottom)+7.5rem)] max-h-[45dvh] overflow-y-auto sm:max-h-none sm:left-auto sm:bottom-auto sm:top-[70px] sm:right-[76px] sm:w-[320px] rounded-2xl sm:rounded-3xl p-4 ${LIQUID_GLASS_DOCK_SURFACE}`}
     >
       {activeTourStop ? (
         <>

@@ -1,7 +1,7 @@
 import http from 'http';
 import WebSocket, { WebSocketServer } from 'ws';
 import { Modality, LiveServerMessage } from '@google/genai';
-import { getAIClient } from '../services/aiClient';
+import { getV1BetaAIClient } from '../services/aiClient';
 import { AI_MODELS, AI_VOICES, AI_PROMPTS } from '../../src/config/aiConfig';
 
 const MAX_CONCURRENT_VOICE_PER_IP = 2;
@@ -82,7 +82,7 @@ export function setupLiveVoiceWebSocket(server: http.Server) {
         const msg = JSON.parse(data.toString());
 
         if (msg.type === 'setup') {
-          const ai = getAIClient();
+          const ai = getV1BetaAIClient();
           if (!ai) {
             clientWs.send(
               JSON.stringify({
@@ -116,14 +116,15 @@ export function setupLiveVoiceWebSocket(server: http.Server) {
                   if (!isConnected || clientWs.readyState !== WebSocket.OPEN) return;
 
                   // 1. Audio data chunks from model (24kHz PCM)
-                  const audioPart = message.serverContent?.modelTurn?.parts?.[0]?.inlineData?.data;
-                  if (audioPart) {
-                    clientWs.send(
-                      JSON.stringify({
-                        type: 'audio',
-                        audio: audioPart,
-                      })
-                    );
+                  for (const part of message.serverContent?.modelTurn?.parts ?? []) {
+                    if (part.inlineData?.data) {
+                      clientWs.send(
+                        JSON.stringify({
+                          type: 'audio',
+                          audio: part.inlineData.data,
+                        })
+                      );
+                    }
                   }
 
                   // 2. Transcriptions

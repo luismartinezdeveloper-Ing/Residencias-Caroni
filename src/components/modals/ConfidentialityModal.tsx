@@ -54,7 +54,7 @@ export const ConfidentialityModal: React.FC = () => {
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.96, y: 12 }}
           transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-          className="relative w-full max-w-lg bg-[#FAF8F5] border border-[#C9C4B5] rounded-3xl shadow-[0_24px_80px_rgba(27,24,19,0.35)] p-5 sm:p-8 max-h-[92vh] overflow-y-auto"
+          className="relative w-full max-w-lg bg-[#FAF8F5] border border-[#C9C4B5] rounded-2xl sm:rounded-3xl shadow-[0_24px_80px_rgba(27,24,19,0.35)] p-5 sm:p-8 max-h-[92dvh] overflow-y-auto overscroll-contain"
         >
           {/* Subtle Golden Hairline Top */}
           <div className="absolute top-0 left-1/4 right-1/4 h-[2px] bg-gradient-to-r from-transparent via-[#8C7452] to-transparent" />
@@ -63,7 +63,7 @@ export const ConfidentialityModal: React.FC = () => {
           <button
             type="button"
             onClick={closeAuthModal}
-            className="absolute top-4 right-4 p-2 rounded-full text-[#8C8678] hover:text-[#1B1813] hover:bg-[#1B1813]/5 transition-colors cursor-pointer"
+            className="absolute top-3.5 right-3.5 w-10 h-10 flex items-center justify-center rounded-full text-[#8C8678] hover:text-[#1B1813] hover:bg-[#1B1813]/5 transition-colors cursor-pointer"
             aria-label="Cerrar"
             title="Cerrar"
           >
@@ -71,15 +71,15 @@ export const ConfidentialityModal: React.FC = () => {
           </button>
 
           {/* Header */}
-          <div className="flex items-center space-x-3 mb-6 border-b border-[#C9C4B5] pb-4 pr-8">
+          <div className="flex items-center space-x-3 mb-6 border-b border-[#C9C4B5] pb-4 pr-10">
             <div className="w-9 h-9 rounded-full bg-[#1B1813] text-[#EFEBE0] flex items-center justify-center shrink-0">
               <Building className="w-4 h-4 text-[#8C7452]" />
             </div>
-            <div>
+            <div className="min-w-0">
               <span className="font-meta text-[10px] tracking-widest text-[#8C7452] uppercase block">
                 Atención Privada
               </span>
-              <h2 id={titleId} className="font-serif text-xl sm:text-2xl text-[#1B1813] font-normal">
+              <h2 id={titleId} className="font-serif text-xl sm:text-2xl text-[#1B1813] font-normal leading-snug">
                 Solicitud de Información & Cita Privada
               </h2>
             </div>
@@ -111,7 +111,7 @@ export const ConfidentialityModal: React.FC = () => {
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="Ej. Familia Rodríguez / Dr. Carlos Mendoza"
-                    className="w-full bg-[#FFFFFF] border border-[#C9C4B5] px-3.5 py-2.5 text-xs text-[#1B1813] focus:outline-hidden focus:border-[#8C7452] transition-colors rounded-xl"
+                    className="w-full min-h-[44px] bg-[#FFFFFF] border border-[#C9C4B5] px-3.5 py-2.5 text-base sm:text-xs text-[#1B1813] focus:outline-hidden focus:border-[#8C7452] transition-colors rounded-xl"
                   />
                 </div>
 
@@ -124,7 +124,7 @@ export const ConfidentialityModal: React.FC = () => {
                     value={org}
                     onChange={(e) => setOrg(e.target.value)}
                     placeholder="Ej. Inversiones Altamira C.A."
-                    className="w-full bg-[#FFFFFF] border border-[#C9C4B5] px-3.5 py-2.5 text-xs text-[#1B1813] focus:outline-hidden focus:border-[#8C7452] transition-colors rounded-xl"
+                    className="w-full min-h-[44px] bg-[#FFFFFF] border border-[#C9C4B5] px-3.5 py-2.5 text-base sm:text-xs text-[#1B1813] focus:outline-hidden focus:border-[#8C7452] transition-colors rounded-xl"
                   />
                 </div>
 
@@ -142,7 +142,7 @@ export const ConfidentialityModal: React.FC = () => {
                     value={code}
                     onChange={(e) => setCode(e.target.value)}
                     placeholder="Ingrese su código de invitación"
-                    className="w-full bg-[#FFFFFF] border border-[#C9C4B5] px-3.5 py-2.5 text-xs font-mono tracking-wider text-[#1B1813] uppercase focus:outline-hidden focus:border-[#8C7452] transition-colors rounded-xl"
+                    className="w-full min-h-[44px] bg-[#FFFFFF] border border-[#C9C4B5] px-3.5 py-2.5 text-base sm:text-xs font-mono tracking-wider text-[#1B1813] uppercase focus:outline-hidden focus:border-[#8C7452] transition-colors rounded-xl"
                   />
                 </div>
 
@@ -155,7 +155,7 @@ export const ConfidentialityModal: React.FC = () => {
                 <div className="pt-2 flex flex-col sm:flex-row gap-2.5">
                   <button
                     type="submit"
-                    className="btn-apple btn-apple-ink flex-1 py-2.5 px-4 font-meta text-[11px] uppercase tracking-widest"
+                    className="btn-apple btn-apple-ink flex-1 min-h-[46px] py-3 px-4 font-meta text-[11px] uppercase tracking-widest"
                   >
                     <span>Ver Información y Precios Privados</span>
                     <span>→</span>
@@ -163,9 +163,9 @@ export const ConfidentialityModal: React.FC = () => {
                 </div>
               </form>
 
-              <div className="mt-6 pt-4 border-t border-[#C9C4B5]/60 flex items-center justify-between text-[10.5px] font-meta text-[#8C8678]">
+              <div className="mt-6 pt-4 border-t border-[#C9C4B5]/60 flex flex-wrap items-center justify-between gap-2 text-[10.5px] font-meta text-[#8C8678]">
                 <span className="flex items-center space-x-1.5">
-                  <FileText className="w-3.5 h-3.5 text-[#8C7452]" />
+                  <FileText className="w-3.5 h-3.5 text-[#8C7452] shrink-0" />
                   <span>Confidencialidad y Atención Personalizada</span>
                 </span>
                 <span>Altamira · Caracas</span>

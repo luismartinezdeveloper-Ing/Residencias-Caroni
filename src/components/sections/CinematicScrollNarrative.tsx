@@ -3,6 +3,7 @@ import { useIntl } from 'react-intl';
 import { getMediaAssetUrl } from '../../config/mediaConfig';
 import { trackConversionEvent } from '../../services/analyticsService';
 import {
+  Box,
   Play,
   Pause,
   Volume2,
@@ -46,6 +47,8 @@ interface CinematicScrollNarrativeProps {
 }
 
 export const CinematicScrollNarrative: React.FC<CinematicScrollNarrativeProps> = ({
+  onOpen3DModal,
+  onPrefetch3D,
   onVideoEnded,
   onVideoPlay,
 }) => {
@@ -134,10 +137,13 @@ export const CinematicScrollNarrative: React.FC<CinematicScrollNarrativeProps> =
       });
     };
 
+    let stallRetryTimer: number | null = null;
     const handleStallOrError = () => {
       if (!vid || userPausedRef.current || !isHeroInViewRef.current) return;
       if (vid.paused && !vid.ended) {
-        setTimeout(() => {
+        if (stallRetryTimer !== null) window.clearTimeout(stallRetryTimer);
+        stallRetryTimer = window.setTimeout(() => {
+          stallRetryTimer = null;
           vid.play().then(() => setIsPlaying(true)).catch(() => {});
         }, 350);
       }
@@ -164,12 +170,25 @@ export const CinematicScrollNarrative: React.FC<CinematicScrollNarrativeProps> =
     window.addEventListener('scroll', handleFirstInteraction, { once: true, passive: true });
 
     return () => {
+      if (stallRetryTimer !== null) window.clearTimeout(stallRetryTimer);
       vid.removeEventListener('canplay', attemptPlay);
       vid.removeEventListener('stalled', handleStallOrError);
       window.removeEventListener('touchstart', handleFirstInteraction);
       window.removeEventListener('scroll', handleFirstInteraction);
     };
   }, [activeVideoSrc, prefersReducedMotion]);
+
+  // Liberar AudioContext ambiental al desmontar para evitar fugas de osciladores/audio
+  useEffect(() => {
+    return () => {
+      const ctx = audioCtxRef.current;
+      if (ctx && ctx.state !== 'closed') {
+        void ctx.close().catch(() => {});
+      }
+      audioCtxRef.current = null;
+      gainNodeRef.current = null;
+    };
+  }, []);
 
   // Audio Toggle: activa el audio nativo del video o la atmósfera ambiental
   const toggleAudio = () => {
@@ -307,13 +326,13 @@ export const CinematicScrollNarrative: React.FC<CinematicScrollNarrativeProps> =
         <div className="absolute inset-x-0 bottom-0 h-20 sm:h-24 bg-gradient-to-t from-[#070706] to-transparent pointer-events-none" />
 
         {/* Controles Flotantes Discretos de Cine (Esquina Superior Derecha) */}
-        <div className="absolute top-4 sm:top-6 right-4 sm:right-6 z-30 flex items-center space-x-2 pointer-events-auto">
+        <div className="absolute top-3 right-3 sm:top-5 sm:right-6 z-30 flex items-center space-x-2 pointer-events-auto">
 
           {/* Audio Toggle */}
           <button
             type="button"
             onClick={toggleAudio}
-            className={`h-10 sm:h-9 flex items-center justify-center space-x-1.5 px-3.5 rounded-full border backdrop-blur-md text-[10px] font-mono tracking-wider uppercase transition-all cursor-pointer shadow-lg ${
+            className={`min-h-[40px] min-w-[40px] sm:min-h-[38px] sm:min-w-0 flex items-center justify-center space-x-1.5 px-3 sm:px-3.5 rounded-full border backdrop-blur-md text-[10px] font-mono tracking-wider uppercase transition-all cursor-pointer shadow-lg ${
               isAudioActive
                 ? 'bg-[#C9A86A] text-[#070706] border-[#C9A86A] font-bold shadow-[#C9A86A]/20'
                 : 'bg-black/60 text-white/90 border-white/20 hover:text-white hover:bg-black/80 hover:border-white/40'
@@ -352,6 +371,23 @@ export const CinematicScrollNarrative: React.FC<CinematicScrollNarrativeProps> =
           </button>
         </div>
       </div>
+
+      {/* Zona blanca institucional bajo el video en móvil con acceso directo a Maqueta 3D */}
+      {onOpen3DModal && (
+        <div className="md:hidden w-full bg-[#FAF9F6] px-4 pt-4 pb-2 flex justify-center">
+          <button
+            type="button"
+            onClick={onOpen3DModal}
+            onTouchStart={onPrefetch3D}
+            onFocus={onPrefetch3D}
+            aria-label={intl.formatMessage({ id: 'header.nav.model3d.title' })}
+            className="min-h-[44px] w-full max-w-[300px] sm:w-auto px-6 rounded-full bg-[#1B1813] hover:bg-[#2A241C] text-[#FAF9F6] border border-[#8C7452]/45 font-meta text-[10px] tracking-[0.16em] uppercase font-semibold inline-flex items-center justify-center gap-2 shadow-[0_6px_18px_rgba(27,24,19,0.14)] active:scale-95 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8C7452]"
+          >
+            <Box className="w-3.5 h-3.5 text-[#C9A86A] shrink-0" aria-hidden="true" />
+            <span>{intl.formatMessage({ id: 'elevation.open3dAssembled' })}</span>
+          </button>
+        </div>
+      )}
     </section>
   );
 };

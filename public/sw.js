@@ -1,5 +1,5 @@
 /* Residencias Caroní - Service Worker for Offline Consultation */
-const CACHE_NAME = 'caroni-pwa-v19';
+const CACHE_NAME = 'caroni-pwa-v24';
 const PRECACHE_ASSETS = [
   '/',
   '/index.html',
@@ -159,9 +159,14 @@ self.addEventListener('fetch', (event) => {
   // 6. Static Assets (Scripts, Styles, Images, SVGs, Media): Stale-While-Revalidate
   event.respondWith(
     caches.match(request).then((cachedResponse) => {
+      const cachedType = (cachedResponse?.headers?.get('content-type') || '').toLowerCase();
+      const validCachedResponse =
+        cachedResponse && !cachedType.includes('text/html') ? cachedResponse : undefined;
+
       const fetchPromise = fetch(request)
         .then((networkResponse) => {
-          if (networkResponse && networkResponse.status === 200) {
+          const contentType = (networkResponse?.headers?.get('content-type') || '').toLowerCase();
+          if (networkResponse && networkResponse.status === 200 && !contentType.includes('text/html')) {
             const copy = networkResponse.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
           }
@@ -169,10 +174,10 @@ self.addEventListener('fetch', (event) => {
         })
         .catch(() => {
           // Network failed, return cached response if available or valid 503 Response
-          return cachedResponse || new Response('Offline resource unavailable', { status: 503 });
+          return validCachedResponse || new Response('Offline resource unavailable', { status: 503 });
         });
 
-      return cachedResponse || fetchPromise;
+      return validCachedResponse || fetchPromise;
     })
   );
 });

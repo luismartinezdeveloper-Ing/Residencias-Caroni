@@ -366,6 +366,8 @@ export const GoogleMaps3DSiteView: React.FC<GoogleMaps3DSiteViewProps> = ({
   const cameraSaveTimerRef = useRef<number | null>(null);
   const savedFeedbackTimerRef = useRef<number | null>(null);
   const tourAdvanceTimerRef = useRef<number | null>(null);
+  const copiedCalibTimerRef = useRef<number | null>(null);
+  const orbitOverlayRef = useRef<HTMLDivElement | null>(null);
   const orbitDragStateRef = useRef<{
     active: boolean;
     pointerId: number | null;
@@ -1149,9 +1151,21 @@ export const GoogleMaps3DSiteView: React.FC<GoogleMaps3DSiteViewProps> = ({
       2
     );
     if (navigator.clipboard?.writeText) {
-      void navigator.clipboard.writeText(summary);
-      setCopiedCalib(true);
-      window.setTimeout(() => setCopiedCalib(false), 2000);
+      navigator.clipboard
+        .writeText(summary)
+        .then(() => {
+          setCopiedCalib(true);
+          if (copiedCalibTimerRef.current !== null) {
+            window.clearTimeout(copiedCalibTimerRef.current);
+          }
+          copiedCalibTimerRef.current = window.setTimeout(() => {
+            copiedCalibTimerRef.current = null;
+            setCopiedCalib(false);
+          }, 2000);
+        })
+        .catch(() => {
+          // Clipboard permission may be restricted inside sandboxed iframes
+        });
     }
   }, [
     modelPosition.lat,
@@ -1294,7 +1308,11 @@ export const GoogleMaps3DSiteView: React.FC<GoogleMaps3DSiteViewProps> = ({
       setIsOrbiting(false);
       mapRef.stopCameraAnimation();
 
-      e.currentTarget.setPointerCapture(e.pointerId);
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        // Ignore pointer capture errors on synthetic or canceled pointers
+      }
       const startHeading =
         typeof el.heading === 'number' ? normalizeDeg360(el.heading) : liveCamera.heading;
       const startTilt =
@@ -1351,8 +1369,12 @@ export const GoogleMaps3DSiteView: React.FC<GoogleMaps3DSiteViewProps> = ({
     (e: React.PointerEvent<HTMLDivElement>) => {
       const drag = orbitDragStateRef.current;
       if (!drag.active || drag.pointerId !== e.pointerId) return;
-      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-        e.currentTarget.releasePointerCapture(e.pointerId);
+      try {
+        if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+          e.currentTarget.releasePointerCapture(e.pointerId);
+        }
+      } catch {
+        // Ignore releasePointerCapture errors when pointer is already released
       }
       orbitDragStateRef.current.active = false;
       orbitDragStateRef.current.pointerId = null;
@@ -1363,7 +1385,7 @@ export const GoogleMaps3DSiteView: React.FC<GoogleMaps3DSiteViewProps> = ({
   );
 
   const handleOrbitWheel = useCallback(
-    (e: React.WheelEvent<HTMLDivElement>) => {
+    (e: WheelEvent) => {
       if (interactionMode !== 'orbit' || isPickMode) return;
       const mapRef = map3dRef.current;
       const el = mapRef?.map3d;
@@ -1401,6 +1423,38 @@ export const GoogleMaps3DSiteView: React.FC<GoogleMaps3DSiteViewProps> = ({
       handleCameraChanged,
     ]
   );
+
+  useEffect(() => {
+    const overlayEl = orbitOverlayRef.current;
+    if (!overlayEl || !isBackdropHidden || interactionMode !== 'orbit' || isPickMode || mapLoadError) {
+      return;
+    }
+    const onNativeWheel = (event: WheelEvent) => {
+      if (showGestureHint) dismissGestureHint();
+      handleOrbitWheel(event);
+    };
+    overlayEl.addEventListener('wheel', onNativeWheel, { passive: false });
+    return () => {
+      overlayEl.removeEventListener('wheel', onNativeWheel);
+    };
+  }, [
+    isBackdropHidden,
+    interactionMode,
+    isPickMode,
+    mapLoadError,
+    showGestureHint,
+    dismissGestureHint,
+    handleOrbitWheel,
+  ]);
+
+  useEffect(() => {
+    return () => {
+      if (copiedCalibTimerRef.current !== null) {
+        window.clearTimeout(copiedCalibTimerRef.current);
+        copiedCalibTimerRef.current = null;
+      }
+    };
+  }, []);
 
   const hotspotGeoPositions = useMemo(() => {
     const rad = (modelOrientation.heading * Math.PI) / 180;
@@ -1919,6 +1973,7 @@ export const GoogleMaps3DSiteView: React.FC<GoogleMaps3DSiteViewProps> = ({
       {/* Capa Interactiva de Órbita 3D Directa (activa en cuanto el terreno es visible; arrastrar o hacer zoom completa la obra al instante) */}
       {isBackdropHidden && interactionMode === 'orbit' && !isPickMode && !mapLoadError && (
         <div
+          ref={orbitOverlayRef}
           role="application"
           aria-label={
             isEn
@@ -1932,10 +1987,6 @@ export const GoogleMaps3DSiteView: React.FC<GoogleMaps3DSiteViewProps> = ({
           onPointerMove={handleOrbitPointerMove}
           onPointerUp={handleOrbitPointerUp}
           onPointerCancel={handleOrbitPointerUp}
-          onWheel={(e) => {
-            if (showGestureHint) dismissGestureHint();
-            handleOrbitWheel(e);
-          }}
           className={`absolute inset-0 z-10 touch-none select-none ${
             isDraggingOrbit ? 'cursor-grabbing' : 'cursor-grab'
           }`}
@@ -1970,7 +2021,7 @@ export const GoogleMaps3DSiteView: React.FC<GoogleMaps3DSiteViewProps> = ({
 
       {/* Banner guía de anclaje */}
       {isPickMode && (
-        <div className="absolute top-[98px] sm:top-[68px] left-1/2 -translate-x-1/2 z-40 pointer-events-auto bg-[#C9A86A] text-[#0A0908] px-4 py-2 rounded-full shadow-xl flex items-center gap-2.5 font-meta text-[10px] font-bold tracking-[0.12em]">
+        <div className="absolute top-[calc(env(safe-area-inset-top)+4.25rem)] sm:top-[68px] left-1/2 -translate-x-1/2 z-40 pointer-events-auto max-w-[calc(100vw-1.5rem)] bg-[#C9A86A] text-[#0A0908] px-4 py-2 rounded-full shadow-xl flex items-center gap-2.5 font-meta text-[10px] font-bold tracking-[0.12em]">
           <Crosshair className="w-3.5 h-3.5" />
           <span className="whitespace-nowrap">
             {isEn
@@ -2034,8 +2085,8 @@ export const GoogleMaps3DSiteView: React.FC<GoogleMaps3DSiteViewProps> = ({
         }`}
         aria-hidden={!isBackdropHidden}
       >
-        <div className="absolute top-[102px] left-4 sm:top-[70px] sm:left-6 z-30 pointer-events-none max-w-[calc(100%-88px)] sm:max-w-md [text-shadow:0_1px_14px_rgba(0,0,0,0.65)]">
-          <h3 className="font-display text-2xl sm:text-[2rem] leading-[1.05] text-[#FAF8F5]">
+        <div className="absolute top-[calc(env(safe-area-inset-top)+4.25rem)] left-4 sm:top-[70px] sm:left-6 z-30 pointer-events-none max-w-[calc(100%-84px)] sm:max-w-md [text-shadow:0_1px_14px_rgba(0,0,0,0.65)]">
+          <h3 className="font-display text-xl min-[390px]:text-2xl sm:text-[2rem] leading-[1.05] text-[#FAF8F5]">
             Residencias Caroní
           </h3>
           <p className="mt-1 text-[13px] sm:text-sm text-[#EFEBE0]">

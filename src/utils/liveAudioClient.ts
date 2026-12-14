@@ -15,6 +15,7 @@ export class LiveAudioClient {
   private inputAudioCtx: AudioContext | null = null;
   private outputAudioCtx: AudioContext | null = null;
   private mediaStream: MediaStream | null = null;
+  private micSourceNode: MediaStreamAudioSourceNode | null = null;
   private audioWorkletNode: AudioWorkletNode | null = null;
   private scriptProcessorNode: ScriptProcessorNode | null = null;
   private userAnalyser: AnalyserNode | null = null;
@@ -25,6 +26,7 @@ export class LiveAudioClient {
   private isRunning: boolean = false;
   private callbacks: LiveAudioCallbacks = {};
   private animationFrameId: number | null = null;
+  private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private reconnectAttempts: number = 0;
   private lastUnitContext: string = '';
   private lastVoiceName: string = 'Aoede';
@@ -117,6 +119,23 @@ export class LiveAudioClient {
   }
 
   private openWebSocketConnection(unitContext: string, voiceName: string) {
+    if (this.reconnectTimer !== null) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
+    if (this.ws) {
+      this.ws.onopen = null;
+      this.ws.onmessage = null;
+      this.ws.onerror = null;
+      this.ws.onclose = null;
+      try {
+        this.ws.close();
+      } catch {
+        // ignore close errors on stale socket
+      }
+      this.ws = null;
+    }
+
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     const wsUrl = `${protocol}//${window.location.host}/api/live`;
     this.ws = new WebSocket(wsUrl);
@@ -163,26 +182,19 @@ export class LiveAudioClient {
     };
 
     this.ws.onerror = () => {
-      if (this.isRunning && this.reconnectAttempts < 2) {
-        this.reconnectAttempts++;
-        setTimeout(() => {
-          if (this.isRunning) {
-            this.openWebSocketConnection(this.lastUnitContext, this.lastVoiceName);
-          }
-        }, 600 * this.reconnectAttempts);
-      } else {
-        this.callbacks.onStatusChange?.('disconnected');
-      }
+      // Browser always fires onclose right after onerror; reconnect is handled once in onclose.
     };
 
     this.ws.onclose = () => {
       if (this.isRunning && this.reconnectAttempts < 2) {
         this.reconnectAttempts++;
-        setTimeout(() => {
+        const delay = 600 * this.reconnectAttempts;
+        this.reconnectTimer = setTimeout(() => {
+          this.reconnectTimer = null;
           if (this.isRunning) {
             this.openWebSocketConnection(this.lastUnitContext, this.lastVoiceName);
           }
-        }, 600 * this.reconnectAttempts);
+        }, delay);
       } else if (this.isRunning) {
         this.callbacks.onStatusChange?.('disconnected');
       }
@@ -192,7 +204,24 @@ export class LiveAudioClient {
   private async startMicRecording() {
     if (!this.inputAudioCtx || !this.mediaStream || !this.ws) return;
 
+    // Avoid duplicating audio capture graph across WebSocket reconnects
+    if (this.audioWorkletNode) {
+      this.audioWorkletNode.port.onmessage = null;
+      this.audioWorkletNode.disconnect();
+      this.audioWorkletNode = null;
+    }
+    if (this.scriptProcessorNode) {
+      this.scriptProcessorNode.onaudioprocess = null;
+      this.scriptProcessorNode.disconnect();
+      this.scriptProcessorNode = null;
+    }
+    if (this.micSourceNode) {
+      this.micSourceNode.disconnect();
+      this.micSourceNode = null;
+    }
+
     const source = this.inputAudioCtx.createMediaStreamSource(this.mediaStream);
+    this.micSourceNode = source;
     this.userAnalyser = this.inputAudioCtx.createAnalyser();
     this.userAnalyser.fftSize = 64;
 
@@ -379,6 +408,10 @@ export class LiveAudioClient {
   }
 
   private startAudioVisualizerLoop() {
+    if (this.animationFrameId !== null) {
+      cancelAnimationFrame(this.animationFrameId);
+      this.animationFrameId = null;
+    }
     const userBuf = new Uint8Array(32);
     const aiBuf = new Uint8Array(32);
 
@@ -428,6 +461,11 @@ export class LiveAudioClient {
   public disconnect() {
     this.isRunning = false;
 
+    if (this.reconnectTimer !== null) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
+
     if (this.animationFrameId !== null) {
       cancelAnimationFrame(this.animationFrameId);
       this.animationFrameId = null;
@@ -436,6 +474,7 @@ export class LiveAudioClient {
     this.stopAllPlayback();
 
     if (this.audioWorkletNode) {
+      this.audioWorkletNode.port.onmessage = null;
       this.audioWorkletNode.disconnect();
       this.audioWorkletNode = null;
     }
@@ -444,6 +483,11 @@ export class LiveAudioClient {
       this.scriptProcessorNode.onaudioprocess = null;
       this.scriptProcessorNode.disconnect();
       this.scriptProcessorNode = null;
+    }
+
+    if (this.micSourceNode) {
+      this.micSourceNode.disconnect();
+      this.micSourceNode = null;
     }
 
     if (this.mediaStream) {

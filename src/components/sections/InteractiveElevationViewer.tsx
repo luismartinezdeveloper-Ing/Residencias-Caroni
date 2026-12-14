@@ -317,20 +317,20 @@ const PlateCanvasWithLoupe: React.FC<PlateCanvasWithLoupeProps> = ({
           animate={{ opacity: 1, scale: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.28, ease: 'easeOut' }}
-          className="relative w-full h-full"
+          className="absolute inset-0 w-full h-full"
         >
           {isSectionNearViewport ? (
             <OptimizedPicture
               src={src}
               alt={alt}
               priority
-              wrapperClassName="relative w-full h-full"
-              className="absolute inset-0 w-full h-full object-cover object-center contrast-[1.02] saturate-[1.03]"
+              wrapperClassName="absolute inset-0 w-full h-full"
+              className="block w-full h-full object-cover object-center contrast-[1.02] saturate-[1.03]"
             />
           ) : (
             <div
               aria-hidden="true"
-              className="w-full h-full bg-gradient-to-br from-[#EFEBE0] via-[#E5DFD0] to-[#EFEBE0] animate-pulse"
+              className="absolute inset-0 w-full h-full bg-gradient-to-br from-[#EFEBE0] via-[#E5DFD0] to-[#EFEBE0] animate-pulse"
             />
           )}
         </motion.div>
@@ -533,13 +533,13 @@ export const InteractiveElevationViewer: React.FC<InteractiveElevationViewerProp
       tabIndex={0}
       onKeyDown={handleSectionKeyDown}
       aria-label={intl.formatMessage({ id: 'elevation.title' })}
-      className="relative w-full min-h-[100dvh] bg-[#FAF9F6] border-t border-[#1B1813]/10 flex flex-col justify-between px-3 sm:px-6 lg:px-8 pt-[92px] md:pt-[80px] pb-6 sm:pb-8 gap-4 sm:gap-5 select-none scroll-mt-16 focus-visible:outline-none"
+      className="relative w-full min-h-[100dvh] bg-[#FAF9F6] border-t border-[#1B1813]/10 flex flex-col justify-between px-3 sm:px-6 lg:px-8 pt-[108px] md:pt-[76px] pb-6 sm:pb-8 gap-4 sm:gap-5 select-none scroll-mt-24 md:scroll-mt-16 focus-visible:outline-none"
     >
       {/* Resplandor ambiental marfil cálido */}
       <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_18%,rgba(140,116,82,0.06)_0%,transparent_65%)] pointer-events-none" />
 
       {/* ── ENCABEZADO EDITORIAL SUPERIOR ── */}
-      <div className="relative z-20 shrink-0 w-full max-w-[1720px] mx-auto flex flex-wrap items-center justify-between gap-3">
+      <div className="relative z-20 shrink-0 w-full max-w-[1720px] mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
         <div className="flex items-center space-x-2.5 min-w-0">
           <span className="font-mono text-[10px] text-[#75603F] tracking-[0.24em] uppercase font-semibold truncate">
             {intl.formatMessage({ id: 'elevation.title' })}
@@ -558,7 +558,7 @@ export const InteractiveElevationViewer: React.FC<InteractiveElevationViewerProp
             onClick={() => onOpen3DModal(activeCategory === 'explotado' ? 'exploded' : 'assembled')}
             onMouseEnter={onPrefetch3D}
             onFocus={onPrefetch3D}
-            className="h-9 sm:h-10 px-4 rounded-full bg-[#1B1813] hover:bg-[#2A241C] text-[#FAF9F6] font-meta text-[10px] tracking-[0.15em] uppercase font-semibold inline-flex items-center gap-2 whitespace-nowrap transition-all cursor-pointer shadow-[0_6px_18px_rgba(27,24,19,0.16)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8C7452] shrink-0"
+            className="min-h-[42px] sm:min-h-[40px] w-full sm:w-auto justify-center px-4.5 rounded-full bg-[#1B1813] hover:bg-[#2A241C] text-[#FAF9F6] font-meta text-[10px] tracking-[0.15em] uppercase font-semibold inline-flex items-center gap-2 whitespace-nowrap transition-all active:scale-95 cursor-pointer shadow-[0_6px_18px_rgba(27,24,19,0.16)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8C7452] shrink-0"
           >
             <Box className="w-3.5 h-3.5 text-[#C9A86A] shrink-0" aria-hidden="true" />
             <span>
@@ -644,16 +644,16 @@ export const InteractiveElevationViewer: React.FC<InteractiveElevationViewerProp
             isSectionNearViewport={isSectionNearViewport}
             onSwipeLeft={handleNextVariant}
             onSwipeRight={handlePrevVariant}
-            className="w-full max-w-[min(94vw,76dvh,760px)] xl:w-[min(100%,78dvh,880px)] xl:max-w-[880px]"
+            className="w-full max-w-[min(94vw,72dvh,760px)] xl:w-[min(100%,78dvh,880px)] xl:max-w-[880px]"
             topRightExtra={
               <button
                 type="button"
                 onClick={() => setIsFullscreenOpen(true)}
                 aria-label={intl.formatMessage({ id: 'elevation.expand' })}
                 title={intl.formatMessage({ id: 'elevation.expand' })}
-                className="w-8 h-8 rounded-full bg-[#1B1813]/65 hover:bg-[#1B1813] backdrop-blur-md border border-white/25 text-[#FAF9F6] flex items-center justify-center shadow-sm transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9A86A]"
+                className="w-10 h-10 sm:w-9 sm:h-9 rounded-full bg-[#1B1813]/70 hover:bg-[#1B1813] backdrop-blur-md border border-white/25 text-[#FAF9F6] flex items-center justify-center shadow-sm transition-colors active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9A86A]"
               >
-                <Maximize2 className="w-3.5 h-3.5" />
+                <Maximize2 className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
               </button>
             }
           />
@@ -662,9 +662,9 @@ export const InteractiveElevationViewer: React.FC<InteractiveElevationViewerProp
 
       {/* ── BARRA DE NAVEGACIÓN ARQUITECTÓNICA INFERIOR (UNIFICADA CON LA GALERÍA · CERO COLISIÓN) ── */}
       <div className="relative z-20 shrink-0 w-full flex justify-center pt-1">
-        <div className="flex flex-col xl:flex-row items-center gap-1 xl:gap-2 px-2 py-1.5 xl:px-2.5 xl:py-1.5 rounded-2xl xl:rounded-full bg-[#FAF9F6]/92 backdrop-blur-2xl border border-[#1B1813]/12 shadow-[0_12px_32px_rgba(27,24,19,0.09),inset_0_1px_0_rgba(255,255,255,0.95)] max-w-full">
+        <div className="flex flex-col xl:flex-row items-center gap-1.5 xl:gap-2 px-2 py-2 xl:px-2.5 xl:py-1.5 rounded-2xl xl:rounded-full bg-[#FAF9F6]/94 backdrop-blur-2xl border border-[#1B1813]/12 shadow-[0_12px_32px_rgba(27,24,19,0.09),inset_0_1px_0_rgba(255,255,255,0.95)] w-full xl:w-auto max-w-full">
           {/* Familias Técnicas */}
-          <div className="flex items-center gap-0.5 sm:gap-1 overflow-x-auto no-scrollbar max-w-full">
+          <div className="flex items-center justify-start sm:justify-center gap-1 overflow-x-auto no-scrollbar snap-x snap-mandatory w-full xl:w-auto max-w-full px-0.5">
             {ARCHITECTURAL_CATEGORIES.map((cat) => {
               const isCatActive = activeCategory === cat.id;
               return (
@@ -673,7 +673,7 @@ export const InteractiveElevationViewer: React.FC<InteractiveElevationViewerProp
                   type="button"
                   onClick={() => handleSelectCategory(cat.id)}
                   aria-pressed={isCatActive}
-                  className={`px-3 xl:px-3.5 h-8 rounded-full text-[10px] font-mono tracking-[0.13em] uppercase whitespace-nowrap shrink-0 transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8C7452] ${
+                  className={`snap-start px-3.5 min-h-[38px] xl:min-h-[32px] rounded-full text-[10px] font-mono tracking-[0.13em] uppercase whitespace-nowrap shrink-0 transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8C7452] ${
                     isCatActive
                       ? 'bg-[#1B1813] text-[#FAF9F6] font-semibold shadow-[0_2px_8px_rgba(27,24,19,0.22)]'
                       : 'text-[#5A554A] hover:text-[#1B1813] hover:bg-[#1B1813]/[0.06]'
@@ -695,7 +695,7 @@ export const InteractiveElevationViewer: React.FC<InteractiveElevationViewerProp
           />
 
           {/* Láminas de la Familia Activa */}
-          <div className="flex items-center gap-0.5 sm:gap-1 overflow-x-auto no-scrollbar max-w-full">
+          <div className="flex items-center justify-start sm:justify-center gap-1 overflow-x-auto no-scrollbar snap-x snap-mandatory w-full xl:w-auto max-w-full px-0.5">
             {currentCategoryConfig.variants.map((variant, idx) => {
               const isVarActive = activeVariantIndex === idx;
               return (
@@ -704,7 +704,7 @@ export const InteractiveElevationViewer: React.FC<InteractiveElevationViewerProp
                   type="button"
                   onClick={() => setActiveVariantIndex(idx)}
                   aria-pressed={isVarActive}
-                  className={`px-2.5 xl:px-3 h-7 sm:h-8 rounded-full text-[10px] font-mono tracking-[0.12em] uppercase whitespace-nowrap shrink-0 transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8C7452] ${
+                  className={`snap-start px-3 min-h-[36px] xl:min-h-[32px] rounded-full text-[10px] font-mono tracking-[0.12em] uppercase whitespace-nowrap shrink-0 transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8C7452] ${
                     isVarActive
                       ? 'bg-[#8C7452] text-[#FAF9F6] font-medium shadow-[0_2px_10px_rgba(140,116,82,0.3)]'
                       : 'text-[#5A554A] hover:text-[#1B1813] hover:bg-[#1B1813]/[0.06]'
@@ -743,12 +743,12 @@ export const InteractiveElevationViewer: React.FC<InteractiveElevationViewerProp
             onClick={(e) => {
               if (e.target === e.currentTarget) setIsFullscreenOpen(false);
             }}
-            className="fixed inset-0 z-[80] bg-[#14120E]/95 backdrop-blur-xl flex flex-col items-center justify-between p-3 sm:p-6 gap-3"
+            className="fixed inset-0 z-[80] bg-[#14120E]/95 backdrop-blur-xl flex flex-col items-center justify-between px-3 sm:px-6 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] gap-3"
           >
             {/* Cabecera del Lightbox */}
             <div className="w-full max-w-[1400px] flex items-center justify-between gap-3 text-[#FAF9F6]">
               <div className="min-w-0">
-                <div className="font-mono text-[10px] tracking-[0.2em] uppercase text-[#C9A86A]">
+                <div className="font-mono text-[10px] tracking-[0.2em] uppercase text-[#C9A86A] truncate">
                   {currentVariant.number} / {String(currentCategoryConfig.variants.length).padStart(2, '0')} · {currentCategoryConfig.badge}
                 </div>
                 <div className="font-display text-lg sm:text-2xl truncate">
@@ -761,7 +761,7 @@ export const InteractiveElevationViewer: React.FC<InteractiveElevationViewerProp
                   type="button"
                   onClick={handlePrevVariant}
                   aria-label={intl.formatMessage({ id: 'elevation.prevTitle' })}
-                  className="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-[#FAF9F6] flex items-center justify-center transition-colors cursor-pointer"
+                  className="w-11 h-11 sm:w-10 sm:h-10 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-[#FAF9F6] flex items-center justify-center transition-colors cursor-pointer"
                 >
                   <ChevronLeft className="w-4 h-4" />
                 </button>
@@ -769,7 +769,7 @@ export const InteractiveElevationViewer: React.FC<InteractiveElevationViewerProp
                   type="button"
                   onClick={handleNextVariant}
                   aria-label={intl.formatMessage({ id: 'elevation.nextTitle' })}
-                  className="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-[#FAF9F6] flex items-center justify-center transition-colors cursor-pointer"
+                  className="w-11 h-11 sm:w-10 sm:h-10 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-[#FAF9F6] flex items-center justify-center transition-colors cursor-pointer"
                 >
                   <ChevronRight className="w-4 h-4" />
                 </button>
@@ -777,7 +777,7 @@ export const InteractiveElevationViewer: React.FC<InteractiveElevationViewerProp
                   type="button"
                   onClick={() => setIsFullscreenOpen(false)}
                   aria-label={intl.formatMessage({ id: 'elevation.closeFullscreen' })}
-                  className="w-10 h-10 rounded-full bg-white/15 hover:bg-[#8C7452] border border-white/20 text-[#FAF9F6] flex items-center justify-center transition-colors cursor-pointer"
+                  className="w-11 h-11 sm:w-10 sm:h-10 rounded-full bg-white/15 hover:bg-[#8C7452] border border-white/20 text-[#FAF9F6] flex items-center justify-center transition-colors cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -794,7 +794,7 @@ export const InteractiveElevationViewer: React.FC<InteractiveElevationViewerProp
                 isSectionNearViewport
                 onSwipeLeft={handleNextVariant}
                 onSwipeRight={handlePrevVariant}
-                className="w-[min(94vw,82dvh)] max-w-[1100px]"
+                className="w-[min(94vw,78dvh)] sm:w-[min(94vw,82dvh)] max-w-[1100px]"
               />
             </div>
 

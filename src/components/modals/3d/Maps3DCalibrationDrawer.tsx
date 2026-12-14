@@ -144,7 +144,7 @@ export const Maps3DCalibrationDrawer: React.FC<Maps3DCalibrationDrawerProps> = (
   );
 
   return (
-    <div className="absolute top-[98px] right-3 sm:top-[68px] sm:right-4 z-30 w-[292px] sm:w-[324px] bg-[#14120E]/95 backdrop-blur-xl border border-[#C9A86A]/45 rounded-2xl p-3.5 shadow-[0_24px_60px_rgba(0,0,0,0.85)] text-[#FAF8F5] max-h-[calc(84vh-4rem)] overflow-y-auto no-scrollbar">
+    <div className="absolute top-[calc(env(safe-area-inset-top)+4.25rem)] right-3 sm:top-[68px] sm:right-4 z-30 w-[min(292px,calc(100vw-1.5rem))] sm:w-[324px] bg-[#14120E]/95 backdrop-blur-xl border border-[#C9A86A]/45 rounded-2xl p-3.5 shadow-[0_24px_60px_rgba(0,0,0,0.85)] text-[#FAF8F5] max-h-[calc(84dvh-4.5rem)] overflow-y-auto no-scrollbar">
       <div className="flex items-center justify-between border-b border-[#C9A86A]/20 pb-2 mb-3">
         <div>
           <div className="font-meta text-[10px] tracking-[0.16em] uppercase text-[#C9A86A] font-bold">
@@ -419,7 +419,11 @@ export const Maps3DCalibrationDrawer: React.FC<Maps3DCalibrationDrawerProps> = (
                 }
               }}
               onPointerDown={(e) => {
-                e.currentTarget.setPointerCapture(e.pointerId);
+                try {
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                } catch {
+                  // Ignore pointer capture errors on synthetic/canceled pointers
+                }
                 setIsDraggingDial(true);
                 updateHeadingFromPointer(e.clientX, e.clientY);
               }}
@@ -428,8 +432,12 @@ export const Maps3DCalibrationDrawer: React.FC<Maps3DCalibrationDrawerProps> = (
                 updateHeadingFromPointer(e.clientX, e.clientY);
               }}
               onPointerUp={(e) => {
-                if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-                  e.currentTarget.releasePointerCapture(e.pointerId);
+                try {
+                  if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                    e.currentTarget.releasePointerCapture(e.pointerId);
+                  }
+                } catch {
+                  // Ignore pointer release errors
                 }
                 setIsDraggingDial(false);
               }}

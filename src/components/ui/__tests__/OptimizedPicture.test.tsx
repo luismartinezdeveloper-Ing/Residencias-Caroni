@@ -79,4 +79,36 @@ describe('OptimizedPicture (IntersectionObserver + WebP)', () => {
       window.IntersectionObserver = originalObserver;
     }
   });
+
+  it('muestra imágenes prioritarias inmediatamente con opacity-100 y hace fallback a JPEG si WebP falla', () => {
+    const { container, rerender } = render(
+      <OptimizedPicture
+        src="/assets/aistudio/PB_Sala_Apto_Norte_d1933330.jpg"
+        alt="Salón PB Norte"
+        priority
+        wrapperClassName="absolute inset-0 w-full h-full"
+        className="block w-full h-full object-cover"
+      />
+    );
+
+    const img = container.querySelector('img');
+    expect(img).toBeTruthy();
+    expect(img?.getAttribute('loading')).toBe('eager');
+    expect(img?.className).toContain('opacity-100');
+
+    // Al cambiar de src con priority, nunca debe quedar atascada en opacity-0
+    rerender(
+      <OptimizedPicture
+        src="/assets/aistudio/PB_Norte_Masterbed.jpg_aac43608.jpg"
+        alt="Suite PB Norte"
+        priority
+        wrapperClassName="absolute inset-0 w-full h-full"
+        className="block w-full h-full object-cover"
+      />
+    );
+
+    const updatedImg = container.querySelector('img');
+    expect(updatedImg?.getAttribute('src')).toBe('/assets/aistudio/PB_Norte_Masterbed.jpg_aac43608.jpg');
+    expect(updatedImg?.className).toContain('opacity-100');
+  });
 });

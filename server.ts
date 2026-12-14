@@ -10,7 +10,6 @@ import { createLeadRouter } from "./server/routes/leadRoutes";
 import { chatRouter } from "./server/routes/chatRoutes";
 import { createHealthRouter } from "./server/routes/healthRoutes";
 import { ttsRouter } from "./server/routes/ttsRoutes";
-import { videoUpscaleRouter } from "./server/routes/videoUpscaleRoutes";
 import { analyticsRouter } from "./server/routes/analyticsRoutes";
 import { mapsRouter } from "./server/routes/mapsRoutes";
 import { setupLiveVoiceWebSocket } from "./server/websocket/liveVoiceHandler";
@@ -19,6 +18,7 @@ dotenv.config();
 
 async function startServer() {
   const app = express();
+  app.disable('x-powered-by');
   const server = http.createServer(app);
   // Respect Cloud Run PORT environment variable, defaulting to 3000 for AI Studio preview
   const PORT = Number(process.env.PORT) || 3000;
@@ -124,6 +124,7 @@ async function startServer() {
   };
   app.use('/imagen', express.static(path.join(publicDir, 'imagen'), mediaStaticOptions));
   app.use('/planos', express.static(path.join(publicDir, 'planos'), mediaStaticOptions));
+  app.use('/assets/aistudio', express.static(path.join(publicDir, 'assets', 'aistudio'), mediaStaticOptions));
 
   // Lead transactional repository & background synchronization worker
   const leadRepository = new JsonFileLeadRepository();
@@ -135,9 +136,13 @@ async function startServer() {
   app.use(createLeadRouter(leadRepository));
   app.use(chatRouter);
   app.use(ttsRouter);
-  app.use(videoUpscaleRouter);
   app.use(analyticsRouter);
   app.use(mapsRouter);
+
+  // Explicit JSON 404 for unknown API endpoints (prevents SPA HTML fallback returning 200 OK)
+  app.use('/api', (_req, res) => {
+    res.status(404).json({ error: 'Endpoint de API no encontrado.' });
+  });
 
   // Gemini Multimodal Live API WebSocket Server
   const liveVoice = setupLiveVoiceWebSocket(server);
@@ -180,7 +185,10 @@ async function startServer() {
         },
       })
     );
-    app.get('*all', (req, res) => {
+    app.use((req, res, next) => {
+      if (req.method !== 'GET' && req.method !== 'HEAD') {
+        return next();
+      }
       res.setHeader('Cache-Control', 'no-cache');
       res.sendFile(path.join(distPath, 'index.html'));
     });

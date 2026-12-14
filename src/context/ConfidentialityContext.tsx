@@ -147,6 +147,7 @@ export const ConfidentialityProvider: React.FC<{ children: React.ReactNode }> = 
     safeRemoveStorage('caroni_advisor_mode');
     safeRemoveStorage('caroni_credentials');
     safeRemoveStorage('caroni_active_lead');
+    safeRemoveStorage('caroni_access_token');
   };
 
   const openAuthModal = (targetSection?: string) => {

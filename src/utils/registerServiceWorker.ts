@@ -1,4 +1,4 @@
-const CURRENT_CACHE_NAME = 'caroni-pwa-v17';
+const CURRENT_CACHE_NAME = 'caroni-pwa-v23';
 
 export function registerServiceWorker() {
   if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
