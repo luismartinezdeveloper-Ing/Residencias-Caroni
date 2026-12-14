@@ -217,7 +217,7 @@ export const ComponentCatalog: React.FC = () => {
 
             <div className="aspect-video rounded-lg overflow-hidden border border-[#C9C4B5]/40 bg-[#EFEBE0]">
               <OptimizedPicture
-                src="/imagen/exterior/RC-exterior.frontal.jpeg"
+                src="/imagen/exterior/RC-exterior.frontal-hd.jpeg"
                 alt="Vista arquitectónica de muestra — Fachada frontal Residencias Caroní"
                 priority
                 className="w-full h-full object-cover"

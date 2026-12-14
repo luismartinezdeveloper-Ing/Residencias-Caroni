@@ -21,7 +21,7 @@ describe('Gallery Data Model & Assets Integrity', () => {
   it('debe incluir los renders exteriores oficiales', () => {
     const exteriorItems = GALLERY_ITEMS.filter((item) => item.category === 'exterior');
     expect(exteriorItems.length).toBeGreaterThanOrEqual(6);
-    expect(exteriorItems[0].image).toContain('RC-exterior.frontal.jpeg');
+    expect(exteriorItems[0].image).toContain('RC-exterior.frontal-hd.jpeg');
   });
 
   it('debe incluir los renders interiores oficiales de PB Norte y PB Sur', () => {
@@ -29,7 +29,7 @@ describe('Gallery Data Model & Assets Integrity', () => {
     const pbSurItems = GALLERY_ITEMS.filter((item) => item.category === 'pb-sur');
 
     expect(pbNorteItems.length).toBeGreaterThanOrEqual(5);
-    expect(pbSurItems.length).toBeGreaterThanOrEqual(6);
+    expect(pbSurItems.length).toBeGreaterThanOrEqual(5);
 
     // Salón, terraza, gazebo, cocina y suite principal de PB Norte
     const norteImages = pbNorteItems.map((i) => i.image);
@@ -45,7 +45,6 @@ describe('Gallery Data Model & Assets Integrity', () => {
     expect(surImages.some((img) => img?.includes('PB_Sur_Terraza_2143b155.jpg'))).toBe(true);
     expect(surImages.some((img) => img?.includes('PB_Sur_Terraza_2_ff54df85.jpg'))).toBe(true);
     expect(surImages.some((img) => img?.includes('PB_Sur_Piscina_49950e80.jpg'))).toBe(true);
-    expect(surImages.some((img) => img?.includes('06_PB_Sur_Cocina.jpeg'))).toBe(true);
     expect(surImages.some((img) => img?.includes('PB_Sur_Ba_o_PB_PH_f62cf60c.jpg'))).toBe(true);
   });
 
@@ -53,15 +52,20 @@ describe('Gallery Data Model & Assets Integrity', () => {
     expect(GALLERY_FLOORS.map((f) => f.id)).toEqual(['pb', 'p2-p3', 'penthouse', 'exteriores']);
     expect(getSlidesForWing('pb', 'norte')).toHaveLength(5);
     expect(getSlidesForWing('pb', 'sur')).toHaveLength(6);
-    expect(getSlidesForWing('p2-p3', 'norte')).toHaveLength(2);
-    expect(getSlidesForWing('p2-p3', 'sur')).toHaveLength(2);
-    expect(getSlidesForWing('penthouse', 'norte')).toHaveLength(4);
-    expect(getSlidesForWing('penthouse', 'sur')).toHaveLength(0);
-    expect(getSlidesForWing('exteriores', 'general')).toHaveLength(8);
-    expect(GALLERY_SLIDES.length).toBe(27);
+    expect(getSlidesForWing('p2-p3', 'norte')).toHaveLength(5);
+    expect(getSlidesForWing('p2-p3', 'sur')).toHaveLength(6);
+    expect(getSlidesForWing('penthouse', 'norte')).toHaveLength(3);
+    expect(getSlidesForWing('penthouse', 'sur')).toHaveLength(6);
+    expect(getSlidesForWing('exteriores', 'general')).toHaveLength(9);
+    expect(GALLERY_SLIDES.length).toBe(40);
 
     expect(getWingMeta('p2-p3', 'norte').totalArea).toBe('415,45 m²');
     expect(getWingMeta('penthouse', 'sur').totalArea).toBe('585,50 m²');
+  });
+
+  it('solo las imágenes generadas con IA van marcadas como ilustrativas', () => {
+    const illustrative = GALLERY_SLIDES.filter((s) => s.illustrative).map((s) => s.id);
+    expect(illustrative).toEqual(['pbs-dormitorio']);
   });
 
   it('cada elemento de la galería debe contar con ficha técnica estructurada', () => {

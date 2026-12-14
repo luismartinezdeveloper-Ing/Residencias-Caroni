@@ -10,7 +10,7 @@ import {
   Layers,
   Box,
 } from 'lucide-react';
-import { OptimizedPicture } from '../ui/OptimizedPicture';
+import { OptimizedPicture, getModernImageSources } from '../ui/OptimizedPicture';
 import {
   GALLERY_FLOORS,
   GalleryFloorId,
@@ -21,7 +21,6 @@ import {
 } from '../../data/galleryData';
 import {
   LIQUID_GLASS_DOCK_SURFACE,
-  LIQUID_GLASS_DIVIDER_V,
   LIQUID_GLASS_BTN_ACTIVE_INK,
   LIQUID_GLASS_BTN_ACTIVE_BRONZE,
   LIQUID_GLASS_BTN_INACTIVE,
@@ -30,6 +29,14 @@ import { UNITS_DATA } from '../../data/brandData';
 import { UnitData } from '../../types/brand';
 
 type GallerySelectionId = 'todas' | GalleryFloorId;
+
+/** Códigos cortos para el rótulo vertical de cada grupo en la tira de miniaturas. */
+const THUMB_GROUP_FLOOR_CODE: Record<GalleryFloorId, string> = {
+  pb: 'PB',
+  'p2-p3': 'P2–3',
+  penthouse: 'PH',
+  exteriores: 'EXT',
+};
 
 export interface HorizontalGalleryProps {
   onOpen3DModal?: (
@@ -47,6 +54,8 @@ interface CircularLoupeStageProps {
   loupeHint: string;
   loupeActiveHint: string;
   fit?: 'cover' | 'contain';
+  /** Con fit="contain": rellena los márgenes con la misma imagen desenfocada en lugar de negro. */
+  softBackdrop?: boolean;
   priority?: boolean;
   onSwipeLeft?: () => void;
   onSwipeRight?: () => void;
@@ -61,6 +70,7 @@ const CircularLoupeStage: React.FC<CircularLoupeStageProps> = ({
   loupeHint,
   loupeActiveHint,
   fit = 'cover',
+  softBackdrop = false,
   priority = false,
   onSwipeLeft,
   onSwipeRight,
@@ -167,9 +177,24 @@ const CircularLoupeStage: React.FC<CircularLoupeStageProps> = ({
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
       className={`absolute inset-0 w-full h-full select-none overflow-hidden ${
-        fit === 'contain' ? 'bg-[#14120E]' : 'bg-[#EFEBE0]'
+        fit === 'contain' && !softBackdrop ? 'bg-[#14120E]' : 'bg-[#EFEBE0]'
       } ${isLoupeActive ? 'cursor-zoom-out' : 'cursor-zoom-in'}`}
     >
+      {/* Paspartú suave: la misma imagen ampliada y desenfocada rellena los márgenes, sin recortar el render */}
+      {fit === 'contain' && softBackdrop && (
+        <div aria-hidden="true" className="absolute inset-0 overflow-hidden">
+          <OptimizedPicture
+            src={src}
+            alt=""
+            priority={priority}
+            rootMargin="300px 500px"
+            wrapperClassName="absolute inset-0 w-full h-full"
+            className="block w-full h-full object-cover object-center scale-110 blur-2xl saturate-[0.85] brightness-[1.04]"
+          />
+          <div className="absolute inset-0 bg-[#EFEBE0]/45" />
+        </div>
+      )}
+
       <OptimizedPicture
         src={src}
         alt={alt}
@@ -301,6 +326,22 @@ export const HorizontalGallery: React.FC<HorizontalGalleryProps> = ({
     currentSlides.length > 0 ? Math.min(activeSlideIndex, currentSlides.length - 1) : 0;
   const activeSlide = currentSlides[safeIndex] || null;
 
+  // Precarga y decodifica los renders vecinos para que el fundido entre imágenes sea inmediato
+  useEffect(() => {
+    if (currentSlides.length <= 1 || typeof Image === 'undefined') return;
+    const neighbours = [
+      currentSlides[(safeIndex + 1) % currentSlides.length],
+      currentSlides[(safeIndex - 1 + currentSlides.length) % currentSlides.length],
+    ];
+    neighbours.forEach((slide) => {
+      if (!slide) return;
+      const img = new Image();
+      img.decoding = 'async';
+      img.src = getModernImageSources(slide.image).webp;
+      img.decode?.().catch(() => undefined);
+    });
+  }, [safeIndex, currentSlides]);
+
   const centerActiveThumbnail = useCallback(
     (strip: HTMLDivElement | null, index: number) => {
       if (!strip) return;
@@ -417,7 +458,7 @@ export const HorizontalGallery: React.FC<HorizontalGalleryProps> = ({
     <section
       id="galeria"
       aria-label={intl.formatMessage({ id: 'gallery.heading', defaultMessage: 'Galería Arquitectónica' })}
-      className="relative w-full min-h-[100dvh] bg-[#FAF9F6] text-[#1B1813] border-t border-[#1B1813]/8 pt-16 pb-6 sm:pt-20 sm:pb-8 flex flex-col justify-center scroll-mt-12"
+      className="relative w-full sm:min-h-[100dvh] bg-[#FAF9F6] text-[#1B1813] border-t border-[#1B1813]/8 pt-[108px] pb-8 sm:pt-20 sm:pb-8 flex flex-col justify-center scroll-mt-12"
     >
       <h2 className="sr-only">
         {intl.formatMessage({
@@ -428,14 +469,15 @@ export const HorizontalGallery: React.FC<HorizontalGalleryProps> = ({
 
       <div className="w-full max-w-[1560px] mx-auto px-3 sm:px-6 lg:px-8 flex flex-col gap-3 sm:gap-3.5">
         {/* ── 1. BARRA FLOTANTE COMPACTA LIQUID GLASS (PISO + NORTE / SUR) ── */}
-        <div className="flex flex-wrap items-center justify-center gap-2">
+        {/* Teléfono: pisos en un bloque que se reparte en dos líneas y orientación en su propia fila (nada queda fuera de la pantalla) */}
+        <div className="flex flex-col sm:flex-row items-center justify-center gap-2">
           <div
             role="group"
             aria-label={intl.formatMessage({
               id: 'gallery.heading',
               defaultMessage: 'Recorrido por Piso y Orientación',
             })}
-            className={`${LIQUID_GLASS_DOCK_SURFACE} rounded-full p-1 flex items-center gap-0.5 overflow-x-auto no-scrollbar max-w-full`}
+            className={`${LIQUID_GLASS_DOCK_SURFACE} rounded-[22px] sm:rounded-full p-1 flex flex-wrap sm:flex-nowrap items-center justify-center gap-0.5 sm:overflow-x-auto no-scrollbar max-w-full`}
           >
             <button
               type="button"
@@ -482,9 +524,17 @@ export const HorizontalGallery: React.FC<HorizontalGalleryProps> = ({
               );
             })}
 
-            {showOrientationToggle && (
-              <>
-                <span aria-hidden="true" className={LIQUID_GLASS_DIVIDER_V} />
+          </div>
+
+          {showOrientationToggle && (
+            <div
+              role="group"
+              aria-label={intl.formatMessage({
+                id: 'gallery.orient.aria',
+                defaultMessage: 'Orientación',
+              })}
+              className={`${LIQUID_GLASS_DOCK_SURFACE} rounded-full p-1 flex items-center gap-0.5 shrink-0`}
+            >
                 <button
                   type="button"
                   onClick={() => handleSelectOrientation('norte')}
@@ -528,22 +578,22 @@ export const HorizontalGallery: React.FC<HorizontalGalleryProps> = ({
                     {southCount > 0 ? southCount : comingSoonShort}
                   </span>
                 </button>
-              </>
-            )}
-          </div>
+            </div>
+          )}
         </div>
 
         {/* ── 2. VISOR PROTAGONISTA DOMINANTE (LA IMAGEN ES EL CENTRO TOTAL) ── */}
         {activeSlide ? (
           <>
-            <div className="relative w-full h-[54vh] sm:h-[64vh] lg:h-[70vh] min-h-[320px] max-h-[760px] rounded-2xl overflow-hidden border border-[#1B1813]/10 bg-[#EFEBE0] shadow-[0_24px_60px_-24px_rgba(27,24,19,0.18)]">
-              <AnimatePresence mode="wait">
+            <div className="relative w-full aspect-[4/3] max-h-[min(70vh,760px)] lg:aspect-auto lg:h-[70vh] lg:min-h-[320px] rounded-2xl overflow-hidden border border-[#1B1813]/10 bg-[#EFEBE0] shadow-[0_24px_60px_-24px_rgba(27,24,19,0.18)]">
+              {/* Fundido cruzado real: la imagen saliente y la entrante se superponen sin pasar por vacío */}
+              <AnimatePresence initial={false}>
                 <motion.div
                   key={activeSlide.id}
-                  initial={{ opacity: 0.25 }}
+                  initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
-                  exit={{ opacity: 0.25 }}
-                  transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.42, ease: [0.4, 0, 0.2, 1] }}
                   className="absolute inset-0 w-full h-full"
                 >
                   <CircularLoupeStage
@@ -552,7 +602,8 @@ export const HorizontalGallery: React.FC<HorizontalGalleryProps> = ({
                     zoomAlt={intl.formatMessage({ id: 'gallery.zoomAlt' }, { title: activeTitle })}
                     loupeHint={intl.formatMessage({ id: 'gallery.loupeHint' })}
                     loupeActiveHint={intl.formatMessage({ id: 'gallery.loupeActiveHint' })}
-                    fit="cover"
+                    fit="contain"
+                    softBackdrop
                     priority
                     onSwipeLeft={handleNextSlide}
                     onSwipeRight={handlePrevSlide}
@@ -579,26 +630,34 @@ export const HorizontalGallery: React.FC<HorizontalGalleryProps> = ({
                     type="button"
                     onClick={handlePrevSlide}
                     aria-label={intl.formatMessage({ id: 'gallery.prevSlide' })}
-                    className="absolute left-3 sm:left-4 top-1/2 -translate-y-1/2 z-20 w-11 h-11 rounded-full bg-[#FAF9F6]/82 hover:bg-[#1B1813] text-[#1B1813] hover:text-[#FAF9F6] backdrop-blur-md border border-white/60 flex items-center justify-center transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8C7452]"
+                    className="absolute left-2 sm:left-4 top-1/2 -translate-y-1/2 z-20 w-9 h-9 sm:w-11 sm:h-11 rounded-full bg-[#FAF9F6]/55 sm:bg-[#FAF9F6]/82 hover:bg-[#1B1813] text-[#1B1813] hover:text-[#FAF9F6] backdrop-blur-md border border-white/60 flex items-center justify-center transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8C7452]"
                   >
-                    <ChevronLeft className="w-5 h-5" />
+                    <ChevronLeft className="w-4 h-4 sm:w-5 sm:h-5" />
                   </button>
                   <button
                     type="button"
                     onClick={handleNextSlide}
                     aria-label={intl.formatMessage({ id: 'gallery.nextSlide' })}
-                    className="absolute right-3 sm:right-4 top-1/2 -translate-y-1/2 z-20 w-11 h-11 rounded-full bg-[#FAF9F6]/82 hover:bg-[#1B1813] text-[#1B1813] hover:text-[#FAF9F6] backdrop-blur-md border border-white/60 flex items-center justify-center transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8C7452]"
+                    className="absolute right-2 sm:right-4 top-1/2 -translate-y-1/2 z-20 w-9 h-9 sm:w-11 sm:h-11 rounded-full bg-[#FAF9F6]/55 sm:bg-[#FAF9F6]/82 hover:bg-[#1B1813] text-[#1B1813] hover:text-[#FAF9F6] backdrop-blur-md border border-white/60 flex items-center justify-center transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8C7452]"
                   >
-                    <ChevronRight className="w-5 h-5" />
+                    <ChevronRight className="w-4 h-4 sm:w-5 sm:h-5" />
                   </button>
                 </>
               )}
 
               {/* Título mínimo y contador sobre degradado sutil */}
               <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-[#14120E]/70 via-[#14120E]/20 to-transparent px-4 sm:px-6 pt-12 pb-3.5 sm:pb-4 flex items-end justify-between gap-4">
-                <h3 className="font-display text-lg sm:text-2xl text-[#FAF9F6] leading-tight truncate drop-shadow-sm">
-                  {activeTitle}
-                </h3>
+                <div className="min-w-0">
+                  {activeSlide.illustrative && (
+                    <span className="mb-1.5 inline-flex items-center rounded-full bg-[#FAF9F6]/90 px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#5E4B30]">
+                      <span className="sm:hidden">{intl.formatMessage({ id: 'gallery.illustrative' })}</span>
+                      <span className="hidden sm:inline">{intl.formatMessage({ id: 'gallery.illustrativeNote' })}</span>
+                    </span>
+                  )}
+                  <h3 className="font-display text-[17px] sm:text-2xl text-[#FAF9F6] leading-snug line-clamp-2 sm:line-clamp-1 drop-shadow-sm">
+                    {activeTitle}
+                  </h3>
+                </div>
                 <span
                   aria-live="polite"
                   className="font-mono text-[11px] tabular-nums tracking-widest text-[#FAF9F6]/85 shrink-0"
@@ -627,39 +686,74 @@ export const HorizontalGallery: React.FC<HorizontalGalleryProps> = ({
                       id: `gallery.slide.${slide.id}.title`,
                       defaultMessage: slide.title,
                     });
+                    // En «Todas», cada residencia (piso + orientación) abre su propio grupo con un rótulo vertical
+                    const previous = currentSlides[idx - 1];
+                    const startsGroup =
+                      selectedFloor === 'todas' &&
+                      (!previous ||
+                        previous.floorId !== slide.floorId ||
+                        previous.orientation !== slide.orientation);
+                    const groupCode = startsGroup
+                      ? [
+                          THUMB_GROUP_FLOOR_CODE[slide.floorId],
+                          slide.orientation === 'general'
+                            ? ''
+                            : intl
+                                .formatMessage({
+                                  id: `gallery.orient.${slide.orientation}.label`,
+                                  defaultMessage: slide.orientation === 'norte' ? 'Norte' : 'Sur',
+                                })
+                                .charAt(0),
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')
+                      : '';
 
                     return (
-                      <button
-                        key={slide.id}
-                        type="button"
-                        data-thumb-index={idx}
-                        onClick={() => setActiveSlideIndex(idx)}
-                        aria-pressed={isSelected}
-                        aria-label={`${String(idx + 1).padStart(2, '0')} · ${slideTitle}`}
-                        className={`group relative snap-start w-[88px] sm:w-[112px] lg:w-[126px] shrink-0 rounded-xl overflow-hidden transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8C7452] ${
-                          isSelected
-                            ? 'ring-2 ring-[#8C7452] shadow-md scale-[1.02]'
-                            : 'opacity-72 hover:opacity-100'
-                        }`}
-                      >
-                        <div className="relative w-full aspect-[16/10] bg-[#EFEBE0]">
-                          <OptimizedPicture
-                            src={slide.image}
-                            alt={slideTitle}
-                            priority
-                            wrapperClassName="absolute inset-0 w-full h-full"
-                            className="block w-full h-full object-cover object-center transition-transform duration-200 group-hover:scale-[1.04]"
-                          />
+                      <React.Fragment key={slide.id}>
+                        {startsGroup && (
                           <div
                             aria-hidden="true"
-                            className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#14120E]/75 via-[#14120E]/20 to-transparent px-1.5 pt-4 pb-1"
+                            className={`shrink-0 self-stretch flex items-center justify-center w-5 ${
+                              idx > 0 ? 'ml-1 sm:ml-1.5 border-l border-[#1B1813]/12 pl-1.5' : ''
+                            }`}
                           >
-                            <span className="block text-[10px] font-medium text-[#FAF9F6] truncate text-left leading-tight">
-                              {dockLabel}
+                            <span className="[writing-mode:vertical-rl] rotate-180 font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-[#75603F] whitespace-nowrap">
+                              {groupCode}
                             </span>
                           </div>
-                        </div>
-                      </button>
+                        )}
+                        <button
+                          type="button"
+                          data-thumb-index={idx}
+                          onClick={() => setActiveSlideIndex(idx)}
+                          aria-pressed={isSelected}
+                          aria-label={`${String(idx + 1).padStart(2, '0')} · ${slideTitle}`}
+                          className={`group relative snap-start w-[92px] sm:w-[116px] lg:w-[128px] shrink-0 rounded-xl p-1 text-left transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8C7452] ${
+                            isSelected
+                              ? 'bg-[#1B1813]/[0.06] ring-1 ring-[#8C7452]/70'
+                              : 'opacity-75 hover:opacity-100 hover:bg-[#1B1813]/[0.03]'
+                          }`}
+                        >
+                          <div className="relative w-full aspect-[16/10] rounded-lg overflow-hidden bg-[#EFEBE0]">
+                            <OptimizedPicture
+                              src={slide.image}
+                              alt={slideTitle}
+                              priority
+                              wrapperClassName="absolute inset-0 w-full h-full"
+                              className="block w-full h-full object-cover object-center transition-transform duration-200 group-hover:scale-[1.04]"
+                            />
+                          </div>
+                          <span
+                            aria-hidden="true"
+                            className={`mt-1 block px-0.5 text-[11px] leading-tight truncate ${
+                              isSelected ? 'text-[#1B1813] font-semibold' : 'text-[#5A554A] font-medium'
+                            }`}
+                          >
+                            {dockLabel}
+                          </span>
+                        </button>
+                      </React.Fragment>
                     );
                   })}
                 </div>
@@ -739,6 +833,11 @@ export const HorizontalGallery: React.FC<HorizontalGalleryProps> = ({
                 <h3 className="font-display text-lg sm:text-2xl text-[#FAF9F6] truncate">
                   {activeTitle}
                 </h3>
+                {activeSlide.illustrative && (
+                  <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#C9A86A] shrink-0">
+                    {intl.formatMessage({ id: 'gallery.illustrative' })}
+                  </span>
+                )}
                 <span className="font-mono text-xs tabular-nums text-[#C9A86A] shrink-0">
                   {String(safeIndex + 1).padStart(2, '0')} / {String(currentSlides.length).padStart(2, '0')}
                 </span>
