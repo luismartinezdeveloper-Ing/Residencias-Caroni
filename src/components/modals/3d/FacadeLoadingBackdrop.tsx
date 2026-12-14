@@ -3,7 +3,7 @@ import { OptimizedPicture } from '../../ui/OptimizedPicture';
 
 const FRONT_FACADE_WITH_TITLE_SRC =
   '/planos/Professional_architectural_orthographic_front_elevation_2K_20261027142540.jpg';
-const FRONT_FACADE_AMBIENT_SRC = '/imagen/exterior/RC-exterior.frontal.jpeg';
+const FRONT_FACADE_AMBIENT_SRC = '/imagen/exterior/RC-exterior.frontal-hd.jpeg';
 
 interface FacadeLoadingBackdropProps {
   title: string;
