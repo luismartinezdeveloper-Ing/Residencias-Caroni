@@ -45,7 +45,7 @@ function MainAppContent() {
   const [is3DModalOpen, setIs3DModalOpen] = useState<boolean>(false);
   const [isLeadGateOpen, setIsLeadGateOpen] = useState<boolean>(false);
   const [isVoiceAdvisorOpen, setIsVoiceAdvisorOpen] = useState<boolean>(false);
-  const [modalInitialViewMode, setModalInitialViewMode] = useState<'assembled' | 'exploded' | 'floorplan' | 'maps3d'>(
+  const [modalInitialViewMode, setModalInitialViewMode] = useState<'assembled' | 'maps3d'>(
     import.meta.env.PROD ? 'maps3d' : 'assembled'
   );
   const [isVideoEnded, setIsVideoEnded] = useState<boolean>(false);
@@ -111,16 +111,14 @@ function MainAppContent() {
   // Lead Gate / 3D Access Funnel Trigger
   const handleOpen3DOrGate = (mode?: string | unknown) => {
     handlePrefetch3D();
-    const validModes: Array<'assembled' | 'exploded' | 'floorplan' | 'maps3d'> = [
+    const validModes: Array<'assembled' | 'maps3d'> = [
       'assembled',
-      'exploded',
-      'floorplan',
       'maps3d',
     ];
-    const safeMode: 'assembled' | 'exploded' | 'floorplan' | 'maps3d' = import.meta.env.PROD
+    const safeMode: 'assembled' | 'maps3d' = import.meta.env.PROD
       ? 'maps3d'
       : typeof mode === 'string' && (validModes as string[]).includes(mode)
-        ? (mode as 'assembled' | 'exploded' | 'floorplan' | 'maps3d')
+        ? (mode as 'assembled' | 'maps3d')
         : 'assembled';
 
     setModalInitialViewMode(safeMode);

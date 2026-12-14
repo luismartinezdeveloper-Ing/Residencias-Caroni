@@ -27,6 +27,7 @@ export {
   DoubleSide,
   EdgesGeometry,
   EquirectangularReflectionMapping,
+  Euler,
   ExtrudeGeometry,
   FogExp2,
   Group,

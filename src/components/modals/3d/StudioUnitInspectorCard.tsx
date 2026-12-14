@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { useIntl } from 'react-intl';
-import { Calendar, ChevronDown, ChevronUp, FileText, Layers } from 'lucide-react';
+import { Calendar, ChevronDown, ChevronUp, Layers } from 'lucide-react';
 import { UnitData } from '../../../types/brand';
 import { UNITS_DATA } from '../../../data/brandData';
 import { getUnitFloorFilter, type StudioFloorFilter } from './studioWorkspace';
@@ -17,7 +17,6 @@ interface StudioUnitInspectorCardProps {
   activeFloorFilter: StudioFloorFilter;
   onSelectUnitAndFocus: (unit: UnitData) => void;
   onToggleIsolateLevel: (unit: UnitData) => void;
-  onSwitchToFloorPlan: () => void;
   onRequestVisit?: (unit: UnitData) => void;
 }
 
@@ -37,7 +36,6 @@ export const StudioUnitInspectorCard: React.FC<StudioUnitInspectorCardProps> = (
   activeFloorFilter,
   onSelectUnitAndFocus,
   onToggleIsolateLevel,
-  onSwitchToFloorPlan,
   onRequestVisit,
 }) => {
   const intl = useIntl();
@@ -221,15 +219,6 @@ export const StudioUnitInspectorCard: React.FC<StudioUnitInspectorCardProps> = (
                     : 'studio3d.unitCard.isolateLevel',
                 })}
               </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={onSwitchToFloorPlan}
-              className={`min-h-[34px] px-3 rounded-full text-[11px] flex items-center gap-1.5 cursor-pointer transition-all duration-200 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8C7452] ${LIQUID_GLASS_BTN_SUBTLE_SURFACE}`}
-            >
-              <FileText className="w-3.5 h-3.5 shrink-0 text-[#75603F]" aria-hidden="true" />
-              <span>{intl.formatMessage({ id: 'studio3d.unitCard.viewPlan' })}</span>
             </button>
 
             {onRequestVisit && (

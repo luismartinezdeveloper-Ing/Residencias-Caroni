@@ -94,9 +94,14 @@ export interface Maps3DGeodeticConfig {
   ) => Maps3DCameraTarget;
 }
 
+/**
+ * Centro del lote calibrado sobre los mosaicos fotorrealistas de Google (Entorno 3D): el punto
+ * anterior (10.5077296, -66.8548157) caía sobre el eje de la Transversal 8; el lote está 22 m al
+ * norte y 23 m al este. Fijado en código para que la web publicada y cualquier navegador lo usen.
+ */
 export const ALTAMIRA_EXACT_COORDS: GeodeticCoordinates = {
-  lat: 10.5077296,
-  lng: -66.8548157,
+  lat: 10.5079272,
+  lng: -66.8546056,
   altitude: 69,
 } as const;
 

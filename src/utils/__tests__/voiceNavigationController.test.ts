@@ -17,12 +17,9 @@ describe('VoiceNavigationController - Parsing de Comandos y Resiliencia', () => 
     expect(controller.getIsListening()).toBe(false);
   });
 
-  it('debe parsear correctamente comandos de modo de vista (despiece / ensamblado)', () => {
+  it('debe parsear correctamente comandos de modo de vista (ensamblado) sin vista por niveles', () => {
     const cmdExploded = controller.parseNaturalCommand('despiece vertical de los pisos');
-    expect(cmdExploded.type).toBe('SET_VIEW_MODE');
-    if (cmdExploded.type === 'SET_VIEW_MODE') {
-      expect(cmdExploded.mode).toBe('exploded');
-    }
+    expect(cmdExploded.type === 'SET_VIEW_MODE' && cmdExploded.mode === 'assembled').toBe(false);
 
     const cmdAssembled = controller.parseNaturalCommand('mostrar edificio completo ensamblado');
     expect(cmdAssembled.type).toBe('SET_VIEW_MODE');

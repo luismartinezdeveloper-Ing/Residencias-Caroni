@@ -17,7 +17,7 @@ import {
 import { trackConversionEvent } from '../../services/analyticsService';
 import { useStudio3DEngine } from '../../hooks/useStudio3DEngine';
 import { Studio3DHeader } from './3d/Studio3DHeader';
-import { Studio2DFloorPlanOverlay, Studio3DViewportOverlays } from './3d/Studio3DOverlays';
+import { Studio3DViewportOverlays } from './3d/Studio3DOverlays';
 import { FacadeLoadingBackdrop } from './3d/FacadeLoadingBackdrop';
 import {
   loadSavedStudioWorkspace,
@@ -76,7 +76,6 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
   const effectiveViewMode: StudioViewMode = onlyMaps3D ? 'maps3d' : viewMode;
 
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
-  const [planType, setPlanType] = useState<'Social' | 'Privada'>('Social');
   const [isChatOpen, setIsChatOpen] = useState<boolean>(false);
   const [hasOpenedChat, setHasOpenedChat] = useState<boolean>(false);
 
@@ -333,8 +332,6 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
               voiceFeedback={voiceFeedback}
               lastVoiceCommand={lastVoiceCommand}
               onToggleVoiceControl={handleToggleVoiceControl}
-              isAvilaDebug={engine.isAvilaDebug}
-              onToggleAvilaDebug={engine.handleToggleAvilaDebug}
               isFullscreen={isFullscreen}
               onToggleFullscreen={() => setIsFullscreen((prev) => !prev)}
               onClose={onClose}
@@ -344,15 +341,6 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
             <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 relative min-h-0 overflow-y-auto lg:overflow-hidden">
               <div className="col-span-1 lg:col-span-12 relative h-full min-h-[340px] bg-transparent shrink-0 overflow-hidden">
                 <AnimatePresence>
-                  {!onlyMaps3D && effectiveViewMode === 'floorplan' && (
-                    <Studio2DFloorPlanOverlay
-                      selectedUnit={selectedUnit}
-                      onSelectUnit={onSelectUnit}
-                      planType={planType}
-                      onChangePlanType={setPlanType}
-                    />
-                  )}
-
                   {effectiveViewMode === 'maps3d' && (
                     <motion.div
                       key="maps-3d-view"
@@ -378,9 +366,6 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
                             onSwitchToStudio3D={() => {
                               if (!onlyMaps3D) setViewMode('assembled');
                             }}
-                            onSwitchToFloorPlan={() => {
-                              if (!onlyMaps3D) setViewMode('floorplan');
-                            }}
                             allowStudioSwitch={!onlyMaps3D}
                             onClose={onClose}
                           />
@@ -395,7 +380,6 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
                     mountRef={engine.mountRef}
                     tooltipRef={engine.tooltipRef}
                     compassRef={engine.compassRef}
-                    explodedCalloutRefs={engine.explodedCalloutRefs}
                     viewMode={effectiveViewMode}
                     hasWebGLError={engine.hasWebGLError}
                     onRetryWebGL={engine.handleRetryWebGL}
@@ -408,7 +392,6 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
                     onSelectUnit={onSelectUnit}
                     onSelectUnitAndFocus={engine.selectUnitAndFocus}
                     onToggleIsolateLevel={engine.toggleIsolateSelectedLevel}
-                    onSwitchToFloorPlan={() => setViewMode('floorplan')}
                     onRequestVisit={onRequestVisit}
                     cameraView={engine.cameraView}
                     onSelectCameraPreset={engine.setCameraPreset}
@@ -428,8 +411,6 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
                     onShiftPivotHeight={engine.handleShiftPivotHeight}
                     onZoomChange={engine.handleZoomChange}
                     onAlignNorth={engine.handleAlignNorth}
-                    isAvilaDebug={engine.isAvilaDebug}
-                    onToggleAvilaDebug={engine.handleToggleAvilaDebug}
                     saveToastVisible={engine.saveToastVisible}
                     lastSavedLabel={engine.lastSavedLabel}
                     onPersistWorkspace={() => engine.persistWorkspaceNow(true)}

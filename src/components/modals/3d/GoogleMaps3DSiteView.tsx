@@ -6,7 +6,7 @@
  * Ingeniería de Software & Experiencia Interactiva: Ing. Luis Martinez
  *
  * Integra Google Maps Photorealistic 3D Tiles mediante Map3DElement centrado
- * exactamente en Altamira (10.5077296, -66.8548157, 69), planta el modelo GLB
+ * exactamente en Altamira (10.5079272, -66.8546056, 69), planta el modelo GLB
  * maestro calibrado a las proporciones reales de la obra y superpone la capa
  * topográfica real hacia el Parque Nacional El Ávila.
  * ============================================================================
@@ -93,7 +93,6 @@ interface GoogleMaps3DSiteViewProps {
   solarTimeMode?: SolarTimeMode;
   onSelectSolarMode?: (mode: SolarTimeMode) => void;
   onSwitchToStudio3D: () => void;
-  onSwitchToFloorPlan: () => void;
   allowStudioSwitch?: boolean;
   onClose?: () => void;
 }
@@ -103,7 +102,6 @@ export const GoogleMaps3DSiteView: React.FC<GoogleMaps3DSiteViewProps> = ({
   solarTimeMode = 'morning',
   onSelectSolarMode,
   onSwitchToStudio3D,
-  onSwitchToFloorPlan,
   allowStudioSwitch = !import.meta.env.PROD,
   onClose,
 }) => {
@@ -1668,22 +1666,13 @@ export const GoogleMaps3DSiteView: React.FC<GoogleMaps3DSiteViewProps> = ({
         </div>
         <div className="flex items-center gap-2">
           {allowStudioSwitch ? (
-            <>
-              <button
-                type="button"
-                onClick={onSwitchToStudio3D}
-                className="font-meta text-[10px] px-4 py-2 rounded-full bg-[#C9A86A] text-[#0A0908] font-bold cursor-pointer"
-              >
-                {intl.formatMessage({ id: 'maps3d.webgl.backStudio' })}
-              </button>
-              <button
-                type="button"
-                onClick={onSwitchToFloorPlan}
-                className="font-meta text-[10px] px-4 py-2 rounded-full border border-[#C9A86A]/40 text-[#FAF8F5] hover:bg-white/5 cursor-pointer"
-              >
-                {intl.formatMessage({ id: 'maps3d.webgl.viewPlans' })}
-              </button>
-            </>
+            <button
+              type="button"
+              onClick={onSwitchToStudio3D}
+              className="font-meta text-[10px] px-4 py-2 rounded-full bg-[#C9A86A] text-[#0A0908] font-bold cursor-pointer"
+            >
+              {intl.formatMessage({ id: 'maps3d.webgl.backStudio' })}
+            </button>
           ) : (
             onClose && (
               <button
@@ -1712,12 +1701,12 @@ export const GoogleMaps3DSiteView: React.FC<GoogleMaps3DSiteViewProps> = ({
             {isEn ? (
               <>
                 Configure <code className="text-[#C9A86A]">VITE_GOOGLE_MAPS_API_KEY</code> to
-                enable Photorealistic 3D Tiles in Altamira (10.5077296, -66.8548157).
+                enable Photorealistic 3D Tiles in Altamira (10.5079272, -66.8546056).
               </>
             ) : (
               <>
                 Configura la variable <code className="text-[#C9A86A]">VITE_GOOGLE_MAPS_API_KEY</code>{' '}
-                para activar la capa de Photorealistic 3D Tiles en Altamira (10.5077296, -66.8548157).
+                para activar la capa de Photorealistic 3D Tiles en Altamira (10.5079272, -66.8546056).
               </>
             )}
           </p>
@@ -2126,7 +2115,6 @@ export const GoogleMaps3DSiteView: React.FC<GoogleMaps3DSiteViewProps> = ({
             onSelectTourStep={(idx) => flyToTourStep(idx, true)}
             onCloseHotspot={() => setActiveHotspotId(null)}
             onSwitchToStudio3D={onSwitchToStudio3D}
-            onSwitchToFloorPlan={onSwitchToFloorPlan}
             allowStudioSwitch={allowStudioSwitch}
           />
         )}

@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { useIntl } from 'react-intl';
-import { motion } from 'motion/react';
 import {
   ArrowDown,
   ArrowUp,
@@ -33,7 +32,6 @@ import {
 import { UnitData } from '../../../types/brand';
 import { UNITS_DATA } from '../../../data/brandData';
 import { ArchitecturalElevation } from '../../ui/drawings/ArchitecturalElevation';
-import { FloorPlanSchema } from '../../ui/drawings/FloorPlanSchema';
 import type { SolarTimeMode } from './ArchitecturalScene';
 import type { ProgressiveLoadStageInfo } from './Progressive3DAssetPipeline';
 import { FacadeLoadingBackdrop } from './FacadeLoadingBackdrop';
@@ -53,128 +51,10 @@ import {
   LIQUID_GLASS_DOCK_SURFACE,
 } from './liquidGlassTokens';
 
-interface Studio2DFloorPlanOverlayProps {
-  selectedUnit: UnitData;
-  onSelectUnit: (unit: UnitData) => void;
-  planType: 'Social' | 'Privada';
-  onChangePlanType: (plan: 'Social' | 'Privada') => void;
-}
-
-export const Studio2DFloorPlanOverlay: React.FC<Studio2DFloorPlanOverlayProps> = ({
-  selectedUnit,
-  onSelectUnit,
-  planType,
-  onChangePlanType,
-}) => {
-  const intl = useIntl();
-
-  return (
-    <motion.div
-      key="2d-view"
-      initial={{ opacity: 0, scale: 0.98 }}
-      animate={{ opacity: 1, scale: 1 }}
-      exit={{ opacity: 0, scale: 0.98 }}
-      transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
-      className="absolute inset-0 z-20 bg-[#FAF9F6] flex flex-col pt-[calc(env(safe-area-inset-top)+4.25rem)] sm:pt-[76px] pb-6 px-4 sm:px-10 lg:px-16 overflow-y-auto"
-    >
-      {/* Selector directo de las 8 residencias */}
-      <div className="max-w-4xl mx-auto w-full mb-4 z-30 pointer-events-auto">
-        <div className="text-center font-meta text-[10px] tracking-[0.18em] uppercase text-[#8C7452] mb-2">
-          {intl.formatMessage({ id: 'studio3d.floorplan.selectUnitLabel' })}
-        </div>
-        <div
-          role="group"
-          aria-label={intl.formatMessage({ id: 'studio3d.floorplan.selectUnitLabel' })}
-          className="flex flex-wrap items-center justify-center gap-1.5"
-        >
-          {UNITS_DATA.map((unit) => {
-            const isActive = unit.id === selectedUnit.id;
-            return (
-              <button
-                key={unit.id}
-                type="button"
-                onClick={() => {
-                  onSelectUnit(unit);
-                  onChangePlanType('Social');
-                }}
-                aria-pressed={isActive}
-                className={`font-meta text-[10px] px-3 py-1.5 rounded-full whitespace-nowrap transition-colors cursor-pointer min-h-[30px] border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8C7452] ${
-                  isActive
-                    ? 'bg-[#1B1813] text-[#FAF8F5] border-[#1B1813] font-semibold shadow-2xs'
-                    : 'bg-white text-[#1B1813] border-[#C9C4B5] hover:border-[#8C7452] hover:text-[#8C7452]'
-                }`}
-              >
-                {unit.name}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Selector de planta Social / Privada para unidades dúplex */}
-      <div className="flex justify-center mb-5 z-30 pointer-events-auto relative">
-        <div className="flex items-center border border-[#1B1813] bg-white p-1 rounded-full shadow-sm overflow-x-auto max-w-full">
-          {selectedUnit.typology !== 'Residencia' ? (
-            <>
-              <button
-                type="button"
-                onClick={() => onChangePlanType('Social')}
-                className={`font-meta text-[10px] px-3.5 sm:px-4.5 py-1.5 rounded-full whitespace-nowrap transition-colors cursor-pointer min-h-[30px] flex items-center justify-center ${
-                  planType === 'Social'
-                    ? 'bg-[#1B1813] text-[#EFEBE0] font-semibold shadow-2xs'
-                    : 'text-[#1B1813] hover:text-[#8C7452] hover:bg-[#FAF9F6]'
-                }`}
-              >
-                {intl.formatMessage({
-                  id:
-                    selectedUnit.typology === 'Jardín'
-                      ? 'studio3d.floorplan.jardinSocial'
-                      : 'studio3d.floorplan.phSocial',
-                })}
-              </button>
-              <button
-                type="button"
-                onClick={() => onChangePlanType('Privada')}
-                className={`font-meta text-[10px] px-3.5 sm:px-4.5 py-1.5 rounded-full whitespace-nowrap transition-colors cursor-pointer min-h-[30px] flex items-center justify-center ${
-                  planType === 'Privada'
-                    ? 'bg-[#1B1813] text-[#EFEBE0] font-semibold shadow-2xs'
-                    : 'text-[#1B1813] hover:text-[#8C7452] hover:bg-[#FAF9F6]'
-                }`}
-              >
-                {intl.formatMessage({
-                  id:
-                    selectedUnit.typology === 'Jardín'
-                      ? 'studio3d.floorplan.jardinPrivate'
-                      : 'studio3d.floorplan.phPrivate',
-                })}
-              </button>
-            </>
-          ) : (
-            <span className="font-meta text-[10px] px-3.5 sm:px-4.5 py-1.5 rounded-full whitespace-nowrap bg-[#1B1813] text-[#EFEBE0] font-semibold min-h-[30px] flex items-center justify-center">
-              {intl.formatMessage({ id: 'studio3d.floorplan.singleLevel' })}
-            </span>
-          )}
-        </div>
-      </div>
-
-      <div className="max-w-4xl mx-auto w-full flex-1 flex flex-col justify-center my-auto">
-        <FloorPlanSchema
-          typology={selectedUnit.typology as 'Jardín' | 'Residencia' | 'Mirador'}
-          orientation={selectedUnit.orientation as 'Norte' | 'Sur'}
-          planType={planType}
-        />
-      </div>
-    </motion.div>
-  );
-};
-
 interface Studio3DViewportOverlaysProps {
   mountRef: React.RefObject<HTMLDivElement | null>;
   tooltipRef: React.RefObject<HTMLDivElement | null>;
   compassRef: React.RefObject<SVGSVGElement | null>;
-  explodedCalloutRefs: React.RefObject<
-    Record<'pb' | 'p2' | 'p3' | 'mirador', HTMLButtonElement | null>
-  >;
   viewMode: StudioViewMode;
   hasWebGLError: boolean;
   onRetryWebGL: () => void;
@@ -187,7 +67,6 @@ interface Studio3DViewportOverlaysProps {
   onSelectUnit: (unit: UnitData) => void;
   onSelectUnitAndFocus: (unit: UnitData) => void;
   onToggleIsolateLevel: (unit: UnitData) => void;
-  onSwitchToFloorPlan: () => void;
   onRequestVisit?: (unit: UnitData) => void;
   cameraView: StudioCameraView;
   onSelectCameraPreset: (preset: StudioCameraView) => void;
@@ -205,8 +84,6 @@ interface Studio3DViewportOverlaysProps {
   onShiftPivotHeight: (deltaY: number) => void;
   onZoomChange: (delta: number) => void;
   onAlignNorth: () => void;
-  isAvilaDebug: boolean;
-  onToggleAvilaDebug: () => void;
   saveToastVisible: boolean;
   lastSavedLabel: string | null;
   onPersistWorkspace: () => void;
@@ -259,22 +136,10 @@ const HERO_GLASS_BTN_ACTIVE =
 const HERO_GLASS_BTN_INACTIVE =
   'text-[#FAF9F6] hover:text-white hover:bg-white/16 border border-transparent hover:border-white/25';
 
-const EXPLODED_CALLOUT_ITEMS: ReadonlyArray<{
-  levelKey: 'pb' | 'p2' | 'p3' | 'mirador';
-  floorFilter: Exclude<StudioFloorFilter, 'ALL'>;
-  labelId: string;
-}> = [
-  { levelKey: 'mirador', floorFilter: 'MIRADOR', labelId: 'studio3d.exploded.mirador' },
-  { levelKey: 'p3', floorFilter: 'P3', labelId: 'studio3d.exploded.p3' },
-  { levelKey: 'p2', floorFilter: 'P2', labelId: 'studio3d.exploded.p2' },
-  { levelKey: 'pb', floorFilter: 'PB', labelId: 'studio3d.exploded.pb' },
-];
-
 export const Studio3DViewportOverlays: React.FC<Studio3DViewportOverlaysProps> = ({
   mountRef,
   tooltipRef,
   compassRef,
-  explodedCalloutRefs,
   viewMode,
   hasWebGLError,
   onRetryWebGL,
@@ -287,7 +152,6 @@ export const Studio3DViewportOverlays: React.FC<Studio3DViewportOverlaysProps> =
   onSelectUnit,
   onSelectUnitAndFocus,
   onToggleIsolateLevel,
-  onSwitchToFloorPlan,
   onRequestVisit,
   cameraView,
   onSelectCameraPreset,
@@ -305,8 +169,6 @@ export const Studio3DViewportOverlays: React.FC<Studio3DViewportOverlaysProps> =
   onShiftPivotHeight,
   onZoomChange,
   onAlignNorth,
-  isAvilaDebug,
-  onToggleAvilaDebug,
   saveToastVisible,
   lastSavedLabel,
   onPersistWorkspace,
@@ -319,7 +181,7 @@ export const Studio3DViewportOverlays: React.FC<Studio3DViewportOverlaysProps> =
   const intl = useIntl();
   const [isHelpOpen, setIsHelpOpen] = useState<boolean>(false);
   const [isBottomDockOpen, setIsBottomDockOpen] = useState<boolean>(false);
-  const is3DVisible = viewMode === 'assembled' || viewMode === 'exploded';
+  const is3DVisible = viewMode === 'assembled';
   // Sin WebGL se muestra la elevación 2D de respaldo, que sí necesita los controles.
   const areControlsVisible = isSceneReady || hasWebGLError;
   const localeTag = intl.locale === 'en' ? 'en-US' : 'es-VE';
@@ -371,24 +233,6 @@ export const Studio3DViewportOverlays: React.FC<Studio3DViewportOverlaysProps> =
             ref={mountRef}
             className="w-full h-full cursor-architectural-orbit relative overflow-hidden"
           />
-
-          {/* Etiquetas de estrato proyectadas en vista Por Niveles */}
-          {EXPLODED_CALLOUT_ITEMS.map(({ levelKey, floorFilter, labelId }) => (
-            <button
-              key={levelKey}
-              ref={(el) => {
-                if (explodedCalloutRefs.current) {
-                  explodedCalloutRefs.current[levelKey] = el;
-                }
-              }}
-              type="button"
-              onClick={() => onSelectFloorFilter(floorFilter)}
-              style={{ opacity: 0, pointerEvents: 'none', top: 0, left: 0 }}
-              className={`absolute z-20 rounded-full px-3.5 py-1.5 text-[11px] font-medium hover:bg-white transition-opacity duration-200 whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8C7452] ${LIQUID_GLASS_DOCK_SURFACE}`}
-            >
-              {intl.formatMessage({ id: labelId })}
-            </button>
-          ))}
 
           <p className="hidden sm:block absolute left-3 bottom-2 z-10 pointer-events-none select-none font-mono text-[10px] text-[#EFEBE0]/80 [text-shadow:0_1px_2px_rgba(0,0,0,0.65)]">
             {intl.formatMessage({ id: 'studio3d.attribution' })}
@@ -468,7 +312,6 @@ export const Studio3DViewportOverlays: React.FC<Studio3DViewportOverlaysProps> =
             activeFloorFilter={activeFloorFilter}
             onSelectUnitAndFocus={onSelectUnitAndFocus}
             onToggleIsolateLevel={onToggleIsolateLevel}
-            onSwitchToFloorPlan={onSwitchToFloorPlan}
             onRequestVisit={onRequestVisit}
           />
         </div>
@@ -742,23 +585,6 @@ export const Studio3DViewportOverlays: React.FC<Studio3DViewportOverlaysProps> =
             </button>
           ))}
         </div>
-
-        {import.meta.env.DEV && (
-          <div className="flex flex-col rounded-full bg-white/75 backdrop-blur-2xl border border-dashed border-red-500/50 p-1 shadow-md">
-            <button
-              type="button"
-              onClick={onToggleAvilaDebug}
-              aria-label="Resaltar la malla del Ávila (solo desarrollo)"
-              aria-pressed={isAvilaDebug}
-              title="Resaltar la malla del Ávila (solo desarrollo)"
-              className={`w-9 h-9 grid place-items-center rounded-full cursor-pointer transition-colors ${
-                isAvilaDebug ? 'bg-red-600 text-white' : 'text-red-600 hover:bg-white/80'
-              }`}
-            >
-              <Mountain className="w-4 h-4" />
-            </button>
-          </div>
-        )}
       </div>
 
       {/* Pista descartable de primer uso */}

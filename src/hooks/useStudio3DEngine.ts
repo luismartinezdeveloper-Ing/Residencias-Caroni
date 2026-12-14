@@ -47,7 +47,6 @@ function getLevelKeyForUnitId(unitId: string): 'pb' | 'p2' | 'p3' | 'mirador' {
   return 'mirador';
 }
 
-const _calloutScratch = new THREE.Vector3();
 const _invLevelMatScratch = new THREE.Matrix4();
 const _meshLocalMatScratch = new THREE.Matrix4();
 const _meshBoxScratch = new THREE.Box3();
@@ -97,14 +96,6 @@ export function useStudio3DEngine({
   const mountRef = useRef<HTMLDivElement>(null);
   const tooltipRef = useRef<HTMLDivElement>(null);
   const compassRef = useRef<SVGSVGElement | null>(null);
-  const explodedCalloutRefs = useRef<
-    Record<'pb' | 'p2' | 'p3' | 'mirador', HTMLButtonElement | null>
-  >({
-    pb: null,
-    p2: null,
-    p3: null,
-    mirador: null,
-  });
 
   const [isRotating, setIsRotating] = useState<boolean>(false);
   const [isTourActive, setIsTourActive] = useState<boolean>(false);
@@ -142,17 +133,11 @@ export function useStudio3DEngine({
     isBuildingInteractive: false,
   });
   const [retryKey, setRetryKey] = useState<number>(0);
-  const [isAvilaDebug, setIsAvilaDebug] = useState<boolean>(false);
 
   const interactionToolRef = useRef<'orbit' | 'pan'>('orbit');
   useEffect(() => {
     interactionToolRef.current = interactionTool;
   }, [interactionTool]);
-
-  const isAvilaDebugRef = useRef<boolean>(false);
-  useEffect(() => {
-    isAvilaDebugRef.current = isAvilaDebug;
-  }, [isAvilaDebug]);
 
   const saveTimerRef = useRef<number | null>(null);
   const saveToastTimerRef = useRef<number | null>(null);
@@ -218,13 +203,11 @@ export function useStudio3DEngine({
   const updateContextSolarModeRef = useRef<
     ((mode: SolarTimeMode, deltaFactor?: number, cameraPosition?: THREE.Vector3) => void) | null
   >(null);
-  const setAvilaDebugModeRef = useRef<((enabled: boolean) => void) | null>(null);
   const getAvilaFurthestDistanceRef = useRef<((cameraPosition: THREE.Vector3) => number) | null>(null);
   const progressivePipelineRef = useRef<Progressive3DPipelineInstance | null>(null);
 
   const unitMeshesRef = useRef<UnitMeshRegistry>({});
   const levelGroupsRef = useRef<{ [key: string]: THREE.Group }>({});
-  const connectionLinesGroupRef = useRef<THREE.Group | null>(null);
   const buildingRootRef = useRef<THREE.Group | null>(null);
   const altamiraContextGroupRef = useRef<THREE.Group | null>(null);
   const selectedFrameRef = useRef<THREE.LineSegments | null>(null);
@@ -332,18 +315,12 @@ export function useStudio3DEngine({
     };
   }, [isOpen, persistWorkspaceNow]);
 
-  // Sync explosion target and auto-frame level separation when viewMode changes
+  // Re-render al volver a la vista general y cortar el recorrido guiado al pasar al Entorno 3D
   useEffect(() => {
-    const ctrl = controlsStateRef.current;
-    ctrl.targetExplosion = viewMode === 'exploded' ? 1.0 : 0.0;
-    if (viewMode === 'exploded' && !isTourActiveRef.current) {
-      ctrl.targetZoom = Math.max(ctrl.targetZoom, 132);
-      ctrl.targetLookAtY = 17.5;
-      requestRender();
-    } else if (viewMode === 'assembled') {
+    if (viewMode === 'assembled') {
       requestRender();
     }
-    if ((viewMode === 'floorplan' || viewMode === 'maps3d') && isTourActiveRef.current) {
+    if (viewMode === 'maps3d' && isTourActiveRef.current) {
       isTourActiveRef.current = false;
       setIsTourActive(false);
       if (tourTimerRef.current) {
@@ -835,32 +812,6 @@ export function useStudio3DEngine({
 
       updateLightingMode(solarModeRef.current, true);
 
-      // Líneas guía de despiece estructural
-      const connLinesGroup = new THREE.Group();
-      const lineCoords = [
-        [-11.0, -8.0],
-        [11.0, -8.0],
-        [-11.0, 8.0],
-        [11.0, 8.0],
-      ];
-      lineCoords.forEach(([x, z]) => {
-        const linePoints = [new THREE.Vector3(x, -4.0, z), new THREE.Vector3(x, 26.5, z)];
-        const lineGeo = new THREE.BufferGeometry().setFromPoints(linePoints);
-        const dottedLineMat = new THREE.LineDashedMaterial({
-          color: 0x8c7452,
-          dashSize: 0.6,
-          gapSize: 0.4,
-          transparent: true,
-          opacity: 0.6,
-        });
-        const axisLine = new THREE.Line(lineGeo, dottedLineMat);
-        axisLine.computeLineDistances();
-        connLinesGroup.add(axisLine);
-      });
-      connLinesGroup.visible = false;
-      scene.add(connLinesGroup);
-      connectionLinesGroupRef.current = connLinesGroup;
-
       isCompilingShaders = true;
       try {
         await renderer.compileAsync(scene, camera);
@@ -889,13 +840,11 @@ export function useStudio3DEngine({
       const {
         rootGroup: altamiraContextGroup,
         updateContextSolarMode,
-        setAvilaDebugMode,
         getAvilaFurthestPointDistance,
       } = createAltamiraModelContext();
       scene.add(altamiraContextGroup);
       altamiraContextGroupRef.current = altamiraContextGroup;
       updateContextSolarModeRef.current = updateContextSolarMode;
-      setAvilaDebugModeRef.current = setAvilaDebugMode;
       getAvilaFurthestDistanceRef.current = getAvilaFurthestPointDistance;
 
       const initialMaxDist = getAvilaFurthestPointDistance(camera.position);
@@ -903,9 +852,6 @@ export function useStudio3DEngine({
       camera.updateProjectionMatrix();
 
       updateContextSolarMode(solarModeRef.current, 1.0, camera.position);
-      if (isAvilaDebugRef.current) {
-        setAvilaDebugMode(true);
-      }
       needsRenderRef.current = true;
 
       await yieldToMainThread();
@@ -1285,7 +1231,7 @@ export function useStudio3DEngine({
     const animate = () => {
       animationFrameRef.current = requestAnimationFrame(animate);
 
-      if (viewModeRef.current === 'floorplan' || viewModeRef.current === 'maps3d') {
+      if (viewModeRef.current === 'maps3d') {
         renderedPrevFrame = false;
         return;
       }
@@ -1357,13 +1303,10 @@ export function useStudio3DEngine({
         Math.abs(controlsStateRef.current.targetZoom - controlsStateRef.current.zoom) > 0.005 ||
         Math.abs(controlsStateRef.current.targetPanX - controlsStateRef.current.panX) > 0.005 ||
         Math.abs(controlsStateRef.current.targetPanZ - controlsStateRef.current.panZ) > 0.005 ||
-        Math.abs(controlsStateRef.current.targetLookAtY - controlsStateRef.current.currentLookAtY) > 0.005 ||
-        Math.abs(controlsStateRef.current.targetExplosion - controlsStateRef.current.currentExplosion) > 0.001;
+        Math.abs(controlsStateRef.current.targetLookAtY - controlsStateRef.current.currentLookAtY) > 0.005;
 
-      const isExploding =
-        Math.abs(controlsStateRef.current.targetExplosion - controlsStateRef.current.currentExplosion) > 0.001;
       if (renderer && renderer.shadowMap.enabled) {
-        if (isExploding || isLightingTransitioning) {
+        if (isLightingTransitioning) {
           renderer.shadowMap.needsUpdate = true;
         }
       }
@@ -1405,97 +1348,18 @@ export function useStudio3DEngine({
         7.0,
         dtSec
       );
-      controlsStateRef.current.currentExplosion = THREE.MathUtils.damp(
-        controlsStateRef.current.currentExplosion,
-        controlsStateRef.current.targetExplosion,
-        6.5,
-        dtSec
-      );
-
-      const exp = controlsStateRef.current.currentExplosion;
-
-      const groups = levelGroupsRef.current;
-      if (groups && groups.pb) {
-        groups.sotano.position.y = -6.5 * exp;
-        groups.pb.position.y = 0;
-        groups.p2.position.y = 4.8 * exp;
-        groups.p3.position.y = 9.6 * exp;
-        groups.mirador.position.y = 14.4 * exp;
-        groups.pergola.position.y = 19.8 * exp;
-      }
-
-      if (altamiraContextGroupRef.current) {
-        altamiraContextGroupRef.current.position.y = -6.5 * exp;
-      }
-
-      if (connectionLinesGroupRef.current) {
-        connectionLinesGroupRef.current.visible = exp > 0.05;
-      }
-
       const rX = controlsStateRef.current.rotationX;
       const rY = controlsStateRef.current.rotationY;
       const zoom = controlsStateRef.current.zoom;
       const panX = controlsStateRef.current.panX;
       const panZ = controlsStateRef.current.panZ;
-      const lookAtY = controlsStateRef.current.currentLookAtY + exp * 6;
+      const lookAtY = controlsStateRef.current.currentLookAtY;
 
       camera.position.x = panX + Math.sin(rY) * Math.cos(rX) * zoom;
       camera.position.y = Math.sin(rX) * zoom + lookAtY;
       camera.position.z = panZ + Math.cos(rY) * Math.cos(rX) * zoom;
       camera.lookAt(panX, lookAtY, panZ);
       if (compassRef.current) compassRef.current.style.transform = `rotate(${((rY * 180) / Math.PI).toFixed(1)}deg)`;
-
-      // Proyección GPU-light de etiquetas de estrato en modo Por Niveles (sin re-renders ni allocations)
-      const calloutKeys: ReadonlyArray<'pb' | 'p2' | 'p3' | 'mirador'> = ['pb', 'p2', 'p3', 'mirador'];
-      const showCallouts =
-        viewModeRef.current === 'exploded' &&
-        activeFloorFilterRef.current === 'ALL' &&
-        exp > 0.25 &&
-        Boolean(mountRef.current);
-      if (showCallouts && mountRef.current) {
-        const rectW = mountRef.current.clientWidth || 800;
-        const rectH = mountRef.current.clientHeight || 500;
-        const baseYByLevel: Record<'pb' | 'p2' | 'p3' | 'mirador', number> = {
-          pb: 4.5,
-          p2: 10.2,
-          p3: 14.5,
-          mirador: 20.5,
-        };
-        for (let idx = 0; idx < calloutKeys.length; idx++) {
-          const levelKey = calloutKeys[idx];
-          const el = explodedCalloutRefs.current[levelKey];
-          const grp = groups?.[levelKey];
-          if (!el || !grp || !grp.visible) {
-            if (el) {
-              el.style.opacity = '0';
-              el.style.pointerEvents = 'none';
-            }
-            continue;
-          }
-          _calloutScratch.set(22, baseYByLevel[levelKey] + grp.position.y, 0);
-          _calloutScratch.project(camera);
-          if (_calloutScratch.z > 1 || _calloutScratch.z < -1) {
-            el.style.opacity = '0';
-            el.style.pointerEvents = 'none';
-            continue;
-          }
-          const rawX = (_calloutScratch.x * 0.5 + 0.5) * rectW;
-          const rawY = (-_calloutScratch.y * 0.5 + 0.5) * rectH;
-          const clampedX = Math.max(14, Math.min(rectW - 156, rawX));
-          const clampedY = Math.max(46, Math.min(rectH - 104, rawY));
-          el.style.transform = `translate3d(${clampedX.toFixed(1)}px, ${clampedY.toFixed(1)}px, 0)`;
-          el.style.opacity = String(Math.min(1, Math.max(0, (exp - 0.25) / 0.45)));
-          el.style.pointerEvents = 'auto';
-        }
-      } else {
-        for (let idx = 0; idx < calloutKeys.length; idx++) {
-          const el = explodedCalloutRefs.current[calloutKeys[idx]];
-          if (el && el.style.opacity !== '0') {
-            el.style.opacity = '0';
-            el.style.pointerEvents = 'none';
-          }
-        }
-      }
 
       if (getAvilaFurthestDistanceRef.current && isSceneMoving) {
         const maxDist = getAvilaFurthestDistanceRef.current(camera.position);
@@ -1574,7 +1438,7 @@ export function useStudio3DEngine({
         onCloseRef.current();
         return;
       }
-      if (viewModeRef.current !== 'assembled' && viewModeRef.current !== 'exploded') return;
+      if (viewModeRef.current !== 'assembled') return;
       const target = e.target as HTMLElement | null;
       if (
         target &&
@@ -1714,7 +1578,6 @@ export function useStudio3DEngine({
         }
       }
       updateContextSolarModeRef.current = null;
-      setAvilaDebugModeRef.current = null;
       getAvilaFurthestDistanceRef.current = null;
     };
   }, [isOpen, retryKey, persistWorkspaceNow, scheduleWorkspaceSave, requestRender]);
@@ -1744,7 +1607,7 @@ export function useStudio3DEngine({
       setTourStepIndex(safeIdx);
       setIsRotating(false);
       setActiveFloorFilter('ALL');
-      if (viewModeRef.current === 'floorplan' || viewModeRef.current === 'maps3d') {
+      if (viewModeRef.current === 'maps3d') {
         setViewMode('assembled');
       }
 
@@ -1810,21 +1673,6 @@ export function useStudio3DEngine({
     },
     [stopTour, requestRender, scheduleWorkspaceSave]
   );
-
-  const handleToggleAvilaDebug = useCallback(() => {
-    setIsAvilaDebug((prev) => {
-      const next = !prev;
-      isAvilaDebugRef.current = next;
-      if (setAvilaDebugModeRef.current) {
-        setAvilaDebugModeRef.current(next);
-      }
-      if (rendererRef.current) {
-        rendererRef.current.shadowMap.needsUpdate = true;
-      }
-      requestRender();
-      return next;
-    });
-  }, [requestRender]);
 
   const setCameraPreset = useCallback(
     (preset: StudioCameraView) => {
@@ -1910,7 +1758,6 @@ export function useStudio3DEngine({
     mountRef,
     tooltipRef,
     compassRef,
-    explodedCalloutRefs,
     isRotating,
     setIsRotating,
     isTourActive,
@@ -1933,11 +1780,9 @@ export function useStudio3DEngine({
     hasWebGLError,
     isSceneReady,
     progressiveStage,
-    isAvilaDebug,
     getStudioCameraSnapshot,
     restoreControlsFromSaved,
     persistWorkspaceNow,
-    handleToggleAvilaDebug,
     setCameraPreset,
     handleSelectFloorFilter,
     handleShiftPivotHeight,

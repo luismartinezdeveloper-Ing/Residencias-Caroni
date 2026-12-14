@@ -45,7 +45,7 @@ const THUMB_GROUP_FLOOR_CODE: Record<GalleryFloorId, string> = {
 export interface HorizontalGalleryProps {
   onOpen3DModal?: (
     unit?: UnitData,
-    mode?: 'assembled' | 'exploded' | 'floorplan' | 'maps3d'
+    mode?: 'assembled' | 'maps3d'
   ) => void;
   onNavigatePlans?: () => void;
   onPrefetch3D?: () => void;

@@ -244,7 +244,8 @@ export const ARCHITECTURAL_HOTSPOTS: ReadonlyArray<ArchitecturalHotspot> = [
 ];
 
 export const METERS_PER_DEG_LAT = 111320;
-export const CALIBRATION_STORAGE_KEY = 'residencias_caroni_maps3d_calibration_v8';
+// v9: el desplazamiento guardado en v8 ya está incorporado al centro del lote (ALTAMIRA_EXACT_COORDS)
+export const CALIBRATION_STORAGE_KEY = 'residencias_caroni_maps3d_calibration_v9';
 export const MAPS_CAMERA_STORAGE_KEY = 'residencias_caroni_maps3d_camera_v4';
 export const MAX_OFFSET_METERS = 150;
 export const MIN_VALID_ALTAMIRA_MSL = 400;

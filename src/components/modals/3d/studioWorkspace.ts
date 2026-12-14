@@ -1,7 +1,7 @@
 import { UnitData } from '../../../types/brand';
 import type { SolarTimeMode } from './ArchitecturalScene';
 
-export type StudioPrimaryViewMode = 'assembled' | 'exploded' | 'floorplan' | 'maps3d';
+export type StudioPrimaryViewMode = 'assembled' | 'maps3d';
 export type StudioViewMode = StudioPrimaryViewMode;
 export type StudioCameraView = 'iso' | 'north' | 'south' | 'east' | 'west' | 'top';
 export type StudioFloorFilter = 'ALL' | 'PB' | 'P2' | 'P3' | 'MIRADOR';
@@ -126,8 +126,6 @@ export interface StudioControlsState {
   targetPanZ: number;
   targetLookAtY: number;
   currentLookAtY: number;
-  currentExplosion: number;
-  targetExplosion: number;
   initialPinchDist: number;
   initialPinchZoom: number;
   prevTouchMidX: number;
@@ -136,8 +134,6 @@ export interface StudioControlsState {
 
 export const VALID_VIEW_MODES: ReadonlyArray<StudioPrimaryViewMode> = [
   'assembled',
-  'exploded',
-  'floorplan',
   'maps3d',
 ];
 
@@ -246,8 +242,6 @@ export function createInitialStudioControlsState(
     targetPanZ: saved?.camera.panZ ?? 0,
     targetLookAtY: saved?.camera.lookAtY ?? 14.5,
     currentLookAtY: saved?.camera.lookAtY ?? 14.5,
-    currentExplosion: 0,
-    targetExplosion: 0,
     initialPinchDist: 0,
     initialPinchZoom: DEFAULT_ZOOM,
     prevTouchMidX: 0,

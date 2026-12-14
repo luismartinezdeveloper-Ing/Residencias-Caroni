@@ -19,14 +19,14 @@ const ROOT = process.cwd();
 const OUT = path.join(ROOT, 'src', 'data', 'altamira-context.json');
 
 // Origen = centro del lote/edificio. Por defecto ALTAMIRA_EXACT_COORDS (useMaps3DGeodeticConfig.ts),
-// que cae sobre el eje de la Transversal 8: pasar --lat/--lng del centro real del lote y --confirmado.
+// (centro del lote calibrado en el Entorno 3D). Pasar --confirmado para dibujar las calles.
 const arg = (name) => {
   const i = process.argv.indexOf(name);
   return i > 0 ? process.argv[i + 1] : undefined;
 };
 const ORIGIN = {
-  lat: Number(arg('--lat') ?? 10.5077296),
-  lng: Number(arg('--lng') ?? -66.8548157),
+  lat: Number(arg('--lat') ?? 10.5079272),
+  lng: Number(arg('--lng') ?? -66.8546056),
 };
 const ORIGIN_CONFIRMED = process.argv.includes('--confirmado');
 // El GLB está girado -0.8° respecto al Norte geográfico (GLB_TRUE_NORTH_CORRECTION_DEG)
@@ -50,6 +50,17 @@ function toLocal(lat, lng) {
   const e = east * Math.cos(h) + north * Math.sin(h);
   const n = -east * Math.sin(h) + north * Math.cos(h);
   return [Math.round(e * 10) / 10, Math.round(-n * 10) / 10];
+}
+
+/**
+ * Corrección de OSM respecto a los mosaicos fotorrealistas de Google en este sector: la
+ * Av. Antonio José Istúriz está trazada ~9 m al norte de su posición real (atravesaba el lote).
+ * Se desplazan calles y edificios de OSM perpendicularmente a esa vía (rumbo ~-13°).
+ */
+const OSM_ALIGN = { east: 2.0, south: 8.8 };
+function toLocalOsm(lat, lng) {
+  const [x, z] = toLocal(lat, lng);
+  return [Math.round((x + OSM_ALIGN.east) * 10) / 10, Math.round((z + OSM_ALIGN.south) * 10) / 10];
 }
 
 /** coordenadas locales -> lat/lng (inversa de toLocal) */
@@ -155,7 +166,7 @@ async function main() {
   const roads = [];
   for (const el of elements) {
     if (el.type !== 'way' || !el.geometry) continue;
-    const pts = el.geometry.map((g) => toLocal(g.lat, g.lon));
+    const pts = el.geometry.map((g) => toLocalOsm(g.lat, g.lon));
     const tags = el.tags || {};
     if (tags.building) {
       if (pts.length < 4) continue;
@@ -173,6 +184,7 @@ async function main() {
       origin: ORIGIN,
       // Sólo con origen confirmado el Estudio dibuja las calles reales (si no, cruzarían el edificio)
       originConfirmed: ORIGIN_CONFIRMED,
+      osmAlignMeters: OSM_ALIGN,
       modelHeadingDeg: MODEL_HEADING_DEG,
       axes: 'x = Este, z = Sur (metros, coordenadas del GLB)',
       siteElevationMsl: siteElevation,
