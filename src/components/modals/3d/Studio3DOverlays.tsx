@@ -320,6 +320,8 @@ export const Studio3DViewportOverlays: React.FC<Studio3DViewportOverlaysProps> =
   const [isHelpOpen, setIsHelpOpen] = useState<boolean>(false);
   const [isBottomDockOpen, setIsBottomDockOpen] = useState<boolean>(false);
   const is3DVisible = viewMode === 'assembled' || viewMode === 'exploded';
+  // Sin WebGL se muestra la elevación 2D de respaldo, que sí necesita los controles.
+  const areControlsVisible = isSceneReady || hasWebGLError;
   const localeTag = intl.locale === 'en' ? 'en-US' : 'es-VE';
 
   const stageNum = Math.max(1, Math.min(5, progressiveStage.stageIndex));
@@ -392,15 +394,16 @@ export const Studio3DViewportOverlays: React.FC<Studio3DViewportOverlaysProps> =
             {intl.formatMessage({ id: 'studio3d.attribution' })}
           </p>
 
-          {!isSceneReady && (
-            <FacadeLoadingBackdrop
-              title={loaderLabel}
-              subtitle={loaderDetail}
-              progressPercent={progressiveStage.progressPercent}
-              footerLabel={`${intl.formatMessage({ id: 'studio3d.loader.brandFooter' })} · ${progressiveStage.progressPercent}%`}
-              className="z-20"
-            />
-          )}
+          {/* Misma cortina que el Entorno 3D: cubre los controles y se desvanece al estar lista la escena */}
+          <FacadeLoadingBackdrop
+            title={loaderLabel}
+            subtitle={loaderDetail}
+            progressPercent={progressiveStage.progressPercent}
+            footerLabel={`${intl.formatMessage({ id: 'studio3d.loader.brandFooter' })} · ${progressiveStage.progressPercent}%`}
+            hidden={isSceneReady}
+            fadeOutOnReady
+            className="z-[35]"
+          />
 
           {isSceneReady && progressiveStage.progressPercent < 100 && (
             <div className={`absolute top-[98px] sm:top-[68px] right-3 z-20 pointer-events-none rounded-2xl px-3.5 py-2 flex items-center gap-2.5 ${LIQUID_GLASS_DOCK_SURFACE}`}>
@@ -445,6 +448,14 @@ export const Studio3DViewportOverlays: React.FC<Studio3DViewportOverlaysProps> =
         </div>
       )}
 
+      {/* Controles y paneles: aparecen con un fundido cuando la escena está lista, como en el Entorno 3D */}
+      <div
+        className={`transition-opacity duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+          areControlsVisible ? 'opacity-100' : 'opacity-0 pointer-events-none'
+        }`}
+        aria-hidden={!areControlsVisible}
+        inert={!areControlsVisible}
+      >
       {/* Columna izquierda combinada: Ficha Activa + Selector 8 Residencias + Estratos (sin colisión vertical) */}
       <div
         className={`absolute left-3 top-[98px] sm:left-5 sm:top-[68px] z-30 pointer-events-none flex flex-col gap-2 max-h-[calc(100%-10.5rem)] sm:max-h-[calc(100%-8.5rem)] overflow-y-auto no-scrollbar transition-[opacity,translate] duration-300 ${
@@ -946,6 +957,7 @@ export const Studio3DViewportOverlays: React.FC<Studio3DViewportOverlaysProps> =
             </span>
           </div>
         </button>
+      </div>
       </div>
     </div>
   );
