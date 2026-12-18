@@ -16,9 +16,35 @@ export default defineConfig(({ mode }) => {
       'import.meta.env.VITE_GOOGLE_MAPS_API_KEY': JSON.stringify(googleMapsApiKey),
     },
     resolve: {
+      dedupe: ['react', 'react-dom'],
       alias: {
         '@': path.resolve(__dirname, '.'),
       },
+    },
+    optimizeDeps: {
+      include: [
+        'react',
+        'react-dom',
+        'react-dom/client',
+        'react/jsx-runtime',
+        'react/jsx-dev-runtime',
+        'react-intl',
+        'motion/react',
+        'lucide-react',
+        '@sentry/react',
+        '@vis.gl/react-google-maps',
+        '@vis.gl/react-google-maps/3d',
+        'three',
+        'three/addons/postprocessing/EffectComposer.js',
+        'three/addons/postprocessing/GTAOPass.js',
+        'three/addons/postprocessing/OutputPass.js',
+        'three/addons/postprocessing/RenderPass.js',
+        'three/examples/jsm/exporters/KTX2Exporter.js',
+        'three/examples/jsm/loaders/DRACOLoader.js',
+        'three/examples/jsm/loaders/GLTFLoader.js',
+        'three/examples/jsm/loaders/HDRLoader.js',
+        'three/examples/jsm/loaders/KTX2Loader.js',
+      ],
     },
     build: {
       // server.ts sirve public/ directamente en Cloud Run; en Vercel (VERCEL=1) se copia public/ dentro de dist/
