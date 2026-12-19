@@ -3,6 +3,7 @@ import { motion } from 'motion/react';
 import { useIntl } from 'react-intl';
 import { ExperienceHeader, NavSection } from './components/layout/ExperienceHeader';
 import { ResidenceHero } from './components/sections/ResidenceHero';
+import VisitModal from './components/modals/VisitModal';
 import { HorizontalGallery } from './components/sections/HorizontalGallery';
 import { InteractiveElevationViewer } from './components/sections/InteractiveElevationViewer';
 import { PrivateAdvisoryCTA } from './components/sections/PrivateAdvisoryCTA';
@@ -34,7 +35,6 @@ const ConfidentialityModal = lazy(() =>
 const LeadGateModal = lazy(() =>
   import('./components/modals/LeadGateModal').then((m) => ({ default: m.LeadGateModal }))
 );
-const VisitModal = lazy(() => import('./components/modals/VisitModal'));
 
 function MainAppContent() {
   const intl = useIntl();
@@ -211,9 +211,7 @@ function MainAppContent() {
       )}
 
       {visit && (
-        <Suspense fallback={null}>
-          <VisitModal unit={visit.unit} onClose={() => setVisit(null)} />
-        </Suspense>
+        <VisitModal unit={visit.unit} onClose={() => setVisit(null)} />
       )}
 
       {/* Confidentiality & Accreditation Modal */}

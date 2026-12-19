@@ -56,6 +56,22 @@ test.describe('Residencias Caroní · Plataforma Institucional E2E', () => {
     });
   });
 
+  test('la primera visita sin conexión ofrece el correo de contacto', async ({ page, context }) => {
+    await page.goto('/');
+    const trigger = page.locator('#obra').getByRole('button', { name: 'Solicitar visita privada' });
+    await expect(trigger).toBeVisible();
+    await context.setOffline(true);
+    await trigger.click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel('Nombre y apellido').fill('Ana López');
+    await dialog.getByLabel('Correo electrónico').fill('ana@visit.test');
+    await dialog.getByLabel('Teléfono').fill('0261 555 1234');
+    await dialog.getByRole('button', { name: 'Enviar solicitud' }).click();
+    await expect(dialog.getByRole('alert').getByRole('link')).toHaveAttribute('href', /^mailto:/);
+    await page.keyboard.press('Escape');
+    await expect(trigger).toBeFocused();
+  });
+
   test('visita en inglés sin acreditar y dossier separado', async ({ page }) => {
     await page.route('**/api/leads', (route) => route.fulfill({ json: { success: true } }));
     await page.goto('/');
