@@ -168,11 +168,13 @@
     }
     </script>
 
-    <!-- Critical LCP Hero Poster Preload -->
+    <!-- Fachada de portada -->
     <link
       rel="preload"
       as="image"
-      href="/videos/residencias_caroni_4k_poster.webp?v=sr_4k_v2"
+      href="/imagen/exterior/caroni-800.webp"
+      imagesrcset="/imagen/exterior/caroni-800.webp 800w, /imagen/exterior/caroni-1600.webp 1600w"
+      imagesizes="(min-width: 1024px) 55vw, 100vw"
       type="image/webp"
       fetchpriority="high"
     />
@@ -191,4 +193,3 @@
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
-

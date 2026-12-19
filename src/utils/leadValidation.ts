@@ -4,6 +4,8 @@
  * Arquitectura y Desarrollo: Añil Arquitectura & Ing. Luis Martinez
  */
 
+import { parsePhoneNumberFromString } from 'libphonenumber-js/min';
+
 // Lista de dominios de correos temporales, desechables y de pruebas falsas
 export const DISPOSABLE_EMAIL_DOMAINS = new Set([
   'mailinator.com',
@@ -31,8 +33,9 @@ export const DISPOSABLE_EMAIL_DOMAINS = new Set([
   'example.com',
 ]);
 
-// Prefijos móviles y fijos válidos para Venezuela (+58)
-const VENEZUELA_VALID_PREFIXES = ['412', '414', '424', '416', '426', '212'];
+const VENEZUELA_MOBILE_PREFIXES = ['412', '414', '424', '416', '426'];
+// Indicativos geográficos de Venezuela (libphonenumber, VE fixedLine).
+const VENEZUELA_AREA_CODE = /^2(?:12|3[457-9]|[467]\d|[58][1-9]|9[1-6])$/;
 
 export interface ValidationResult {
   isValid: boolean;
@@ -70,20 +73,28 @@ export function validateEmailAddress(email: string): ValidationResult {
  * Valida que un número telefónico tenga la longitud y prefijo legítimos según el país
  */
 export function validatePhoneNumber(rawPhone: string, countryCode: string = '+58'): ValidationResult {
-  const cleanedDigits = (rawPhone || '').replace(/\D/g, '');
+  const result = normalizePhoneNumber(rawPhone, countryCode);
+  const digits = result.sanitizedValue;
+  if (!digits) return result;
 
-  if (!cleanedDigits || cleanedDigits.length < 6) {
-    return { isValid: false, error: 'Por favor ingrese un número de teléfono de contacto válido.' };
-  }
-
-  // Descartar secuencias repetitivas evidentes o spam (ej. 0000000000, 1111111111)
-  if (/^(\d)\1+$/.test(cleanedDigits)) {
+  if (/^(\d)\1+$/.test(digits)) {
     return { isValid: false, error: 'El número de teléfono ingresado parece no corresponder a una línea activa.' };
   }
-
-  // Descartar secuencias secuenciales como 1234567 u 0123456
-  if ('0123456789012345'.includes(cleanedDigits) || '9876543210987654'.includes(cleanedDigits)) {
+  if ('0123456789012345'.includes(digits) || '9876543210987654'.includes(digits)) {
     return { isValid: false, error: 'El número de teléfono ingresado no es válido.' };
+  }
+  return result;
+}
+
+function normalizePhoneNumber(rawPhone: string, countryCode: string): ValidationResult {
+  const compact = (rawPhone || '').trim().replace(/^00/, '+').replace(/[^\d+]/g, '');
+  if (compact.startsWith('+') && !compact.startsWith(countryCode)) {
+    return { isValid: false, error: 'El prefijo internacional no coincide con el país seleccionado.' };
+  }
+  const cleanedDigits = compact.startsWith('+') ? compact.slice(countryCode.length) : compact;
+
+  if (!/^\d{6,}$/.test(cleanedDigits)) {
+    return { isValid: false, error: 'Por favor ingrese un número de teléfono de contacto válido.' };
   }
 
   // Reglas específicas por país
@@ -102,10 +113,10 @@ export function validatePhoneNumber(rawPhone: string, countryCode: string = '+58
     }
 
     const prefix = nationalNumber.substring(0, 3);
-    if (!VENEZUELA_VALID_PREFIXES.includes(prefix)) {
+    if (!VENEZUELA_MOBILE_PREFIXES.includes(prefix) && !VENEZUELA_AREA_CODE.test(prefix)) {
       return {
         isValid: false,
-        error: `El prefijo "${prefix}" no corresponde a una operadora válida en Venezuela (0414, 0424, 0412, 0416, 0426, 0212).`,
+        error: `El prefijo "${prefix}" no corresponde a una operadora válida o un indicativo regional de Venezuela.`,
       };
     }
 
@@ -140,15 +151,12 @@ export function validatePhoneNumber(rawPhone: string, countryCode: string = '+58
     return { isValid: true, sanitizedValue: usNumber };
   }
 
-  // Otros países (+34, +57, +507, etc.): estándar E.164 entre 7 y 13 dígitos
-  if (cleanedDigits.length < 7 || cleanedDigits.length > 13) {
-    return {
-      isValid: false,
-      error: 'La cantidad de dígitos no corresponde al estándar internacional del país seleccionado.',
-    };
+  const phone = parsePhoneNumberFromString(countryCode + cleanedDigits);
+  if (!phone?.isValid() || '+' + phone.countryCallingCode !== countryCode) {
+    return { isValid: false, error: 'El teléfono no corresponde al país seleccionado.' };
   }
 
-  return { isValid: true, sanitizedValue: cleanedDigits };
+  return { isValid: true, sanitizedValue: phone.nationalNumber };
 }
 
 /**

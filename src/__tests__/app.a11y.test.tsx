@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { describe, it, expect, beforeAll, afterEach, vi } from 'vitest';
-import { render, cleanup, act, fireEvent } from '@testing-library/react';
+import { render, cleanup, act, fireEvent, screen } from '@testing-library/react';
 import axe from 'axe-core';
 import App from '../App';
 
@@ -36,6 +36,7 @@ beforeAll(() => {
 afterEach(() => {
   cleanup();
   localStorage.clear();
+  vi.unstubAllEnvs();
 });
 
 const OPTIONS = {
@@ -59,6 +60,36 @@ async function settle() {
 }
 
 describe('diseño actual · axe-core', () => {
+  it('contacto abre una visita con etiquetas y sin código de invitación', async () => {
+    const { container, findByRole, getByLabelText } = render(<App />);
+    fireEvent.click(container.querySelector<HTMLElement>('#contacto button')!);
+    const panel = await findByRole('dialog', { name: 'Solicitar visita privada' });
+    for (const label of ['Nombre y apellido', 'Correo electrónico', 'Prefijo', 'Teléfono']) {
+      expect(panel.contains(getByLabelText(label))).toBe(true);
+    }
+    expect(panel.querySelector('[name="code"]')).toBeNull();
+    expect(summarize(await axe.run(panel, OPTIONS))).toEqual([]);
+  });
+
+  it.each(['', '000000000', '123?text=falso'])('omite WhatsApp con destino inválido: %s', (value) => {
+    vi.stubEnv('VITE_WHATSAPP_NUMBER', value);
+    const { container } = render(<App />);
+    expect(container.querySelector('a[href*="wa.me"]')).toBeNull();
+  });
+
+  it.each([
+    [undefined, '584143325493'],
+    ['+12025550123', '12025550123'],
+  ])('dirige WhatsApp al número comercial o su sustituto %s en el idioma activo', (value, expected) => {
+    vi.stubEnv('VITE_WHATSAPP_NUMBER', value);
+    const { container, getByText } = render(<App />);
+    const link = container.querySelector<HTMLAnchorElement>('a[href^="https://wa.me/"]')!;
+    expect(link.pathname).toBe('/' + expected);
+    expect(new URL(link.href).searchParams.get('text')).toContain('Hola');
+    fireEvent.click(getByText('EN'));
+    expect(new URL(link.href).searchParams.get('text')).toContain('Hello');
+  });
+
   it('página principal', async () => {
     const { container } = render(<App />);
     await settle();
@@ -74,8 +105,7 @@ describe('diseño actual · axe-core', () => {
     const open = container.querySelector<HTMLElement>('button[title="Abrir Maqueta 3D Interactiva"]');
     expect(open).toBeTruthy();
     fireEvent.click(open!);
-    await settle();
-    await settle();
+    await screen.findByRole('dialog', {}, { timeout: 5000 });
     const results = await axe.run(document.body, OPTIONS);
     // eslint-disable-next-line no-console
     console.log('AXE_PUERTA ' + JSON.stringify(summarize(results), null, 1));
@@ -89,9 +119,7 @@ describe('diseño actual · axe-core', () => {
     const open = container.querySelector<HTMLElement>('button[title="Abrir Maqueta 3D Interactiva"]')!;
     open.focus();
     fireEvent.click(open);
-    await settle();
-    await settle();
-    expect(document.querySelector('[role="dialog"]')).toBeTruthy();
+    await screen.findByRole('dialog', {}, { timeout: 5000 });
     expect(document.body.style.overflow).toBe('hidden');
 
     fireEvent.keyDown(document, { key: 'Escape' });
@@ -107,8 +135,7 @@ describe('diseño actual · axe-core', () => {
     const open = container.querySelector<HTMLElement>('button[aria-label="Abrir Asesor"]');
     expect(open).toBeTruthy();
     fireEvent.click(open!);
-    await settle();
-    await settle();
+    await screen.findByRole('dialog', {}, { timeout: 5000 });
     const results = await axe.run(document.body, OPTIONS);
     // eslint-disable-next-line no-console
     console.log('AXE_CHAT ' + JSON.stringify(summarize(results), null, 1));

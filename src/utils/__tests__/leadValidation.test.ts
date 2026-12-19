@@ -49,12 +49,29 @@ describe('leadValidation - Calidad y Aseguramiento Forense de Leads', () => {
   });
 
   describe('validatePhoneNumber', () => {
+    it('distingue el cero nacional alemán del cero significativo italiano', () => {
+      expect(validatePhoneNumber('+49 (0) 1512 3456789', '+49').sanitizedValue).toBe('15123456789');
+      expect(validatePhoneNumber('15123456789', '+49').sanitizedValue).toBe('15123456789');
+      expect(validatePhoneNumber('+39 06 12345678', '+39').sanitizedValue).toBe('0612345678');
+    });
+
+    it('normaliza el cero nacional británico sin duplicar el prefijo', () => {
+      expect(validatePhoneNumber('020 7946 0958', '+44').sanitizedValue).toBe('2079460958');
+      expect(validatePhoneNumber('2079460958', '+44').sanitizedValue).toBe('2079460958');
+      expect(validatePhoneNumber('+44 20 7946 0958', '+44').sanitizedValue).toBe('2079460958');
+      expect(validatePhoneNumber('0044 (0)20 7946 0958', '+44').sanitizedValue).toBe('2079460958');
+      expect(validatePhoneNumber('+33 1 23 45 67 89', '+44').isValid).toBe(false);
+      expect(validatePhoneNumber('002079460958', '+44').isValid).toBe(false);
+    });
+
     it('debe validar números legítimos de Venezuela (+58) con prefijos reales', () => {
       const validVE = [
         { raw: '4141234567', expected: '4141234567' },
         { raw: '0412 987 6543', expected: '4129876543' },
         { raw: '0424-555-8899', expected: '4245558899' },
         { raw: '212 999 1122', expected: '2129991122' },
+        { raw: '0261 555 1234', expected: '2615551234' },
+        { raw: '0286 555 1234', expected: '2865551234' },
       ];
 
       for (const item of validVE) {
@@ -65,7 +82,7 @@ describe('leadValidation - Calidad y Aseguramiento Forense de Leads', () => {
     });
 
     it('debe rechazar prefijos no válidos para Venezuela', () => {
-      const invalidPrefixes = ['4991234567', '4331234567', '5551234567'];
+      const invalidPrefixes = ['4991234567', '4331234567', '5551234567', '2991234567'];
       for (const raw of invalidPrefixes) {
         const res = validatePhoneNumber(raw, '+58');
         expect(res.isValid).toBe(false);
@@ -74,6 +91,9 @@ describe('leadValidation - Calidad y Aseguramiento Forense de Leads', () => {
     });
 
     it('debe rechazar secuencias spam, repetitivas o falsas', () => {
+      expect(validatePhoneNumber('06 66 66 66 66', '+33').isValid).toBe(false);
+      expect(validatePhoneNumber('1 222 222 2222', '+1').isValid).toBe(false);
+      expect(validatePhoneNumber('06 12 34 56 78', '+33').sanitizedValue).toBe('612345678');
       const fakeNumbers = [
         '0000000000',
         '1111111111',

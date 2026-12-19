@@ -16,15 +16,16 @@
 
 **Residencias Caroní** es una plataforma web interactiva de grado arquitectónico desarrollada para la comercialización privada y preventa de 8 exclusivas residencias unifamiliares de autor situadas en la **Transversal 8, entre 2da y 3ra Avenida de Altamira, Municipio Chacao, Caracas, Venezuela**, al pie del Parque Nacional El Ávila.
 
-El software integra renderizado volumétrico 3D acelerado por WebGL, narrativa visual sincronizada por desplazamiento (*scroll-driven cinematic storytelling*), cotización financiera interactiva de cartas de intención (LOI) y un asesor inmobiliario impulsado por inteligencia artificial multimodal en tiempo real (**Gemini Live API y TTS**).
+El software integra renderizado volumétrico 3D acelerado por WebGL, una película bajo demanda, cotización financiera interactiva de cartas de intención (LOI) y un asesor inmobiliario impulsado por inteligencia artificial multimodal en tiempo real (**Gemini Live API y TTS**).
 
 ---
 
 ## 🌟 Módulos y Capacidades Técnicas
 
-### 1. Cinemática Interactiva Dual (Scroll & Auto-Reel)
-- **Motor Híbrido de Reproducción:** Permite exploración fotograma a fotograma vinculada al scroll vertical del usuario (`480vh`), o reproducción continua automática (*idle reel*) tras 4 segundos de inactividad.
-- **Transiciones Limpias Dip-to-Black:** Eliminación de artefactos visuales de superposición mediante curvas de opacidad no lineales calculadas por `Framer Motion`.
+### 1. Portada y película bajo demanda
+- La fachada de Añil Arquitectura se sirve en WebP adaptativo. «Ver película» carga la versión móvil en pantallas pequeñas, dispositivos táctiles o conexiones limitadas, y la versión HD en escritorio.
+- «Solicitar visita privada» envía una consulta sin otorgar acreditación. Configure `CRM_WEBHOOK_URL` o `GOOGLE_SHEETS_WEBHOOK_URL` en el servidor: sin confirmación de entrega se ofrece el correo institucional.
+- WhatsApp usa el número comercial de `BRAND_INFO.contactWhatsApp`. Para sustituirlo, configure `VITE_WHATSAPP_NUMBER` antes de compilar con el número internacional sin espacios ni guiones. Si define la variable vacía o con formato inválido, el enlace se oculta.
 - **Streaming Instantáneo (FastStart):** Videos codificados con reubicación de átomo `moov` al inicio del archivo y soporte HTTP `Range` (`206 Partial Content`), reduciendo el Time-to-First-Frame a milisegundos.
 
 ### 2. Maqueta Arquitectónica 3D (Three.js & WebGL)
@@ -110,7 +111,7 @@ Residencias-Caroni/
 ## 🚀 Puesta en Marcha (Instalación Local)
 
 ### Prerrequisitos
-- **Node.js:** Versión 18.0.0 o superior (recomendado Node 20+ LTS).
+- **Node.js:** 24 LTS.
 - **NPM** versión 9+.
 - Clave de API de Gemini obtenible en [Google AI Studio](https://aistudio.google.com/).
 

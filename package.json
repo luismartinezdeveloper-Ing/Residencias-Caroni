@@ -13,6 +13,7 @@
     "clean": "node -e \"fs.rmSync('dist', { recursive: true, force: true }); try { fs.unlinkSync('server.js'); } catch {}\"",
     "lint": "tsc --noEmit",
     "test": "vitest run --no-file-parallelism",
+    "test:e2e": "playwright test",
     "thumbs": "node scripts/generate-gallery-thumbnails.mjs"
   },
   "dependencies": {
@@ -20,9 +21,11 @@
     "dotenv": "^17.2.3",
     "express": "^4.21.2",
     "jose": "^6.2.12",
+    "libphonenumber-js": "1.12.24",
     "ws": "^8.23.0"
   },
   "devDependencies": {
+    "@playwright/test": "1.56.1",
     "@sentry/react": "^11.13.0",
     "@tailwindcss/vite": "^4.1.14",
     "@testing-library/dom": "^10.4.1",

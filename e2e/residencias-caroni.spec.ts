@@ -6,55 +6,106 @@ import { test, expect } from '@playwright/test';
  */
 
 test.describe('Residencias Caroní · Plataforma Institucional E2E', () => {
-  test('carga hero arquitectónico, video adaptativo e identidad visual', async ({ page }) => {
+  test('portada visible y película adaptativa solo bajo demanda', async ({ page, isMobile }) => {
+    const films: string[] = [];
+    page.on('request', (request) => {
+      if (request.url().includes('.mp4')) films.push(request.url());
+    });
     await page.goto('/');
 
-    // Esperar a que pase la cortina introductoria o aparezca la sección protagonista
     const heroSection = page.locator('#obra');
-    await expect(heroSection).toBeVisible();
-
-    const heroVideo = heroSection.locator('video').first();
-    await expect(heroVideo).toBeVisible({ timeout: 10_000 });
-    const src = await heroVideo.getAttribute('src');
-    expect(src).toMatch(/residencias_caroni_master_film(_mobile)?\.mp4/);
+    await expect(page.getByRole('banner').getByText('Residencias Caroní')).toBeInViewport({ ratio: 1 });
+    await expect(heroSection.getByRole('heading', { name: /Altamira.*El Ávila/ })).toBeInViewport({ ratio: 1 });
+    await expect(heroSection.getByRole('img')).toHaveJSProperty('complete', true);
+    expect(await heroSection.getByRole('img').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+    await expect(heroSection.getByRole('img')).toBeInViewport({ ratio: 0.99 });
+    for (const name of ['Explorar residencias', 'Solicitar visita privada']) {
+      await expect(heroSection.getByRole('button', { name })).toBeInViewport({ ratio: 1 });
+    }
+    expect(films).toEqual([]);
+    await heroSection.getByRole('button', { name: /Ver película/ }).click();
+    const video = heroSection.locator('video');
+    await expect(video).toBeVisible();
+    await expect(video).toHaveAttribute('src', isMobile ? /film_mobile\.mp4/ : /film\.mp4/);
+    await page.keyboard.press('Escape');
+    await expect(video).toHaveCount(0);
+    await heroSection.getByRole('button', { name: 'Explorar residencias' }).click();
+    await expect(page.locator('#galeria')).toBeInViewport({ ratio: 0.5 });
 
     // Footer mantiene autoría institucional
     const footer = page.locator('footer');
     await expect(footer).toContainText(/RESIDENCIAS CARONÍ/i);
     await expect(footer).toContainText(/AÑIL ARQUITECTURA/i);
+    await expect(footer).toContainText(/ING. LUIS MARTINEZ/i);
   });
 
   test('cambia idioma ES ↔ EN en el encabezado y persiste tras recargar', async ({ page }) => {
     await page.goto('/');
 
-    // Revelar el encabezado desplazando hacia abajo
-    await page.evaluate(() => window.scrollTo(0, 600));
-
-    const langButton = page.locator('button[aria-label*="idioma" i], button[aria-label*="language" i]').first();
+    const langButton = page.getByRole('button', { name: 'EN', exact: true });
     await expect(langButton).toBeVisible({ timeout: 10_000 });
     await langButton.click();
 
-    await expect(page.locator('#contacto')).toContainText(/Schedule Private Viewing|Private Advisory/i, {
+    await expect(page.locator('#contacto')).toContainText('Request a private visit', {
       timeout: 5_000,
     });
 
     await page.reload();
-    await expect(page.locator('#contacto')).toContainText(/Schedule Private Viewing|Private Advisory/i, {
+    await expect(page.locator('#contacto')).toContainText('Request a private visit', {
       timeout: 5_000,
     });
   });
 
-  test('galería usa <picture> con fuentes AVIF/WebP y sección de elevación responde', async ({ page }) => {
+  test('la primera visita sin conexión ofrece el correo de contacto', async ({ page, context }) => {
+    await page.goto('/');
+    const trigger = page.locator('#obra').getByRole('button', { name: 'Solicitar visita privada' });
+    await expect(trigger).toBeVisible();
+    await context.setOffline(true);
+    await trigger.click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel('Nombre y apellido').fill('Ana López');
+    await dialog.getByLabel('Correo electrónico').fill('ana@visit.test');
+    await dialog.getByLabel('Teléfono').fill('0261 555 1234');
+    await dialog.getByRole('button', { name: 'Enviar solicitud' }).click();
+    await expect(dialog.getByRole('alert').getByRole('link')).toHaveAttribute('href', /^mailto:/);
+    await page.keyboard.press('Escape');
+    await expect(trigger).toBeFocused();
+  });
+
+  test('visita en inglés sin acreditar y dossier separado', async ({ page }) => {
+    await page.route('**/api/leads', (route) => route.fulfill({ json: { success: true } }));
+    await page.goto('/');
+    await page.getByRole('button', { name: 'EN', exact: true }).click();
+    const trigger = page.locator('#obra').getByRole('button', { name: 'Request a private visit' });
+    await trigger.click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toHaveAccessibleName('Request a private visit');
+    await expect(dialog.getByLabel('Invitation code')).toHaveCount(0);
+    await dialog.getByLabel('Full name').fill('Ana López');
+    await dialog.getByLabel('Email address').fill('ana@visit.test');
+    await dialog.getByLabel('Phone number').fill('4145551234');
+    const request = page.waitForRequest('**/api/leads');
+    await dialog.getByRole('button', { name: 'Send request' }).click();
+    expect((await request).postDataJSON()).toMatchObject({ interestType: 'private_visit' });
+    await expect(dialog.getByRole('status')).toContainText('Request received');
+    expect(await page.evaluate(() => localStorage.getItem('caroni_accredited'))).toBeNull();
+    await page.keyboard.press('Escape');
+    await expect(trigger).toBeFocused();
+    await page.getByRole('button', { name: 'Private dossier access' }).click();
+    await expect(dialog).toHaveAccessibleName('Private dossier accreditation');
+    await expect(dialog.getByLabel('Invitation code')).toBeVisible();
+  });
+
+  test('galería usa <picture> con WebP y respaldo JPEG y sección de elevación responde', async ({ page }) => {
     await page.goto('/');
 
     const gallery = page.locator('#galeria');
     await gallery.scrollIntoViewIfNeeded();
     await expect(gallery).toBeVisible();
 
-    // Verificar fuentes modernas <picture><source type="image/avif" ...>
-    const avifSource = gallery.locator('picture source[type="image/avif"]').first();
+    const fallback = gallery.locator('picture img').first();
     const webpSource = gallery.locator('picture source[type="image/webp"]').first();
-    await expect(avifSource).toHaveAttribute('srcset', /\.avif(\?.*)?$/i);
+    await expect(fallback).toHaveAttribute('src', /\.jpe?g(\?.*)?$/i);
     await expect(webpSource).toHaveAttribute('srcset', /\.webp(\?.*)?$/i);
 
     const elevation = page.locator('#elevacion');
@@ -62,8 +113,9 @@ test.describe('Residencias Caroní · Plataforma Institucional E2E', () => {
     await expect(elevation).toBeVisible();
   });
 
-  test('puerta de acceso (Lead Gate) abre, valida campos y cierra con Escape', async ({ page }) => {
+  test('puerta de acceso (Lead Gate) abre, valida campos y cierra con Escape', async ({ page, isMobile }) => {
     await page.goto('/');
+    if (isMobile) await page.getByRole('button', { name: 'Menú' }).click();
 
     const open3DBtn = page.locator('button[title="Abrir Maqueta 3D Interactiva"], button[title="Open Interactive 3D Model"]').first();
     await open3DBtn.click();

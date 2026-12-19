@@ -4,13 +4,20 @@ import { Calendar, Mail, MapPin, MessageSquare, ArrowRight, ShieldCheck, Clock }
 import { BRAND_INFO } from '../../data/brandData';
 import { CaroniIsotype } from '../ui/CaroniIsotype';
 import { trackConversionEvent } from '../../services/analyticsService';
+import { useConfidentiality } from '../../context/ConfidentialityContext';
 
 interface PrivateAdvisoryCTAProps {
-  onOpenAdvisoryModal: () => void;
+  onRequestVisit: () => void;
+  onOpenDossier: () => void;
 }
 
-export const PrivateAdvisoryCTA: React.FC<PrivateAdvisoryCTAProps> = ({ onOpenAdvisoryModal }) => {
+export const PrivateAdvisoryCTA: React.FC<PrivateAdvisoryCTAProps> = ({ onRequestVisit, onOpenDossier }) => {
   const intl = useIntl();
+  const { isAccredited } = useConfidentiality();
+  const number = (import.meta.env.VITE_WHATSAPP_NUMBER ?? BRAND_INFO.contactWhatsApp).trim().replace(/^\+/, '');
+  const whatsapp = number && /^[1-9]\d{7,14}$/.test(number)
+    ? `https://wa.me/${number}?text=${encodeURIComponent(intl.formatMessage({ id: 'cta.whatsappText' }))}`
+    : null;
 
   return (
     <section id="contacto" className="w-full bg-[#1B1813] text-[#EFEBE0] py-14 sm:py-20 lg:py-24 border-t border-[#8C7452]/40 relative overflow-hidden">
@@ -94,25 +101,34 @@ export const PrivateAdvisoryCTA: React.FC<PrivateAdvisoryCTAProps> = ({ onOpenAd
                   type="button"
                   onClick={() => {
                     trackConversionEvent('cta_schedule_click', { section: 'contacto' });
-                    onOpenAdvisoryModal();
+                    onRequestVisit();
                   }}
-                  className="btn-apple btn-apple-bronze w-full min-h-[46px] font-meta text-[11px] uppercase tracking-widest py-3.5 px-5 font-bold"
+                  className="btn-apple bg-[#C9A86A] hover:bg-[#DEC38F] text-[#14120E] w-full min-h-[46px] font-meta text-[11px] uppercase tracking-widest py-3.5 px-5 font-bold"
                 >
                   <Calendar className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>{intl.formatMessage({ id: 'cta.button.schedule' })}</span>
                   <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 </button>
 
-                <a
-                  href="https://wa.me/?text=Hola%2C%20quisiera%20solicitar%20informaci%C3%B3n%20privada%20y%20disponibilidad%20sobre%20Residencias%20Caron%C3%AD%20en%20Altamira."
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() => trackConversionEvent('cta_whatsapp_click', { section: 'contacto' })}
-                  className="btn-apple btn-apple-glass-dark w-full min-h-[44px] font-meta text-[10.5px] uppercase tracking-wider py-3 px-4"
-                >
-                  <MessageSquare className="w-4 h-4 text-[#C9A86A] shrink-0" aria-hidden="true" />
-                  <span>{intl.formatMessage({ id: 'cta.button.whatsapp' })}</span>
-                </a>
+                {whatsapp && (
+                  <a
+                    href={whatsapp}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => trackConversionEvent('cta_whatsapp_click', { section: 'contacto' })}
+                    className="btn-apple btn-apple-glass-dark w-full min-h-[44px] font-meta text-[10.5px] uppercase tracking-wider py-3 px-4"
+                  >
+                    <MessageSquare className="w-4 h-4 text-[#C9A86A] shrink-0" aria-hidden="true" />
+                    <span>{intl.formatMessage({ id: 'cta.button.whatsapp' })}</span>
+                  </a>
+                )}
+                {isAccredited ? (
+                  <p role="status" className="text-center text-sm">{intl.formatMessage({ id: 'dossier.success' })}</p>
+                ) : (
+                  <button type="button" onClick={onOpenDossier} className="w-full min-h-11 cursor-pointer text-sm underline underline-offset-4">
+                    {intl.formatMessage({ id: 'cta.button.dossier' })}
+                  </button>
+                )}
               </div>
 
               {/* Direct Institutional Information */}
@@ -123,8 +139,8 @@ export const PrivateAdvisoryCTA: React.FC<PrivateAdvisoryCTAProps> = ({ onOpenAd
                 </div>
                 <div className="flex items-center space-x-2.5">
                   <Mail className="w-3.5 h-3.5 text-[#C9A86A] shrink-0" aria-hidden="true" />
-                  <a href="mailto:contacto@garam.com.co" className="text-[#C9C4B5] hover:text-white transition-colors cursor-pointer break-all">
-                    contacto@garam.com.co
+                  <a href={'mailto:' + BRAND_INFO.contactEmail} className="text-[#C9C4B5] hover:text-white transition-colors cursor-pointer break-all">
+                    {BRAND_INFO.contactEmail}
                   </a>
                 </div>
               </div>
