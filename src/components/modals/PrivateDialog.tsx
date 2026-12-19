@@ -23,8 +23,8 @@ export function PrivateDialog({ title, onClose, children }: PrivateDialogProps) 
           className="absolute right-2 top-2 size-11 grid place-items-center cursor-pointer hover:text-[#735935]">
           <X size={20} />
         </button>
-        <p className="font-meta text-[10px] text-[#735935]">Residencias Caroní</p>
-        <h2 id={titleId} className="font-serif text-3xl leading-tight mt-3 mb-4">{title}</h2>
+        <p className="chapter pr-6">Residencias Caroní</p>
+        <h2 id={titleId} className="font-serif text-4xl tracking-tight leading-none mt-5 mb-5">{title}</h2>
         {children}
       </div>
     </div>
@@ -36,7 +36,7 @@ export function PrivateField({ label, ...props }: React.InputHTMLAttributes<HTML
   return (
     <div>
       <label htmlFor={id} className="block text-xs font-medium mb-1">{label}</label>
-      <input id={id} className="block w-full bg-white border border-[#968E7D] min-h-11 px-3 text-base focus:outline-[#735935]" {...props} />
+      <input id={id} className="block w-full bg-white border-b border-[#756748] min-h-12 px-3 text-base focus:outline-[#735935]" {...props} />
     </div>
   );
 }

@@ -1,6 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, it, expect } from 'vitest';
+import { UNITS_DATA } from '../brandData';
+import { GALLERY_TOUR, RESIDENCE_VIEWS } from '../curatedViews';
+import { MESSAGES } from '../../i18n/messages';
 import {
   GALLERY_CATEGORIES,
   GALLERY_ITEMS,
@@ -12,6 +15,30 @@ import {
 } from '../galleryData';
 
 describe('Gallery Data Model & Assets Integrity', () => {
+  it('el recorrido presenta ocho imágenes distintas con narración en ambos idiomas', () => {
+    expect(new Set(GALLERY_TOUR.map(slide => slide.image)).size).toBe(8);
+    for (const slide of GALLERY_TOUR) {
+      for (const messages of Object.values(MESSAGES)) {
+        expect(messages['gallery.story.' + slide.id]).toBeTruthy();
+      }
+    }
+  });
+
+  it.each(UNITS_DATA)('la ficha $code usa sus propias áreas, nivel, orientación y traducciones', unit => {
+    const views = RESIDENCE_VIEWS[unit.code];
+    expect(new Set(views.map(slide => slide.image)).size).toBe(3);
+    expect(unit.interiorArea + unit.terraceArea + (unit.gardenArea ?? 0)).toBeCloseTo(unit.totalArea);
+    for (const view of views) {
+      expect(view.orientation).toBe(unit.orientation.toLowerCase());
+      expect(view.floorId).toBe({ Jardín: 'pb', Residencia: 'p2-p3', Mirador: 'penthouse' }[unit.typology]);
+    }
+    for (const messages of Object.values(MESSAGES)) {
+      expect(messages['catalog.name.' + unit.code]).toBeTruthy();
+      expect(messages['catalog.story.' + unit.code]).toBeTruthy();
+      expect(messages['catalog.level.' + unit.level]).toBeTruthy();
+    }
+  });
+
   it('cada render de la galería tiene su miniatura ligera (.jpg + .webp) generada con npm run thumbs', () => {
     const publicDir = path.resolve(__dirname, '../../../public');
     const missing = GALLERY_SLIDES.flatMap((slide) => {

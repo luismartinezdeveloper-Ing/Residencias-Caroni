@@ -42,17 +42,72 @@
   }
 }
 
-/*
- * Botones estilo Apple, tomados del botón flotante del asesor: cápsula completa, cristal
- * translúcido sobre claro, sombra suave en capas y presión al tocar. Sin cambiar la paleta.
- */
 @layer components {
+  .hero-shade {
+    background: linear-gradient(to top, #110f0bed, #110f0b9e 32%, transparent 69%);
+  }
+  @media (min-width: 48rem) {
+    .hero-shade {
+      background:
+        linear-gradient(45deg, #100e0ab8, transparent 58%),
+        linear-gradient(to top, #110f0bba, transparent 60%);
+    }
+  }
+  .chapter {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+    font: 500 0.6875rem/1.5 var(--font-sans);
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: #705536;
+  }
+  .chapter::before {
+    content: "";
+    width: 2.5rem;
+    height: 1px;
+    background: currentColor;
+  }
+  .chapter-title {
+    font-size: clamp(2.6rem, 4.5vw, 5.25rem);
+    line-height: 1;
+    letter-spacing: -0.04em;
+  }
+
+  .catalog-elevation {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: minmax(6rem, auto) auto auto minmax(6rem, auto);
+    border-block: 2px solid #69573e;
+    background: #faf9f6;
+  }
+  .catalog-elevation li {
+    position: relative;
+    border-inline: 1px solid #89775b;
+    border-bottom: 3px double #89775b;
+  }
+  .catalog-elevation li:nth-child(odd) {
+    border-radius: 0.8rem 0 0 0.8rem;
+    border-right: 0;
+  }
+  .catalog-elevation li:nth-child(even) {
+    border-radius: 0 0.8rem 0.8rem 0;
+  }
+  .catalog-elevation button {
+    border-radius: inherit;
+    background-image: repeating-linear-gradient(90deg, transparent 0 2rem, #8c745214 2rem calc(2rem + 1px));
+  }
+  .catalog-elevation button:focus-visible {
+    z-index: 1;
+  }
+
   .btn-apple {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 0.5rem;
-    border-radius: 9999px;
+    border-radius: 2px;
     font-weight: 600;
     cursor: pointer;
     user-select: none;

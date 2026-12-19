@@ -320,15 +320,15 @@ export const AIChatbot: React.FC<AIChatbotProps> = ({ isOpen, onClose, selectedU
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 20, scale: 0.96 }}
             transition={{ type: 'spring', damping: 26, stiffness: 220 }}
-            className={`fixed z-[999999] pointer-events-auto flex flex-col bg-white/80 backdrop-blur-3xl shadow-[0_24px_60px_rgba(27,24,19,0.12),0_2px_8px_rgba(0,0,0,0.04)] overflow-hidden transition-all ${
+            className={`fixed z-[999999] pointer-events-auto flex flex-col bg-[#FAF9F6] shadow-2xl overflow-hidden transition-all ${
               isMobile
                 ? 'inset-0 w-full h-[100dvh] max-h-[100dvh] rounded-none border-none'
-                : 'bottom-5 right-5 w-[420px] max-w-[calc(100vw-32px)] h-[min(590px,calc(100dvh-40px))] max-h-[90dvh] border border-white/70 rounded-3xl'
+                : 'bottom-5 right-5 w-[420px] max-w-[calc(100vw-32px)] h-[min(590px,calc(100dvh-40px))] max-h-[90dvh] border border-[#8C7452]/50'
             }`}
           >
             {/* Apple Frosted Glass Header */}
             <div
-              className={`bg-white/70 backdrop-blur-2xl px-4 sm:px-5 py-3.5 flex items-center justify-between shrink-0 border-b border-black/[0.05] sticky top-0 z-30 ${
+              className={`bg-[#EFEBE0] px-4 sm:px-5 py-3.5 flex items-center justify-between shrink-0 border-b border-[#8C7452]/30 sticky top-0 z-30 ${
                 isMobile ? 'pt-[max(env(safe-area-inset-top),0.85rem)]' : ''
               }`}
             >
@@ -338,7 +338,7 @@ export const AIChatbot: React.FC<AIChatbotProps> = ({ isOpen, onClose, selectedU
                 </div>
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <h2 className="font-display font-semibold text-sm sm:text-base tracking-tight text-[#1B1813] truncate">
+                    <h2 className="font-display text-lg sm:text-xl tracking-tight text-[#1B1813] truncate">
                       {locale === 'en' ? 'Advisor' : 'Asesor'}
                     </h2>
                     {isOffline ? (

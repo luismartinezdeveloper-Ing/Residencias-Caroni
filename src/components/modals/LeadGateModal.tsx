@@ -216,7 +216,7 @@ export const LeadGateModal: React.FC<LeadGateModalProps> = ({
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.95, y: 16 }}
           transition={{ duration: reducedMotion ? 0 : 0.32, ease: [0.16, 1, 0.3, 1] }}
-          className="relative w-full max-w-xl bg-[#14120E] text-[#EFEBE0] border border-[#8C7452]/40 rounded-2xl sm:rounded-3xl shadow-[0_24px_80px_rgba(0,0,0,0.85)] overflow-y-auto max-h-[92dvh] flex flex-col"
+          className="relative w-full max-w-xl bg-[#1B1813] text-[#EFEBE0] border border-[#8C7452]/60 shadow-xl overflow-y-auto max-h-[92dvh] flex flex-col"
         >
           {/* Subtle Golden Ambient Glow Top */}
           <div className="absolute top-0 left-1/4 right-1/4 h-[2px] bg-gradient-to-r from-transparent via-[#8C7452] to-transparent"></div>
@@ -243,7 +243,7 @@ export const LeadGateModal: React.FC<LeadGateModalProps> = ({
               </span>
             </div>
 
-            <h2 id={titleId} className="font-display text-2xl sm:text-3xl text-[#EFEBE0] tracking-tight leading-tight pr-6">
+            <h2 id={titleId} className="font-display text-3xl sm:text-4xl text-[#FAF9F6] tracking-tight leading-none pr-6">
               {title}
             </h2>
 

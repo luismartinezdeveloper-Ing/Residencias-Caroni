@@ -31,22 +31,38 @@ export function ResidenceHero({ onExplore, onRequestVisit }: ResidenceHeroProps)
   }
 
   return (
-    <section id="obra" tabIndex={-1} className="grid grid-cols-1 lg:grid-cols-[45%_55%] min-h-svh pt-[calc(4rem+env(safe-area-inset-top))] lg:pt-[calc(5rem+env(safe-area-inset-top))] bg-[#FAF9F6]">
-      <div className="relative flex flex-col justify-center px-[6vw] lg:px-[5vw] py-[3svh] lg:py-24">
-        <h1 className="font-serif text-[clamp(2rem,min(10.4vw,5.25svh),3.75rem)] lg:text-[5vw] tracking-[-0.045em] leading-[0.99]">
-          <span className="flex items-center gap-4 mb-[2svh] lg:mb-8 text-[11px] font-meta text-[#735935] font-medium">
-            <span aria-hidden="true" className="w-10 h-px bg-[#8C7452]" />
+    <section id="obra" tabIndex={-1} className="relative isolate flex min-h-svh flex-col justify-end bg-[#1B1813] text-[#FAF9F6] pt-[calc(4rem+env(safe-area-inset-top))] lg:pt-[calc(5rem+env(safe-area-inset-top))]">
+      <div className="absolute inset-x-0 bottom-0 top-[calc(4rem+env(safe-area-inset-top))] lg:top-[calc(5rem+env(safe-area-inset-top))] -z-10">
+        <picture>
+          <source media="(min-aspect-ratio: 1/1)" srcSet="/imagen/exterior/caroni-altamira-800.webp 800w, /imagen/exterior/caroni-altamira-1600.webp 1600w" />
+          <img
+            src="/imagen/exterior/caroni-800.webp"
+            srcSet="/imagen/exterior/caroni-800.webp 800w, /imagen/exterior/caroni-1600.webp 1600w"
+            alt={formatMessage({ id: 'hero.alt' })}
+            fetchPriority="high"
+            width="800"
+            height="800"
+            className="size-full object-cover object-top"
+          />
+        </picture>
+        <div className="hero-shade absolute inset-0" />
+      </div>
+
+      <div className="px-[5vw] pt-32 pb-[max(3rem,8svh)]">
+        <h1 className="font-serif text-[clamp(2.55rem,6vw,6.75rem)] tracking-[-0.04em] leading-[0.98]">
+          <span className="flex items-center gap-4 mb-5 text-[11px] font-meta font-medium">
+            <span aria-hidden="true" className="w-12 h-px bg-[#D8C29F]" />
             Altamira · Caracas
           </span>
           {formatMessage({ id: 'hero.headline' })}{' '}
-          <em className="text-[#795F3B] whitespace-nowrap">El Ávila</em>
+          <em className="block">{formatMessage({ id: 'hero.landscape' })}</em>
         </h1>
 
-        <div className="mt-[3svh] lg:mt-12 flex flex-col sm:flex-row items-center gap-1 sm:gap-6 lg:flex-wrap text-sm font-medium">
+        <div className="mt-7 sm:mt-10 flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:gap-8 text-sm font-medium">
           <Explore
-            href={onExplore ? undefined : '#galeria'}
+            href={onExplore ? undefined : '#residencias'}
             onClick={onExplore}
-            className="flex items-center justify-center gap-5 min-h-12 lg:min-h-14 px-6 w-full sm:w-auto bg-[#1B1813] hover:bg-[#544531] text-[#FAF9F6] cursor-pointer transition-colors"
+            className="flex items-center justify-center gap-7 min-h-12 lg:min-h-14 px-6 text-[#1B1813] hover:bg-[#EFEBE0] bg-[#FAF9F6] cursor-pointer transition-colors"
           >
             {formatMessage({ id: 'hero.explore' })}
             <ArrowDown size={17} strokeWidth={1.5} aria-hidden="true" />
@@ -57,37 +73,25 @@ export function ResidenceHero({ onExplore, onRequestVisit }: ResidenceHeroProps)
               trackConversionEvent('cta_schedule_click', { section: 'obra' });
               onRequestVisit?.();
             }}
-            className="flex items-center justify-center gap-2 min-h-11 cursor-pointer hover:text-[#735935] underline underline-offset-8 decoration-[#8C7452]"
+            className="flex items-center justify-center gap-3 min-h-11 cursor-pointer hover:text-[#E9D5B5] underline underline-offset-8 decoration-white/60"
           >
             {formatMessage({ id: 'cta.button.schedule' })}
             <ArrowUpRight size={16} strokeWidth={1.5} aria-hidden="true" />
           </Visit>
         </div>
 
-        <p className="hidden lg:block absolute bottom-10 text-[#635B4D] font-meta text-[10px]">
-          {formatMessage({ id: 'hero.architecture' })} &nbsp; / &nbsp; Añil Arquitectura
-        </p>
-      </div>
-
-      <div className="relative -order-1 lg:order-none min-h-[clamp(13rem,44svh,100vw)] bg-[#E6E2D9]">
-        <img
-          src="/imagen/exterior/caroni-800.webp"
-          srcSet="/imagen/exterior/caroni-800.webp 800w, /imagen/exterior/caroni-1600.webp 1600w"
-          sizes="(min-width: 1024px) 55vw, 100vw"
-          alt={formatMessage({ id: 'hero.alt' })}
-          fetchPriority="high"
-          width="800"
-          height="800"
-          className="absolute inset-0 h-full w-full object-cover object-[50%_37%]"
-        />
         {onExplore && <button
           type="button"
           onClick={playFilm}
-          className="absolute bottom-5 left-[6vw] lg:bottom-8 lg:left-9 flex items-center gap-3 min-h-11 rounded-full px-5 bg-[#1B1813]/80 text-white hover:bg-[#1B1813] transition-colors cursor-pointer text-xs font-medium"
+          className="group absolute right-[5vw] top-[calc(5.25rem+env(safe-area-inset-top))] md:top-auto md:right-[max(6rem,5vw)] md:bottom-[max(3rem,8svh)] flex items-center gap-3 text-left cursor-pointer text-xs"
         >
-          <Play size={14} fill="currentColor" aria-hidden="true" />
-          {formatMessage({ id: 'hero.film' })}
-          <span className="pl-3 border-l border-white/40 font-normal">01:38</span>
+          <span className="grid place-items-center rounded-full border border-white/75 size-12 lg:size-16 bg-black/50 group-hover:bg-white group-hover:text-[#1B1813] transition-colors">
+            <Play size={16} fill="currentColor" aria-hidden="true" />
+          </span>
+          <span className="sr-only md:not-sr-only">
+            {formatMessage({ id: 'hero.film' })}
+            <span className="block tracking-widest text-[10px] mt-1">01:38</span>
+          </span>
         </button>}
       </div>
 
