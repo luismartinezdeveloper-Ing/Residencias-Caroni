@@ -76,6 +76,11 @@ test('axe en la portada, galería, planos, contacto y acceso privado', async ({ 
   await gallery.scrollIntoViewIfNeeded();
   await expect(gallery.locator('[data-thumb-index]')).toHaveCount(8);
   await expect(gallery.getByRole('heading', { level: 3 })).toContainText('Desde la calle');
+  if (isMobile) {
+    const counter = await gallery.getByText('01 / 08', { exact: true }).boundingBox();
+    const advisor = await page.getByRole('button', { name: 'Abrir Asesor' }).boundingBox();
+    expect(counter!.x + counter!.width).toBeLessThan(advisor!.x);
+  }
   await gallery.getByRole('button', { name: 'Pantalla completa' }).click();
   const story = page.getByRole('dialog').getByRole('heading', { level: 3 });
   await expect(story).toContainText('Desde la calle');

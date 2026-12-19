@@ -623,7 +623,7 @@ export const HorizontalGallery: React.FC<HorizontalGalleryProps> = ({
               )}
 
               {/* Título mínimo y contador sobre degradado sutil */}
-              <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-[#14120E]/90 via-[#14120E]/75 via-[calc(100%-3rem)] to-transparent px-4 sm:px-6 pt-12 pb-3.5 sm:pb-4 flex items-end justify-between gap-4">
+              <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-[#14120E]/90 via-[#14120E]/75 via-[calc(100%-3rem)] to-transparent pl-4 pr-14 sm:px-6 pt-12 pb-3.5 sm:pb-4 flex flex-col items-start gap-1 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
                 <div className="min-w-0">
                   {activeSlide.illustrative && (
                     <span className="mb-1.5 inline-flex items-center rounded-full bg-[#FAF9F6]/90 px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#5E4B30]">
