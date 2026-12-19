@@ -11,11 +11,10 @@ interface ExperienceHeaderProps {
   activeSection: NavSection;
   onNavigate: (section: NavSection) => void;
   onOpen3DModal: () => void;
-  onPrefetch3D?: () => void;
 }
 
 export const ExperienceHeader: React.FC<ExperienceHeaderProps> = ({
-  activeSection, onNavigate, onOpen3DModal, onPrefetch3D,
+  activeSection, onNavigate, onOpen3DModal,
 }) => {
   const intl = useIntl();
   const { locale, setLocale } = useLocale();
@@ -33,24 +32,24 @@ export const ExperienceHeader: React.FC<ExperienceHeaderProps> = ({
       onKeyDown={(e) => { if (e.key === 'Escape') closeMenu(); }}
       onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setExpanded(false); }}
     >
-      <div className="flex h-16 lg:h-20 items-center justify-between px-5 sm:px-[5vw]">
+      <div className="flex h-16 lg:h-20 items-center justify-between px-2 min-[370px]:px-4 sm:px-[5vw]">
         <button
           type="button"
           onClick={() => { closeMenu(); onNavigate('obra'); }}
-          className="inline-flex items-center gap-2 lg:gap-3 cursor-pointer min-h-11 font-serif text-[clamp(1.15rem,5.6vw,1.45rem)] lg:text-[30px] tracking-tight"
+          className="inline-flex items-center gap-2 lg:gap-3 cursor-pointer min-h-11 font-serif text-[clamp(1rem,5.3vw,1.45rem)] lg:text-[30px] tracking-tight"
         >
-          <CaroniIsotype size={32} color="#806542" className="lg:size-10" />
+          <CaroniIsotype size={32} color="#806542" className="hidden min-[360px]:block lg:size-10" />
           Residencias Caroní
         </button>
 
-        <div className="flex items-center gap-2 sm:gap-5 lg:order-last">
+        <div className="flex items-center shrink-0 sm:gap-5 lg:order-last">
           <div role="group" aria-label={intl.formatMessage({ id: 'header.lang.aria' })} className="flex items-center">
             {(['es', 'en'] as const).map((lang) => (
               <button
                 key={lang}
                 type="button"
                 aria-pressed={locale === lang}
-                className="cursor-pointer min-h-11 px-2 font-meta text-xs tracking-wider text-[#716C62] aria-pressed:text-[#1B1813] aria-pressed:font-semibold aria-pressed:underline underline-offset-6"
+                className="cursor-pointer min-h-11 min-w-11 font-meta text-xs tracking-wider text-[#716C62] aria-pressed:text-[#1B1813] aria-pressed:font-semibold aria-pressed:underline underline-offset-6"
                 onClick={() => {
                   setLocale(lang);
                   trackConversionEvent('locale_change', { locale: lang });
@@ -63,7 +62,7 @@ export const ExperienceHeader: React.FC<ExperienceHeaderProps> = ({
           <button
             type="button"
             ref={toggle}
-            className="lg:hidden cursor-pointer h-11 px-1"
+            className="lg:hidden cursor-pointer h-11 w-11 grid place-items-center"
             aria-label={intl.formatMessage({ id: 'header.menu' })}
             aria-expanded={expanded}
             aria-controls="main-nav"
@@ -91,8 +90,6 @@ export const ExperienceHeader: React.FC<ExperienceHeaderProps> = ({
           <button
             type="button"
             onClick={() => { closeMenu(); onOpen3DModal(); }}
-            onMouseEnter={onPrefetch3D}
-            onFocus={onPrefetch3D}
             className="flex items-center gap-2 min-h-11 cursor-pointer hover:text-[#775C38]"
             title={intl.formatMessage({ id: 'header.nav.model3d.title' })}
           >

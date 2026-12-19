@@ -35,6 +35,7 @@ beforeAll(() => {
 
 afterEach(() => {
   cleanup();
+  window.history.replaceState(null, '', '/');
   localStorage.clear();
   vi.unstubAllEnvs();
 });

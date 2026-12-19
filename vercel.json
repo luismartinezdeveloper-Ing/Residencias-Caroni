@@ -33,7 +33,11 @@
       "destination": "/api/maps/site-location"
     },
     {
-      "source": "/((?!api/|videos/|imagen/|planos/|decoders/|models/|renders/|assets/|sw.js|favicon.ico|icon.svg|manifest.webmanifest).*)",
+      "source": "/en",
+      "destination": "/en.html"
+    },
+    {
+      "source": "/((?!en/?$|en.html|robots.txt|sitemap.xml|api/|videos/|imagen/|planos/|decoders/|models/|renders/|assets/|sw.js|favicon.ico|icon.svg|manifest.webmanifest).*)",
       "destination": "/index.html"
     }
   ],

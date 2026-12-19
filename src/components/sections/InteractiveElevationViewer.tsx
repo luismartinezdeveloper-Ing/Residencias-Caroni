@@ -1,9 +1,11 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { useIntl } from 'react-intl';
 import { ChevronLeft, ChevronRight, Maximize2, X } from 'lucide-react';
 import { UnitData } from '../../types/brand';
-import { OptimizedPicture, getModernImageSources } from '../ui/OptimizedPicture';
+import { LoupeControl } from '../ui/LoupeControl';
+import { useModalA11y } from '../../hooks/useModalA11y';
+import { OptimizedPicture } from '../ui/OptimizedPicture';
 
 /**
  * Explorador Monográfico de Planos & Estratigrafía 2K — Escenario Amplio Responsive
@@ -216,6 +218,7 @@ const PlateCanvasWithLoupe: React.FC<PlateCanvasWithLoupeProps> = ({
   topRightExtra,
   className = '',
 }) => {
+  const reducedMotion = useReducedMotion();
   const frameRef = useRef<HTMLDivElement>(null);
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const [isLoupeActive, setIsLoupeActive] = useState(false);
@@ -234,11 +237,12 @@ const PlateCanvasWithLoupe: React.FC<PlateCanvasWithLoupeProps> = ({
     if (!isLoupeActive) return;
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
+        event.stopPropagation();
         setIsLoupeActive(false);
       }
     };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
   }, [isLoupeActive]);
 
   const updateLoupePosition = (clientX: number, clientY: number) => {
@@ -249,8 +253,7 @@ const PlateCanvasWithLoupe: React.FC<PlateCanvasWithLoupeProps> = ({
     setLoupeCoords({ x, y });
   };
 
-  const handleClick = (e: React.MouseEvent<HTMLDivElement>) => {
-    if ((e.target as HTMLElement).closest('button')) return;
+  const toggleLoupe = (clientX: number, clientY: number) => {
     if (!frameRef.current) return;
     if (isLoupeActive) {
       setIsLoupeActive(false);
@@ -258,7 +261,7 @@ const PlateCanvasWithLoupe: React.FC<PlateCanvasWithLoupeProps> = ({
     }
     const rect = frameRef.current.getBoundingClientRect();
     setPlateDimensions({ width: rect.width, height: rect.height });
-    updateLoupePosition(e.clientX, e.clientY);
+    updateLoupePosition(clientX, clientY);
     setIsLoupeActive(true);
   };
 
@@ -298,7 +301,6 @@ const PlateCanvasWithLoupe: React.FC<PlateCanvasWithLoupeProps> = ({
   return (
     <div
       ref={frameRef}
-      onClick={handleClick}
       onMouseMove={handleMouseMove}
       onMouseLeave={handleMouseLeave}
       onTouchStart={handleTouchStart}
@@ -314,13 +316,16 @@ const PlateCanvasWithLoupe: React.FC<PlateCanvasWithLoupeProps> = ({
           initial={{ opacity: 0, scale: 0.992 }}
           animate={{ opacity: 1, scale: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.28, ease: 'easeOut' }}
+          transition={{ duration: reducedMotion ? 0 : 0.28, ease: 'easeOut' }}
           className="absolute inset-0 w-full h-full"
         >
           {isSectionNearViewport ? (
             <OptimizedPicture
               src={src}
               alt={alt}
+              sizes={topRightExtra
+                ? '(min-width: 1280px) min(78vh, 880px), min(94vw, 72vh, 760px)'
+                : 'min(94vw, 82vh, 1100px)'}
               priority
               wrapperClassName="absolute inset-0 w-full h-full"
               className="block w-full h-full object-cover object-center contrast-[1.02] saturate-[1.03]"
@@ -334,17 +339,26 @@ const PlateCanvasWithLoupe: React.FC<PlateCanvasWithLoupeProps> = ({
         </motion.div>
       </AnimatePresence>
 
+      <LoupeControl
+        label={loupeBadge}
+        active={isLoupeActive}
+        point={loupeCoords}
+        onToggle={toggleLoupe}
+        onMove={updateLoupePosition}
+        onClose={handleMouseLeave}
+      />
+
       {/* Halo interior editorial */}
       <div className="absolute inset-0 shadow-[inset_0_0_0_1px_rgba(27,24,19,0.06)] pointer-events-none rounded-2xl lg:rounded-3xl" />
 
       {/* Controles discretos en esquina superior derecha */}
       <div
         className="absolute top-3 right-3 sm:top-4 sm:right-4 z-20 flex items-center gap-2 transition-opacity duration-200"
-        style={{ opacity: isLoupeActive ? 0 : 1, pointerEvents: isLoupeActive ? 'none' : 'auto' }}
+        hidden={isLoupeActive}
       >
         <span
           aria-hidden="true"
-          className="pointer-events-none px-2.5 sm:px-3 py-1 rounded-full bg-[#1B1813]/60 backdrop-blur-md border border-white/25 text-[9.5px] sm:text-[10px] font-mono tracking-wider text-[#FAF9F6] shadow-sm"
+          className="pointer-events-none px-2.5 sm:px-3 py-1 rounded-full bg-[#1B1813]/80 backdrop-blur-md border border-white/25 text-[9.5px] sm:text-[10px] font-mono tracking-wider text-[#FAF9F6] shadow-sm"
         >
           {loupeBadge}
         </span>
@@ -353,6 +367,7 @@ const PlateCanvasWithLoupe: React.FC<PlateCanvasWithLoupeProps> = ({
 
       {/* Lupa Circular 2x Activada al Hacer Clic */}
       <div
+        aria-hidden="true"
         className="pointer-events-none absolute z-30 rounded-full overflow-hidden transition-opacity duration-150 ease-out"
         style={{
           width: `${LENS_DIAMETER}px`,
@@ -403,6 +418,7 @@ const PlateCanvasWithLoupe: React.FC<PlateCanvasWithLoupeProps> = ({
 
 export const InteractiveElevationViewer: React.FC<InteractiveElevationViewerProps> = () => {
   const intl = useIntl();
+  const reducedMotion = useReducedMotion();
   const [activeCategory, setActiveCategory] = useState<ViewCategoryId>('elevacion');
   const [activeVariantIndex, setActiveVariantIndex] = useState<number>(0);
   const [isFullscreenOpen, setIsFullscreenOpen] = useState<boolean>(false);
@@ -441,15 +457,12 @@ export const InteractiveElevationViewer: React.FC<InteractiveElevationViewerProp
     currentCategoryConfig.variants[activeVariantIndex] || currentCategoryConfig.variants[0];
 
   // Bloqueo de scroll y cierre con Escape cuando está abierto el visor a pantalla completa
+  const panel = useModalA11y(isFullscreenOpen, () => setIsFullscreenOpen(false));
+
   useEffect(() => {
     if (!isFullscreenOpen) return;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setIsFullscreenOpen(false);
-      } else if (event.key === 'ArrowRight') {
+      if (event.key === 'ArrowRight') {
         setActiveVariantIndex((prev) => (prev + 1) % currentCategoryConfig.variants.length);
       } else if (event.key === 'ArrowLeft') {
         setActiveVariantIndex(
@@ -460,29 +473,9 @@ export const InteractiveElevationViewer: React.FC<InteractiveElevationViewerProp
 
     window.addEventListener('keydown', handleKeyDown);
     return () => {
-      document.body.style.overflow = previousOverflow;
       window.removeEventListener('keydown', handleKeyDown);
     };
   }, [isFullscreenOpen, currentCategoryConfig.variants.length]);
-
-  // Precargar silenciosamente la siguiente lámina
-  useEffect(() => {
-    if (!isSectionNearViewport || typeof window === 'undefined' || typeof Image === 'undefined') {
-      return;
-    }
-    const nav = navigator as Navigator & { connection?: { saveData?: boolean } };
-    if (nav?.connection?.saveData) return;
-
-    const variants = currentCategoryConfig.variants;
-    if (variants.length <= 1) return;
-    const nextVariant = variants[(activeVariantIndex + 1) % variants.length];
-    if (!nextVariant) return;
-
-    const nextSources = getModernImageSources(nextVariant.image);
-    const preloadImg = new Image();
-    preloadImg.decoding = 'async';
-    preloadImg.src = nextSources.hasModernVariants ? nextSources.webp : nextSources.fallback;
-  }, [isSectionNearViewport, activeCategory, activeVariantIndex, currentCategoryConfig.variants]);
 
   const currentTag = intl.formatMessage({
     id: `elevation.var.${currentVariant.id}.tag`,
@@ -525,7 +518,7 @@ export const InteractiveElevationViewer: React.FC<InteractiveElevationViewerProp
     <section
       ref={sectionRef}
       id="elevacion"
-      tabIndex={0}
+      tabIndex={-1}
       onKeyDown={handleSectionKeyDown}
       aria-label={intl.formatMessage({ id: 'elevation.title' })}
       className="relative w-full min-h-[100dvh] bg-[#FAF9F6] border-t border-[#1B1813]/10 flex flex-col justify-between px-3 sm:px-6 lg:px-8 pt-[108px] lg:pt-[76px] pb-6 sm:pb-8 gap-4 sm:gap-5 select-none scroll-mt-24 lg:scroll-mt-16 focus-visible:outline-none"
@@ -571,7 +564,7 @@ export const InteractiveElevationViewer: React.FC<InteractiveElevationViewerProp
               initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -6 }}
-              transition={{ duration: 0.24, ease: 'easeOut' }}
+              transition={{ duration: reducedMotion ? 0 : 0.24, ease: 'easeOut' }}
               className="space-y-2"
             >
               <h2 className="font-display text-2xl sm:text-3xl xl:text-[2.1rem] text-[#1B1813] leading-[1.12] tracking-tight [text-wrap:balance]">
@@ -589,7 +582,7 @@ export const InteractiveElevationViewer: React.FC<InteractiveElevationViewerProp
               <button
                 type="button"
                 onClick={handlePrevVariant}
-                className="w-10 h-10 rounded-full bg-white/90 hover:bg-[#1B1813] text-[#1B1813] hover:text-[#FAF9F6] border border-[#1B1813]/12 shadow-2xs flex items-center justify-center transition-all cursor-pointer active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8C7452]"
+                className="w-11 h-11 rounded-full bg-white/90 hover:bg-[#1B1813] text-[#1B1813] hover:text-[#FAF9F6] border border-[#1B1813]/12 shadow-2xs flex items-center justify-center transition-all cursor-pointer active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8C7452]"
                 title={intl.formatMessage({ id: 'elevation.prevTitle' })}
                 aria-label={intl.formatMessage({ id: 'elevation.prevTitle' })}
               >
@@ -598,7 +591,7 @@ export const InteractiveElevationViewer: React.FC<InteractiveElevationViewerProp
               <button
                 type="button"
                 onClick={handleNextVariant}
-                className="w-10 h-10 rounded-full bg-white/90 hover:bg-[#1B1813] text-[#1B1813] hover:text-[#FAF9F6] border border-[#1B1813]/12 shadow-2xs flex items-center justify-center transition-all cursor-pointer active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8C7452]"
+                className="w-11 h-11 rounded-full bg-white/90 hover:bg-[#1B1813] text-[#1B1813] hover:text-[#FAF9F6] border border-[#1B1813]/12 shadow-2xs flex items-center justify-center transition-all cursor-pointer active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8C7452]"
                 title={intl.formatMessage({ id: 'elevation.nextTitle' })}
                 aria-label={intl.formatMessage({ id: 'elevation.nextTitle' })}
               >
@@ -629,7 +622,7 @@ export const InteractiveElevationViewer: React.FC<InteractiveElevationViewerProp
                 onClick={() => setIsFullscreenOpen(true)}
                 aria-label={intl.formatMessage({ id: 'elevation.expand' })}
                 title={intl.formatMessage({ id: 'elevation.expand' })}
-                className="w-10 h-10 sm:w-9 sm:h-9 rounded-full bg-[#1B1813]/70 hover:bg-[#1B1813] backdrop-blur-md border border-white/25 text-[#FAF9F6] flex items-center justify-center shadow-sm transition-colors active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9A86A]"
+                className="w-11 h-11 rounded-full bg-[#1B1813]/70 hover:bg-[#1B1813] backdrop-blur-md border border-white/25 text-[#FAF9F6] flex items-center justify-center shadow-sm transition-colors active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9A86A]"
               >
                 <Maximize2 className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
               </button>
@@ -651,7 +644,7 @@ export const InteractiveElevationViewer: React.FC<InteractiveElevationViewerProp
                   type="button"
                   onClick={() => handleSelectCategory(cat.id)}
                   aria-pressed={isCatActive}
-                  className={`snap-start px-3.5 min-h-[38px] xl:min-h-[32px] rounded-full text-[10px] font-mono tracking-[0.13em] uppercase whitespace-nowrap shrink-0 transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8C7452] ${
+                  className={`snap-start px-3.5 min-h-11 rounded-full text-[10px] font-mono tracking-[0.13em] uppercase whitespace-nowrap shrink-0 transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8C7452] ${
                     isCatActive
                       ? 'bg-[#1B1813] text-[#FAF9F6] font-semibold shadow-[0_2px_8px_rgba(27,24,19,0.22)]'
                       : 'text-[#5A554A] hover:text-[#1B1813] hover:bg-[#1B1813]/[0.06]'
@@ -682,9 +675,9 @@ export const InteractiveElevationViewer: React.FC<InteractiveElevationViewerProp
                   type="button"
                   onClick={() => setActiveVariantIndex(idx)}
                   aria-pressed={isVarActive}
-                  className={`snap-start px-3 min-h-[36px] xl:min-h-[32px] rounded-full text-[10px] font-mono tracking-[0.12em] uppercase whitespace-nowrap shrink-0 transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8C7452] ${
+                  className={`snap-start px-3 min-h-11 rounded-full text-[10px] font-mono tracking-[0.12em] uppercase whitespace-nowrap shrink-0 transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8C7452] ${
                     isVarActive
-                      ? 'bg-[#8C7452] text-[#FAF9F6] font-medium shadow-[0_2px_10px_rgba(140,116,82,0.3)]'
+                      ? 'bg-[#705536] text-[#FAF9F6] font-medium shadow-[0_2px_10px_rgba(140,116,82,0.3)]'
                       : 'text-[#5A554A] hover:text-[#1B1813] hover:bg-[#1B1813]/[0.06]'
                   }`}
                 >
@@ -700,7 +693,7 @@ export const InteractiveElevationViewer: React.FC<InteractiveElevationViewerProp
           {/* Contador Editorial */}
           <span
             aria-hidden="true"
-            className="hidden 2xl:inline-flex items-center pl-1.5 pr-2 font-mono text-[10px] tabular-nums tracking-widest text-[#8C7452] border-l border-[#1B1813]/10 shrink-0"
+            className="hidden 2xl:inline-flex items-center pl-1.5 pr-2 font-mono text-[10px] tabular-nums tracking-widest text-[#695333] border-l border-[#1B1813]/10 shrink-0"
           >
             {currentVariant.number}/{String(currentCategoryConfig.variants.length).padStart(2, '0')}
           </span>
@@ -711,13 +704,14 @@ export const InteractiveElevationViewer: React.FC<InteractiveElevationViewerProp
       <AnimatePresence>
         {isFullscreenOpen && (
           <motion.div
+            ref={panel}
             role="dialog"
             aria-modal="true"
             aria-label={currentTag}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
+            transition={{ duration: reducedMotion ? 0 : 0.2 }}
             onClick={(e) => {
               if (e.target === e.currentTarget) setIsFullscreenOpen(false);
             }}
@@ -739,7 +733,7 @@ export const InteractiveElevationViewer: React.FC<InteractiveElevationViewerProp
                   type="button"
                   onClick={handlePrevVariant}
                   aria-label={intl.formatMessage({ id: 'elevation.prevTitle' })}
-                  className="w-11 h-11 sm:w-10 sm:h-10 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-[#FAF9F6] flex items-center justify-center transition-colors cursor-pointer"
+                  className="w-11 h-11 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-[#FAF9F6] flex items-center justify-center transition-colors cursor-pointer"
                 >
                   <ChevronLeft className="w-4 h-4" />
                 </button>
@@ -747,7 +741,7 @@ export const InteractiveElevationViewer: React.FC<InteractiveElevationViewerProp
                   type="button"
                   onClick={handleNextVariant}
                   aria-label={intl.formatMessage({ id: 'elevation.nextTitle' })}
-                  className="w-11 h-11 sm:w-10 sm:h-10 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-[#FAF9F6] flex items-center justify-center transition-colors cursor-pointer"
+                  className="w-11 h-11 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-[#FAF9F6] flex items-center justify-center transition-colors cursor-pointer"
                 >
                   <ChevronRight className="w-4 h-4" />
                 </button>
@@ -755,7 +749,7 @@ export const InteractiveElevationViewer: React.FC<InteractiveElevationViewerProp
                   type="button"
                   onClick={() => setIsFullscreenOpen(false)}
                   aria-label={intl.formatMessage({ id: 'elevation.closeFullscreen' })}
-                  className="w-11 h-11 sm:w-10 sm:h-10 rounded-full bg-white/15 hover:bg-[#8C7452] border border-white/20 text-[#FAF9F6] flex items-center justify-center transition-colors cursor-pointer"
+                  className="w-11 h-11 rounded-full bg-white/15 hover:bg-[#705536] border border-white/20 text-[#FAF9F6] flex items-center justify-center transition-colors cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>

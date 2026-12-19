@@ -1,0 +1,127 @@
+import { expect, test, type Page } from '@playwright/test';
+declare const axe: typeof import('axe-core');
+
+const origin = 'https://residencias-caroni.vercel.app';
+
+test.describe('HTML editorial sin JavaScript', () => {
+  test.use({ javaScriptEnabled: false });
+
+  for (const [lang, path, heading] of [
+    ['es', '/', 'Ocho residencias'],
+    ['en', '/en', 'Eight distinctive homes'],
+  ] as const) {
+    test(`contenido y metadatos ${lang}`, async ({ page }) => {
+      const response = await page.goto(path);
+      expect(response?.status()).toBe(200);
+      await expect(page.locator('html')).toHaveAttribute('lang', lang);
+      await expect(page.locator('h1')).toContainText(heading);
+      await expect(page.locator('main a[href^="mailto:"]')).toBeVisible();
+      await expect(page.locator('footer')).toContainText('Ing. Luis Martinez');
+      await expect(page.locator('footer')).toContainText('Añil Arquitectura');
+      await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href', origin + path);
+      for (const language of ['es', 'en', 'x-default']) {
+        await expect(page.locator(`link[hreflang="${language}"]`)).toHaveAttribute('href', origin + (language === 'en' ? '/en' : '/'));
+      }
+      await expect(page.locator('meta[property="og:url"]')).toHaveAttribute('content', origin + path);
+      await expect(page.locator('meta[name=description]')).toHaveAttribute('content', lang === 'en' ? /Eight homes/ : /Ocho residencias/);
+      const schema = JSON.parse(await page.locator('script[type="application/ld+json"]').innerText());
+      expect(schema.url).toBe(origin + path);
+      expect(schema.numberOfAccommodationUnits).toBe(8);
+    });
+  }
+
+  test('robots y sitemap no caen en la SPA', async ({ request }) => {
+    const robots = await request.get('/robots.txt');
+    expect(robots.status()).toBe(200);
+    expect(robots.headers()['content-type']).toContain('text/plain');
+    expect(await robots.text()).toContain(`Sitemap: ${origin}/sitemap.xml`);
+    const sitemap = await request.get('/sitemap.xml');
+    expect(sitemap.status()).toBe(200);
+    expect(sitemap.headers()['content-type']).toMatch(/(text|application)\/xml/);
+    const xml = await sitemap.text();
+    expect(xml.match(/<loc>.*?<\/loc>/g)).toEqual([`<loc>${origin}/</loc>`, `<loc>${origin}/en</loc>`]);
+  });
+});
+
+async function audit(page: Page, selector: string) {
+  const violations = await page.evaluate(async (selector) => {
+    const result = await axe.run(selector, {
+      rules: { 'label-content-name-mismatch': { enabled: true }, 'target-size': { enabled: true } },
+    });
+    return result.violations.map(({ id, nodes }) => [id, nodes.map(n => [n.target, n.failureSummary])]);
+  }, selector);
+  expect(violations).toEqual([]);
+}
+
+test('axe en la portada, galería, planos, contacto y acceso privado', async ({ page, isMobile }) => {
+  test.setTimeout(60000);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const heavy: string[] = [];
+  page.on('request', (request) => {
+    if (/\.mp4|\.glb|three-vendor|Architectural3DModal|GoogleMaps3DSiteView/.test(request.url())) heavy.push(request.url());
+  });
+  await page.goto('/');
+  await expect(page.locator('#obra button').first()).toBeVisible();
+  await page.addScriptTag({ path: 'node_modules/axe-core/axe.min.js' });
+  await audit(page, 'body');
+  const smallTargets = await page.locator('button:visible, a:visible:not(.sr-only)').evaluateAll(elements =>
+    elements.filter(el => {
+      const rect = el.getBoundingClientRect();
+      return rect.width < 44 || rect.height < 44;
+    }).map(el => el.outerHTML.slice(0, 150))
+  );
+  expect(smallTargets).toEqual([]);
+  const gallery = page.locator('#galeria');
+  await gallery.scrollIntoViewIfNeeded();
+  await gallery.getByRole('button', { name: 'Planta Baja', exact: true }).click();
+  const selected = gallery.locator('[data-thumb-index="0"]');
+  await expect(selected).toHaveAccessibleName(new RegExp((await selected.innerText()).trim(), 'i'));
+  await audit(page, '#galeria');
+  await page.locator('#elevacion').scrollIntoViewIfNeeded();
+  await expect(page.locator('#elevacion source')).toHaveAttribute('srcset', /-640\.webp\?v=\d+ 640w, .* 1280w, .* 1920w/);
+  await audit(page, '#elevacion');
+  await page.locator('#contacto').scrollIntoViewIfNeeded();
+  await audit(page, 'body');
+  await page.locator('#contacto button').first().click();
+  await audit(page, '[role="dialog"]');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  if (isMobile) await page.getByRole('button', { name: 'Menú' }).click();
+  const model = page.getByRole('button', { name: 'MAQUETA 3D', exact: true });
+  await model.focus();
+  await page.keyboard.press('Enter');
+  const gate = page.getByRole('dialog');
+  await expect(gate.getByLabel(/Nombre y Apellido/)).toBeVisible();
+  await expect(gate).toHaveCSS('opacity', '1');
+  await audit(page, '[role="dialog"]');
+  expect(heavy).toEqual([]);
+});
+
+test('teclado, lupa, foco de diálogos e historial de idioma', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/en');
+  await page.getByRole('button', { name: 'ES', exact: true }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href', origin + '/');
+  await page.goBack();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href', origin + '/en');
+  await page.getByRole('button', { name: 'Explore residences' }).press('Enter');
+  await expect(page.locator('#galeria')).toBeFocused();
+  for (const section of ['#galeria', '#elevacion']) {
+    const viewer = page.locator(section);
+    const loupe = viewer.getByRole('button', { name: /2×/ }).first();
+    await loupe.press('Enter');
+    await page.keyboard.press('ArrowRight');
+    await expect(viewer.locator('button[aria-pressed=true]:focus')).toBeVisible();
+    await page.keyboard.press('Escape');
+    const open = viewer.getByRole('button', { name: /fullscreen/i });
+    await open.press('Enter');
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.locator('button:focus')).toBeVisible();
+    await page.keyboard.press('Shift+Tab');
+    await expect(dialog.locator('button:focus')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(open).toBeFocused();
+  }
+});

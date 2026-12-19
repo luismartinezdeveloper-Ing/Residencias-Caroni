@@ -96,7 +96,7 @@ export const AIChatbot: React.FC<AIChatbotProps> = ({ isOpen, onClose, selectedU
 
   // Auto-scroll chat messages
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    messagesEndRef.current?.scrollIntoView({ behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
   }, [messages, isLoadingText]);
 
   // Send Text Message
@@ -263,9 +263,10 @@ export const AIChatbot: React.FC<AIChatbotProps> = ({ isOpen, onClose, selectedU
                 : 'bottom-5 right-5'
             }`}
           >
-            <div
+            <button
+              type="button"
               onClick={() => setIsMinimized(false)}
-              className="flex items-center gap-2.5 cursor-pointer hover:opacity-80 transition-opacity min-w-0"
+              className="flex items-center min-h-11 gap-2.5 cursor-pointer hover:bg-white transition-opacity min-w-0"
               title="Abrir Asesor"
             >
               <div className="w-8 h-8 rounded-full bg-white shadow-[0_2px_8px_rgba(0,0,0,0.06)] border border-black/[0.04] flex items-center justify-center shrink-0">
@@ -282,16 +283,16 @@ export const AIChatbot: React.FC<AIChatbotProps> = ({ isOpen, onClose, selectedU
                     <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-emerald-500" />
                   </span>
                 </div>
-                <span className="font-meta text-[10px] text-[#8C8678] tracking-wider uppercase truncate max-w-[150px] sm:max-w-[200px]">
+                <span className="font-meta text-[10px] text-[#5A554A] tracking-wider uppercase truncate max-w-[150px] sm:max-w-[200px]">
                   Residencias Caroní · Abrir
                 </span>
               </div>
-            </div>
+            </button>
 
             <div className="flex items-center gap-1.5 pl-2 border-l border-black/[0.08] shrink-0">
               <button
                 onClick={() => setIsMinimized(false)}
-                className="w-7 h-7 rounded-full bg-black/[0.04] hover:bg-black/[0.08] text-[#5A554A] hover:text-[#1B1813] flex items-center justify-center transition-all cursor-pointer"
+                className="w-11 h-11 rounded-full bg-black/[0.04] hover:bg-black/[0.08] text-[#5A554A] hover:text-[#1B1813] flex items-center justify-center transition-all cursor-pointer"
                 title="Maximizar"
                 aria-label="Maximizar Asesor"
               >
@@ -299,7 +300,7 @@ export const AIChatbot: React.FC<AIChatbotProps> = ({ isOpen, onClose, selectedU
               </button>
               <button
                 onClick={onClose}
-                className="w-7 h-7 rounded-full bg-black/[0.04] hover:bg-rose-500 hover:text-white text-[#5A554A] flex items-center justify-center transition-all cursor-pointer"
+                className="w-11 h-11 rounded-full bg-black/[0.04] hover:bg-rose-700 hover:text-white text-[#5A554A] flex items-center justify-center transition-all cursor-pointer"
                 title="Cerrar"
                 aria-label="Cerrar Asesor"
               >
@@ -363,7 +364,7 @@ export const AIChatbot: React.FC<AIChatbotProps> = ({ isOpen, onClose, selectedU
                       </span>
                     )}
                   </div>
-                  <p className="font-meta text-[10px] text-[#8C8678] tracking-widest uppercase truncate">
+                  <p className="font-meta text-[10px] text-[#5A554A] tracking-widest uppercase truncate">
                     Residencias Caroní · Altamira
                   </p>
                 </div>
@@ -373,7 +374,7 @@ export const AIChatbot: React.FC<AIChatbotProps> = ({ isOpen, onClose, selectedU
               <div className="flex items-center gap-1.5 shrink-0">
                 <button
                   onClick={() => setIsMinimized(true)}
-                  className="w-10 h-10 sm:w-8 sm:h-8 rounded-full bg-black/[0.04] hover:bg-black/[0.08] text-[#5A554A] hover:text-[#1B1813] flex items-center justify-center transition-all cursor-pointer"
+                  className="w-11 h-11 rounded-full bg-black/[0.04] hover:bg-black/[0.08] text-[#5A554A] hover:text-[#1B1813] flex items-center justify-center transition-all cursor-pointer"
                   title="Minimizar"
                   aria-label="Minimizar Asesor"
                 >
@@ -381,7 +382,7 @@ export const AIChatbot: React.FC<AIChatbotProps> = ({ isOpen, onClose, selectedU
                 </button>
                 <button
                   onClick={onClose}
-                  className="w-10 h-10 sm:w-8 sm:h-8 rounded-full bg-black/[0.04] hover:bg-rose-500 hover:text-white text-[#5A554A] flex items-center justify-center transition-all cursor-pointer shadow-2xs"
+                  className="w-11 h-11 rounded-full bg-black/[0.04] hover:bg-rose-700 hover:text-white text-[#5A554A] flex items-center justify-center transition-all cursor-pointer shadow-2xs"
                   title="Cerrar"
                   aria-label="Cerrar Asesor"
                 >
@@ -412,7 +413,7 @@ export const AIChatbot: React.FC<AIChatbotProps> = ({ isOpen, onClose, selectedU
                 <div className="flex justify-start">
                   <div className="bg-white/90 backdrop-blur-md border border-black/[0.05] rounded-2xl rounded-tl-xs px-4 py-2.5 shadow-2xs flex items-center gap-2.5">
                     <Loader2 className="w-3.5 h-3.5 text-[#8C7452] animate-spin" />
-                    <span className="text-[10px] sm:text-xs text-[#8C8678] font-meta uppercase tracking-wider">
+                    <span className="text-[10px] sm:text-xs text-[#5A554A] font-meta uppercase tracking-wider">
                       Escribiendo respuesta...
                     </span>
                   </div>
@@ -431,6 +432,7 @@ export const AIChatbot: React.FC<AIChatbotProps> = ({ isOpen, onClose, selectedU
               <div className="relative flex items-center">
                 <input
                   type="text"
+                  aria-label={locale === 'en' ? 'Question about Residencias Caroní' : 'Consulta sobre Residencias Caroní'}
                   value={inputValue}
                   onChange={(e) => setInputValue(e.target.value)}
                   placeholder={
@@ -438,13 +440,13 @@ export const AIChatbot: React.FC<AIChatbotProps> = ({ isOpen, onClose, selectedU
                       ? 'Ask about Residencias Caroní...'
                       : 'Escriba su consulta sobre Residencias Caroní...'
                   }
-                  className="w-full min-h-[44px] bg-white/90 border border-black/[0.08] focus:border-[#8C7452] focus:ring-2 focus:ring-[#8C7452]/10 rounded-full pl-4 pr-12 py-2.5 text-base sm:text-sm text-[#1B1813] placeholder-[#8C8678] outline-none transition-all shadow-[inset_0_1px_2px_rgba(0,0,0,0.03)]"
+                  className="w-full min-h-[44px] bg-white/90 border border-black/[0.08] focus:border-[#8C7452] focus:ring-2 focus:ring-[#8C7452]/10 rounded-full pl-4 pr-12 py-2.5 text-base sm:text-sm text-[#1B1813] placeholder-[#5A554A] transition-all shadow-[inset_0_1px_2px_rgba(0,0,0,0.03)]"
                   disabled={isLoadingText}
                 />
                 <button
                   type="submit"
                   disabled={!inputValue.trim() || isLoadingText}
-                  className="absolute right-1.5 w-9 h-9 rounded-full bg-[#1B1813] hover:bg-[#8C7452] text-white disabled:bg-black/10 disabled:text-black/30 flex items-center justify-center transition-all cursor-pointer shadow-sm active:scale-95"
+                  className="absolute right-0 w-11 h-11 rounded-full bg-[#1B1813] hover:bg-[#705536] text-white disabled:bg-black/10 disabled:text-black/30 flex items-center justify-center transition-all cursor-pointer shadow-sm active:scale-95"
                   title="Enviar consulta"
                   aria-label="Enviar consulta"
                 >

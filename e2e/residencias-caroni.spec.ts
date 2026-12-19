@@ -106,7 +106,8 @@ test.describe('Residencias Caroní · Plataforma Institucional E2E', () => {
     const fallback = gallery.locator('picture img').first();
     const webpSource = gallery.locator('picture source[type="image/webp"]').first();
     await expect(fallback).toHaveAttribute('src', /\.jpe?g(\?.*)?$/i);
-    await expect(webpSource).toHaveAttribute('srcset', /\.webp(\?.*)?$/i);
+    await expect(webpSource).toHaveAttribute('srcset', /-640\.webp 640w, .*?-1280\.webp 1280w, .*?\.webp 2400w$/);
+    await expect(webpSource).toHaveAttribute('sizes', /100vw/);
 
     const elevation = page.locator('#elevacion');
     await elevation.scrollIntoViewIfNeeded();

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import widths from '../../data/imageWidths.json';
 import { getMediaAssetUrl } from '../../config/mediaConfig';
 
 export interface ModernImageSources {
@@ -35,9 +36,20 @@ export function getModernImageSources(src: string): ModernImageSources {
   };
 }
 
+function webpCandidates(src: string, webp: string) {
+  const key = src.split('?')[0];
+  const sizes = (widths as Record<string, number[]>)[key];
+  if (!sizes) return webp;
+  return sizes.map((width, i) => {
+    const url = i === sizes.length - 1 ? webp : webp.replace(/\.webp(?=\?|$)/, `-${width}.webp`);
+    return `${url} ${width}w`;
+  }).join(', ');
+}
+
 export interface OptimizedPictureProps {
   src: string;
   alt: string;
+  sizes?: string;
   priority?: boolean;
   rootMargin?: string;
   className?: string;
@@ -61,6 +73,7 @@ export interface OptimizedPictureProps {
 export const OptimizedPicture: React.FC<OptimizedPictureProps> = ({
   src,
   alt,
+  sizes,
   priority = false,
   rootMargin = '250px 0px',
   className = '',
@@ -173,7 +186,7 @@ export const OptimizedPicture: React.FC<OptimizedPictureProps> = ({
       aria-label={alt}
       className="absolute inset-0 w-full h-full flex flex-col items-center justify-center bg-[#EFEBE0] text-[#75603F] p-6 text-center"
     >
-      <span className="font-mono text-[10px] tracking-[0.22em] uppercase text-[#8C7452]">
+      <span className="font-mono text-[10px] tracking-[0.22em] uppercase text-[#695333]">
         RESIDENCIAS CARONÍ · ALTAMIRA
       </span>
       <span className="font-display text-sm text-[#1B1813]/80 mt-1.5 max-w-xs">{alt}</span>
@@ -184,7 +197,7 @@ export const OptimizedPicture: React.FC<OptimizedPictureProps> = ({
       className={resolvedPictureClassName}
     >
       {sources.hasModernVariants && !useFallbackOnly && (
-        <source type="image/webp" srcSet={sources.webp} />
+        <source type="image/webp" srcSet={sizes ? webpCandidates(src, sources.webp) : sources.webp} sizes={sizes} />
       )}
       <img
         ref={assignImgRef}
