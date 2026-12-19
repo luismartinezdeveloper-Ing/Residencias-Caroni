@@ -23,7 +23,7 @@ function renderPage(template: string, locale: SupportedLocale) {
   </>);
   const body = renderToStaticMarkup(
     <IntlProvider locale={locale} messages={messages}>
-      <header className="font-sans absolute inset-x-0 z-10 flex items-center justify-between px-5 sm:px-[5vw] h-16 lg:h-20">
+      <header className="font-sans absolute inset-x-0 z-10 flex items-center justify-between bg-[#FAF9F6] px-5 sm:px-[5vw] h-16 lg:h-20">
         <span className="font-serif text-xl">{BRAND_INFO.name}</span>
         <nav className="flex underline">
           <a className="grid place-items-center size-11" href={paths.es} hrefLang="es">ES</a>

@@ -22,10 +22,10 @@ export function ResidenceSheet({ unit, onRequestVisit }: SheetProps) {
         <p className="text-[#664F31] font-meta text-[11px]">
           {t('level.' + unit.level)} · {t('view.' + unit.orientation)}
         </p>
-        <h3 id="residence-name" className="mt-1 text-4xl xl:text-5xl tracking-[-0.035em]">{t('name.' + unit.code)}</h3>
+        <h3 id="residence-name" className="mt-2 text-[2.5rem] leading-none xl:text-[3.5rem] tracking-[-0.035em]">{t('name.' + unit.code)}</h3>
       </div>
       <ResidenceMedia key={unit.id} unit={unit} />
-      <p className="mt-4 text-sm sm:text-base leading-relaxed">{t('story.' + unit.code)}</p>
+      <p className="mt-5 font-serif text-xl lg:text-2xl leading-tight text-[#453A2C]">{t('story.' + unit.code)}</p>
       <ResidenceAreas unit={unit} />
       <button type="button" className="mt-5 inline-flex items-center justify-center gap-5 min-h-12 bg-[#1B1813] hover:bg-[#544531] text-[#FAF9F6] px-6 text-sm font-medium cursor-pointer"
         onClick={() => {
@@ -82,7 +82,7 @@ function ResidenceMedia({ unit }: { unit: UnitData }) {
             src={slide.image}
             alt={formatMessage({ id: 'gallery.slide.' + slide.id + '.title' })}
             sizes="(min-width: 1600px) 806px, (min-width: 1024px) 51vw, 90vw"
-            wrapperClassName="relative aspect-[3/2] sm:aspect-[2/1] w-full"
+            wrapperClassName="relative aspect-[3/2] sm:aspect-[2/1] lg:max-h-[max(280px,33svh)] w-full"
             className="size-full object-cover"
           />
           <figcaption aria-live="polite" className="absolute bottom-0 left-0 bg-[#1B1813]/85 text-white text-xs px-3 py-2">

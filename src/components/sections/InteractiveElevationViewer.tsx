@@ -307,7 +307,7 @@ const PlateCanvasWithLoupe: React.FC<PlateCanvasWithLoupeProps> = ({
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
-      className={`relative aspect-square rounded-2xl lg:rounded-3xl overflow-hidden border border-[#1B1813]/12 shadow-[0_24px_60px_-15px_rgba(27,24,19,0.16)] bg-white select-none ${
+      className={`relative aspect-square overflow-hidden border border-[#8C7452]/30 bg-white select-none ${
         isLoupeActive ? 'cursor-zoom-out' : 'cursor-zoom-in'
       } ${className}`}
     >
@@ -351,7 +351,6 @@ const PlateCanvasWithLoupe: React.FC<PlateCanvasWithLoupeProps> = ({
       />
 
       {/* Halo interior editorial */}
-      <div className="absolute inset-0 shadow-[inset_0_0_0_1px_rgba(27,24,19,0.06)] pointer-events-none rounded-2xl lg:rounded-3xl" />
 
       {/* Controles discretos en esquina superior derecha */}
       <div
@@ -524,24 +523,11 @@ export const InteractiveElevationViewer: React.FC<InteractiveElevationViewerProp
       tabIndex={-1}
       onKeyDown={handleSectionKeyDown}
       aria-label={intl.formatMessage({ id: 'elevation.title' })}
-      className="relative w-full min-h-[100dvh] bg-[#FAF9F6] border-t border-[#1B1813]/10 flex flex-col justify-between px-3 sm:px-6 lg:px-8 pt-[108px] lg:pt-[76px] pb-6 sm:pb-8 gap-4 sm:gap-5 select-none scroll-mt-24 lg:scroll-mt-16 focus-visible:outline-none"
+      className="relative bg-[#EFEBE0] flex flex-col px-[5vw] py-12 lg:py-16 gap-6 select-none scroll-mt-20 focus-visible:outline-none"
     >
-      {/* Resplandor ambiental marfil cálido */}
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_18%,rgba(140,116,82,0.06)_0%,transparent_65%)] pointer-events-none" />
-
-      {/* ── ENCABEZADO EDITORIAL SUPERIOR ── */}
-      <div className="relative z-20 shrink-0 w-full max-w-[1720px] mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
-        <div className="flex items-center space-x-2.5 min-w-0">
-          <span className="font-mono text-[10px] text-[#75603F] tracking-[0.24em] uppercase font-semibold truncate">
-            {intl.formatMessage({ id: 'elevation.title' })}
-          </span>
-          <span className="hidden sm:inline text-[#1B1813]/20 text-xs font-mono" aria-hidden="true">
-            ·
-          </span>
-          <span className="hidden sm:inline font-meta text-[10px] text-[#5A554A] tracking-[0.2em] uppercase truncate">
-            {currentCategoryConfig.badge}
-          </span>
-        </div>
+      <div className="w-full max-w-[1440px] mx-auto">
+        <p className="chapter">04 · {intl.formatMessage({ id: 'elevation.chapter' })}</p>
+        <h2 className="chapter-title mt-5">{intl.formatMessage({ id: 'elevation.title' })}</h2>
       </div>
 
       {/* ── ESCENARIO PRINCIPAL MONOGRÁFICO 2K (LÁMINA PROTAGÓNICA DE GRAN FORMATO) ── */}
@@ -570,10 +556,10 @@ export const InteractiveElevationViewer: React.FC<InteractiveElevationViewerProp
               transition={{ duration: reducedMotion ? 0 : 0.24, ease: 'easeOut' }}
               className="space-y-2"
             >
-              <h2 className="font-display text-2xl sm:text-3xl xl:text-[2.1rem] text-[#1B1813] leading-[1.12] tracking-tight [text-wrap:balance]">
+              <h3 className="font-display text-2xl sm:text-3xl xl:text-[2.1rem] text-[#1B1813] leading-[1.12] tracking-tight [text-wrap:balance]">
                 {currentTag}
-              </h2>
-              <p className="font-serif text-sm sm:text-[15px] text-[#5A554A] leading-relaxed font-light">
+              </h3>
+              <p className="text-sm sm:text-[15px] text-[#5A554A] leading-relaxed">
                 {currentSubtitle}
               </p>
             </motion.div>
@@ -636,7 +622,7 @@ export const InteractiveElevationViewer: React.FC<InteractiveElevationViewerProp
 
       {/* ── BARRA DE NAVEGACIÓN ARQUITECTÓNICA INFERIOR (UNIFICADA CON LA GALERÍA · CERO COLISIÓN) ── */}
       <div className="relative z-20 shrink-0 w-full flex justify-center pt-1">
-        <div className="flex flex-col xl:flex-row items-center gap-1.5 xl:gap-2 px-2 py-2 xl:px-2.5 xl:py-1.5 rounded-2xl xl:rounded-full bg-[#FAF9F6]/94 backdrop-blur-2xl border border-[#1B1813]/12 shadow-[0_12px_32px_rgba(27,24,19,0.09),inset_0_1px_0_rgba(255,255,255,0.95)] w-full xl:w-auto max-w-full">
+        <div className="flex flex-col items-center gap-1.5 p-2 bg-[#FAF9F6] border border-[#8C7452]/30 w-full max-w-[1440px] [&_button]:rounded-none [&_button]:font-sans [&>div]:flex-wrap [&>div]:justify-center">
           {/* Familias Técnicas */}
           <div className="flex items-center justify-start sm:justify-center gap-1 overflow-x-auto no-scrollbar snap-x snap-mandatory w-full xl:w-auto max-w-full px-0.5">
             {ARCHITECTURAL_CATEGORIES.map((cat) => {
@@ -665,7 +651,7 @@ export const InteractiveElevationViewer: React.FC<InteractiveElevationViewerProp
           {/* Separador Arquitectónico */}
           <div
             aria-hidden="true"
-            className="w-[92%] h-[1px] xl:w-[1px] xl:h-5 bg-[#1B1813]/12 shrink-0"
+            className="w-[92%] h-px bg-[#1B1813]/12 shrink-0"
           />
 
           {/* Láminas de la Familia Activa */}
@@ -693,13 +679,6 @@ export const InteractiveElevationViewer: React.FC<InteractiveElevationViewerProp
             })}
           </div>
 
-          {/* Contador Editorial */}
-          <span
-            aria-hidden="true"
-            className="hidden 2xl:inline-flex items-center pl-1.5 pr-2 font-mono text-[10px] tabular-nums tracking-widest text-[#695333] border-l border-[#1B1813]/10 shrink-0"
-          >
-            {currentVariant.number}/{String(currentCategoryConfig.variants.length).padStart(2, '0')}
-          </span>
         </div>
       </div>
 

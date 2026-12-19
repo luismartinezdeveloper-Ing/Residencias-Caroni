@@ -184,6 +184,23 @@ test('fichas públicas: alzado, lista, planos, medidas y solicitud de una reside
   await expect(trigger).toBeFocused();
 });
 
+test('los capítulos en inglés quedan visibles bajo el menú fijo', async ({ page, isMobile }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize(isMobile ? { width: 360, height: 568 } : { width: 1024, height: 768 });
+  await page.goto('/en');
+  await expect(page.locator('#project-title')).toHaveText('Between mountain and valley');
+  const header = page.getByRole('banner');
+  for (const [button, title] of [['GALLERY', 'Gallery'], ['PLANS', 'Plans and sections'], ['CONTACT', 'A private introduction to Caroní']]) {
+    if (isMobile) await header.locator('[aria-controls="main-nav"]').click();
+    await header.getByRole('button', { name: button, exact: true }).click();
+    const heading = page.getByRole('heading', { name: title, exact: true });
+    await expect(heading).toBeInViewport({ ratio: 1 });
+    expect((await heading.boundingBox())!.y).toBeGreaterThanOrEqual((await header.boundingBox())!.height);
+  }
+  await page.locator('footer').getByRole('button', { name: 'Residences' }).click();
+  await expect(page.locator('#residencias')).toBeFocused();
+});
+
 test('teclado, lupa, foco de diálogos e historial de idioma', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/en');

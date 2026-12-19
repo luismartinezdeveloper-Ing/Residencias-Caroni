@@ -35,10 +35,11 @@ export function ResidenceCatalog({ unit, onSelect, onRequestVisit }: CatalogProp
 
   return (
     <section id="residencias" aria-labelledby="catalog-title" tabIndex={-1}
-      className="bg-[#EFEBE0] px-[5vw] py-10 lg:py-14">
+      className="bg-[#EFEBE0] px-[5vw] py-12">
       <div className="mx-auto max-w-[1440px] grid lg:grid-cols-[38%_56%] gap-9 lg:gap-[6%]">
         <div ref={picker} className="scroll-mt-24">
-          <h2 id="catalog-title" className="text-5xl xl:text-6xl tracking-[-0.04em]">{t('title')}</h2>
+          <p className="chapter">02 · {t('collection')}</p>
+          <h2 id="catalog-title" className="chapter-title mt-5">{t('title')}</h2>
           <p className="mt-3 text-sm text-[#524A3F]">{t('intro')}</p>
           <div role="group" aria-label={t('mode')} className="mt-4 flex gap-6 border-b border-[#B7AB97]">
             {['elevation', 'list'].map(mode => {
@@ -71,7 +72,7 @@ export function ResidenceCatalog({ unit, onSelect, onRequestVisit }: CatalogProp
                   <button type="button" aria-pressed={active} aria-controls="residence-sheet"
                     onClick={() => select(home)}
                     className={`relative flex items-center w-full cursor-pointer hover:bg-[#E0D8C8] aria-pressed:bg-[#332B21] aria-pressed:text-white ${list
-                      ? 'text-left py-2 px-3 justify-between gap-2'
+                      ? 'text-left py-2.5 px-3 justify-between gap-2'
                       : 'h-full justify-center text-center py-4 px-2'}`}>
                     <span>
                       <span className={list ? 'block font-serif text-xl leading-tight' : 'block font-serif text-xl sm:text-2xl'}>
@@ -88,7 +89,7 @@ export function ResidenceCatalog({ unit, onSelect, onRequestVisit }: CatalogProp
               );
             })}
           </ul>
-          <p className="mt-5 text-xs leading-relaxed text-[#594F40]">{t('note')}</p>
+          <p className="mt-5 pr-12 lg:pr-0 text-xs leading-relaxed text-[#594F40]">{t('note')}</p>
         </div>
 
         <article id="residence-sheet" aria-labelledby="residence-name" tabIndex={-1} ref={sheet}

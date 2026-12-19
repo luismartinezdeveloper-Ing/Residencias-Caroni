@@ -4,6 +4,7 @@ import { useIntl } from 'react-intl';
 import { ExperienceHeader, NAV_SECTIONS, NavSection } from './components/layout/ExperienceHeader';
 import { ResidenceCatalog } from './components/sections/ResidenceCatalog';
 import { ResidenceHero } from './components/sections/ResidenceHero';
+import { ProjectStory } from './components/sections/ProjectStory';
 import VisitModal from './components/modals/VisitModal';
 import { HorizontalGallery } from './components/sections/HorizontalGallery';
 import { InteractiveElevationViewer } from './components/sections/InteractiveElevationViewer';
@@ -77,9 +78,8 @@ function MainAppContent() {
     const elem = document.getElementById(section);
     if (elem) {
       elem.focus({ preventScroll: true });
-      // Galería y Planimetría incluyen compensación superior interna para el header fijo
       const headerHeight = document.querySelector('header')?.getBoundingClientRect().height || 64;
-      const yOffset = section === 'galeria' || section === 'elevacion' || section === 'obra' ? 0 : -headerHeight;
+      const yOffset = section === 'obra' ? 0 : -headerHeight;
       const y = elem.getBoundingClientRect().top + window.pageYOffset + yOffset;
       window.scrollTo({ top: Math.max(0, y), behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
     }
@@ -258,20 +258,19 @@ function MainAppContent() {
         </SilentErrorBoundary>
       )}
 
-      {/* Main Continuous Scroll Narrative with Apple-Style Section Transitions */}
       <main className="flex-1">
         <ResidenceHero
           onExplore={() => handleNavigate('residencias')}
           onRequestVisit={() => handleRequestVisit()}
         />
 
+        <ProjectStory />
         <ResidenceCatalog
           unit={selectedUnit}
           onSelect={setSelectedUnit}
           onRequestVisit={handleRequestVisit}
         />
 
-        {/* 02. PERSPECTIVAS Y MATERIALIDAD (Galería Arquitectónica por Piso y Orientación) */}
         <HorizontalGallery
           onOpen3DModal={(unit, mode) => {
             if (unit) setSelectedUnit(unit);
@@ -280,7 +279,6 @@ function MainAppContent() {
           onNavigatePlans={() => handleNavigate('elevacion')}
         />
 
-        {/* 03. FACHADAS & COTAS (Interactive Elevation) */}
         <motion.div
           initial={reducedMotion ? false : 'hidden'}
           whileInView="visible"
@@ -297,7 +295,6 @@ function MainAppContent() {
           />
         </motion.div>
 
-        {/* 07. ATENCIÓN PRIVADA & CONTACTO INSTITUCIONAL */}
         <motion.div
           initial={reducedMotion ? false : 'hidden'}
           whileInView="visible"
@@ -311,7 +308,6 @@ function MainAppContent() {
         </motion.div>
       </main>
 
-      {/* Floating Luxury AI Advisor Button (Apple-style Translucent Icon Button) */}
       {!isVoiceAdvisorOpen && (
         <div className="fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] right-4 sm:bottom-5 sm:right-5 z-40 flex items-center">
           <button
@@ -320,11 +316,11 @@ function MainAppContent() {
               trackConversionEvent('advisor_open', { unitId: selectedUnit.id });
               setIsVoiceAdvisorOpen(true);
             }}
-            className="group relative w-12 h-12 sm:w-13 sm:h-13 rounded-full bg-white/90 backdrop-blur-2xl hover:bg-white text-[#1B1813] border border-white/80 shadow-[0_12px_36px_rgba(27,24,19,0.14),0_2px_6px_rgba(0,0,0,0.05)] flex items-center justify-center transition-all duration-300 hover:scale-105 active:scale-95 cursor-pointer select-none"
+            className="size-12 sm:size-13 rounded-full bg-[#1B1813] hover:bg-[#705536] text-[#FAF9F6] border border-[#D8C29F] shadow-lg grid place-items-center transition-colors cursor-pointer"
             title={intl.formatMessage({ id: 'advisor.title' })}
             aria-label={intl.formatMessage({ id: 'advisor.aria' })}
           >
-            <MessageSquare className="w-5 h-5 text-[#8C7452] group-hover:scale-105 transition-transform" />
+            <MessageSquare size={20} strokeWidth={1.5} aria-hidden="true" />
           </button>
         </div>
       )}
@@ -342,24 +338,19 @@ function MainAppContent() {
         </SilentErrorBoundary>
       )}
 
-      {/* Slim Minimalist Footer */}
-      <footer className="w-full bg-[#14120E] text-[#8C8678] border-t border-[#FAF9F6]/10 py-6 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-8">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col lg:flex-row items-center justify-between gap-4 text-[10px] font-meta">
-          {/* Left: Brand & Copyright */}
-          <div className="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1">
-            <CaroniIsotype size={20} color="#8C7452" />
-            <span className="text-[#EFEBE0] font-medium tracking-wider whitespace-nowrap">RESIDENCIAS CARONÍ</span>
-            <span className="text-[#8C7452]" aria-hidden="true">·</span>
-            <span className="whitespace-nowrap">© 2026 AÑIL ARQUITECTURA</span>
+      <footer className="bg-[#14120E] text-[#C9C4B5] border-t border-[#8C7452]/50 px-[5vw] pt-10 pb-[calc(5rem+env(safe-area-inset-bottom))] lg:pb-10 lg:pr-24">
+        <div className="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-6">
+          <div className="flex items-center gap-3">
+            <CaroniIsotype size={40} color="#D8C29F" />
+            <span className="text-[#FAF9F6] font-serif text-3xl tracking-tight">Residencias Caroní</span>
           </div>
-
-          {/* Center: Location, Architecture & Engineering Reference (Siempre visible en móvil y escritorio) */}
-          <div className="text-[#8C8678] tracking-[0.16em] text-center leading-relaxed">
-            ALTAMIRA · CARACAS · ARQ. JUAN CARLOS LÁNCARA · <span className="text-[#C9C4B5] whitespace-nowrap">DESARROLLO: ING. LUIS MARTINEZ</span>
+          <div className="text-xs leading-6">
+            <p>© 2026 Añil Arquitectura · Arq. Juan Carlos Láncara</p>
+            <p>{intl.formatMessage({ id: 'footer.engineering' })}: Ing. Luis Martinez</p>
           </div>
 
           {/* Right: Quick Links & Back to Top */}
-          <div className="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 sm:gap-x-5 text-[10px] uppercase tracking-wider">
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 sm:gap-x-5 text-xs">
             <button
               type="button"
               onClick={() => handleNavigate('obra')}
@@ -376,7 +367,7 @@ function MainAppContent() {
             </button>
             <button
               type="button"
-              onClick={() => handleNavigate('elevacion')}
+              onClick={() => handleNavigate('residencias')}
               className="text-[#C9C4B5] hover:text-[#C9A86A] transition-colors cursor-pointer min-h-11 min-w-11 px-1.5 sm:px-0 py-1 inline-flex items-center justify-center whitespace-nowrap"
             >
               {intl.formatMessage({ id: 'footer.residences' })}
