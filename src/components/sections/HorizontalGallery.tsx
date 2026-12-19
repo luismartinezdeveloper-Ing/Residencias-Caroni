@@ -567,7 +567,7 @@ export const HorizontalGallery: React.FC<HorizontalGalleryProps> = ({
                   onClick={() => setIsLightboxOpen(true)}
                   aria-label={intl.formatMessage({ id: 'gallery.fullscreenOpen' })}
                   title={intl.formatMessage({ id: 'gallery.fullscreenOpen' })}
-                  className="absolute top-3 right-3 sm:top-4 sm:right-4 z-20 w-11 h-11 rounded-full bg-[#1B1813]/58 hover:bg-[#1B1813] text-[#FAF9F6] backdrop-blur-md flex items-center justify-center transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9A86A]"
+                  className="absolute top-3 right-14 sm:top-4 md:right-4 z-20 w-11 h-11 rounded-full bg-[#1B1813]/58 hover:bg-[#1B1813] text-[#FAF9F6] backdrop-blur-md flex items-center justify-center transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9A86A]"
                 >
                   <Maximize2 className="w-4 h-4" aria-hidden="true" />
                 </button>
@@ -587,7 +587,7 @@ export const HorizontalGallery: React.FC<HorizontalGalleryProps> = ({
                       type="button"
                       onClick={handleNextSlide}
                       aria-label={intl.formatMessage({ id: 'gallery.nextSlide' })}
-                      className="absolute right-2 sm:right-4 top-1/2 -translate-y-1/2 z-20 w-11 h-11 rounded-full bg-[#FAF9F6]/55 sm:bg-[#FAF9F6]/82 hover:bg-[#1B1813] text-[#1B1813] hover:text-[#FAF9F6] backdrop-blur-md border border-white/60 flex items-center justify-center transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8C7452]"
+                      className="absolute right-14 md:right-4 top-1/2 -translate-y-1/2 z-20 w-11 h-11 rounded-full bg-[#FAF9F6]/55 sm:bg-[#FAF9F6]/82 hover:bg-[#1B1813] text-[#1B1813] hover:text-[#FAF9F6] backdrop-blur-md border border-white/60 flex items-center justify-center transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8C7452]"
                     >
                       <ChevronRight className="w-4 h-4 sm:w-5 sm:h-5" />
                     </button>
