@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { describe, it, expect, beforeAll, afterEach, vi } from 'vitest';
-import { render, cleanup, act, fireEvent } from '@testing-library/react';
+import { render, cleanup, act, fireEvent, screen } from '@testing-library/react';
 import axe from 'axe-core';
 import App from '../App';
 
@@ -105,8 +105,7 @@ describe('diseño actual · axe-core', () => {
     const open = container.querySelector<HTMLElement>('button[title="Abrir Maqueta 3D Interactiva"]');
     expect(open).toBeTruthy();
     fireEvent.click(open!);
-    await settle();
-    await settle();
+    await screen.findByRole('dialog', {}, { timeout: 5000 });
     const results = await axe.run(document.body, OPTIONS);
     // eslint-disable-next-line no-console
     console.log('AXE_PUERTA ' + JSON.stringify(summarize(results), null, 1));
@@ -120,9 +119,7 @@ describe('diseño actual · axe-core', () => {
     const open = container.querySelector<HTMLElement>('button[title="Abrir Maqueta 3D Interactiva"]')!;
     open.focus();
     fireEvent.click(open);
-    await settle();
-    await settle();
-    expect(document.querySelector('[role="dialog"]')).toBeTruthy();
+    await screen.findByRole('dialog', {}, { timeout: 5000 });
     expect(document.body.style.overflow).toBe('hidden');
 
     fireEvent.keyDown(document, { key: 'Escape' });
@@ -138,8 +135,7 @@ describe('diseño actual · axe-core', () => {
     const open = container.querySelector<HTMLElement>('button[aria-label="Abrir Asesor"]');
     expect(open).toBeTruthy();
     fireEvent.click(open!);
-    await settle();
-    await settle();
+    await screen.findByRole('dialog', {}, { timeout: 5000 });
     const results = await axe.run(document.body, OPTIONS);
     // eslint-disable-next-line no-console
     console.log('AXE_CHAT ' + JSON.stringify(summarize(results), null, 1));
