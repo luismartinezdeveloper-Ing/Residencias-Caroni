@@ -71,9 +71,13 @@ export function validateEmailAddress(email: string): ValidationResult {
  * Valida que un número telefónico tenga la longitud y prefijo legítimos según el país
  */
 export function validatePhoneNumber(rawPhone: string, countryCode: string = '+58'): ValidationResult {
-  const cleanedDigits = (rawPhone || '').replace(/\D/g, '');
+  const compact = (rawPhone || '').trim().replace(/^00/, '+').replace(/[^\d+]/g, '');
+  if (compact.startsWith('+') && !compact.startsWith(countryCode)) {
+    return { isValid: false, error: 'El prefijo internacional no coincide con el país seleccionado.' };
+  }
+  const cleanedDigits = compact.startsWith('+') ? compact.slice(countryCode.length) : compact;
 
-  if (!cleanedDigits || cleanedDigits.length < 6) {
+  if (!/^\d{6,}$/.test(cleanedDigits)) {
     return { isValid: false, error: 'Por favor ingrese un número de teléfono de contacto válido.' };
   }
 

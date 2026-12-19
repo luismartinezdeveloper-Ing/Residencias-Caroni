@@ -52,6 +52,9 @@ describe('leadValidation - Calidad y Aseguramiento Forense de Leads', () => {
     it('normaliza el cero nacional británico sin duplicar el prefijo', () => {
       expect(validatePhoneNumber('020 7946 0958', '+44').sanitizedValue).toBe('2079460958');
       expect(validatePhoneNumber('2079460958', '+44').sanitizedValue).toBe('2079460958');
+      expect(validatePhoneNumber('+44 20 7946 0958', '+44').sanitizedValue).toBe('2079460958');
+      expect(validatePhoneNumber('0044 (0)20 7946 0958', '+44').sanitizedValue).toBe('2079460958');
+      expect(validatePhoneNumber('+33 1 23 45 67 89', '+44').isValid).toBe(false);
       expect(validatePhoneNumber('002079460958', '+44').isValid).toBe(false);
     });
 
