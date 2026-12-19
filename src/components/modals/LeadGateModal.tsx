@@ -208,6 +208,7 @@ export const LeadGateModal: React.FC<LeadGateModalProps> = ({
         <motion.div
           ref={panelRef}
           role="dialog"
+          lang="es"
           aria-modal="true"
           aria-labelledby={titleId}
           tabIndex={-1}
