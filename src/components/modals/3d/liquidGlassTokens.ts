@@ -15,7 +15,7 @@ export const LIQUID_GLASS_BTN_ACTIVE_INK =
   'bg-[#1B1813]/90 text-[#FAF9F6] shadow-[0_2px_8px_rgba(27,24,19,0.22),inset_0_1px_0.5px_rgba(255,255,255,0.25)] border border-white/20 backdrop-blur-md font-semibold';
 
 export const LIQUID_GLASS_BTN_ACTIVE_BRONZE =
-  'bg-gradient-to-r from-[#786141] to-[#8C7452] text-white shadow-[0_2px_8px_rgba(140,116,82,0.35),inset_0_1px_0.5px_rgba(255,255,255,0.3)] border border-white/30 font-semibold';
+  'bg-gradient-to-r from-[#675133] to-[#795F3B] text-white shadow-[0_2px_8px_rgba(140,116,82,0.35),inset_0_1px_0.5px_rgba(255,255,255,0.3)] border border-white/30 font-semibold';
 
 export const LIQUID_GLASS_BTN_INACTIVE =
   'text-[#5A554A] hover:text-[#1B1813] hover:bg-white/70 hover:shadow-[0_2px_6px_rgba(0,0,0,0.04),inset_0_1px_1px_rgba(255,255,255,0.85)] border border-transparent hover:border-white/55';
@@ -28,7 +28,7 @@ export const DARK_GLASS_DOCK =
   'bg-[#1B1813]/55 backdrop-blur-xl border border-white/15 shadow-[0_10px_30px_rgba(0,0,0,0.28)]';
 
 export const DARK_GLASS_BTN_ACTIVE =
-  'bg-[#8C7452] text-[#FAF9F6] border border-[#A38763]/70 font-semibold shadow-[0_4px_14px_rgba(140,116,82,0.4)]';
+  'bg-[#705536] text-[#FAF9F6] border border-[#A38763]/70 font-semibold shadow-[0_4px_14px_rgba(140,116,82,0.4)]';
 
 export const DARK_GLASS_BTN_INACTIVE =
   'text-[#FAF9F6]/80 hover:text-[#FAF9F6] hover:bg-white/10 border border-transparent';

@@ -1,5 +1,5 @@
 import React, { useId, useState } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { useModalA11y } from '../../hooks/useModalA11y';
 import { Lock, Unlock, ShieldCheck, X, Sparkles, CheckCircle2, Building, Send, KeyRound, ExternalLink, Settings, Smartphone, Mail, User } from 'lucide-react';
 import { useConfidentiality } from '../../context/ConfidentialityContext';
@@ -64,6 +64,7 @@ export const LeadGateModal: React.FC<LeadGateModalProps> = ({
 
   // Accesibilidad del diálogo: foco atrapado, Escape, retorno del foco y scroll bloqueado
   const titleId = useId();
+  const reducedMotion = useReducedMotion();
   const panelRef = useModalA11y<HTMLDivElement>(isOpen, onClose);
 
   if (!isOpen) return null;
@@ -207,14 +208,15 @@ export const LeadGateModal: React.FC<LeadGateModalProps> = ({
         <motion.div
           ref={panelRef}
           role="dialog"
+          lang="es"
           aria-modal="true"
           aria-labelledby={titleId}
           tabIndex={-1}
-          initial={{ opacity: 0, scale: 0.95, y: 16 }}
+          initial={reducedMotion ? false : { opacity: 0, scale: 0.95, y: 16 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.95, y: 16 }}
-          transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
-          className="relative w-full max-w-xl bg-[#14120E] text-[#EFEBE0] border border-[#8C7452]/40 rounded-2xl sm:rounded-3xl shadow-[0_24px_80px_rgba(0,0,0,0.85)] overflow-hidden max-h-[92dvh] flex flex-col"
+          transition={{ duration: reducedMotion ? 0 : 0.32, ease: [0.16, 1, 0.3, 1] }}
+          className="relative w-full max-w-xl bg-[#14120E] text-[#EFEBE0] border border-[#8C7452]/40 rounded-2xl sm:rounded-3xl shadow-[0_24px_80px_rgba(0,0,0,0.85)] overflow-y-auto max-h-[92dvh] flex flex-col"
         >
           {/* Subtle Golden Ambient Glow Top */}
           <div className="absolute top-0 left-1/4 right-1/4 h-[2px] bg-gradient-to-r from-transparent via-[#8C7452] to-transparent"></div>
@@ -223,7 +225,7 @@ export const LeadGateModal: React.FC<LeadGateModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="absolute top-3.5 right-3.5 w-10 h-10 flex items-center justify-center text-[#8C8678] hover:text-[#EFEBE0] hover:bg-[#FAF9F6]/10 rounded-full transition-colors cursor-pointer z-20"
+            className="absolute top-3.5 right-3.5 w-11 h-11 flex items-center justify-center text-[#A6A092] hover:text-[#EFEBE0] hover:bg-[#FAF9F6]/10 rounded-full transition-colors cursor-pointer z-20"
             title="Cerrar modal"
             aria-label="Cerrar modal"
           >
@@ -236,7 +238,7 @@ export const LeadGateModal: React.FC<LeadGateModalProps> = ({
               <div className="w-8 h-8 rounded-full bg-[#8C7452]/20 border border-[#8C7452]/40 flex items-center justify-center shrink-0">
                 <CaroniIsotype size={18} color="#8C7452" />
               </div>
-              <span className="font-meta text-[10px] tracking-[0.24em] text-[#8C7452] uppercase font-semibold">
+              <span className="font-meta text-[10px] tracking-[0.24em] text-[#C9A86A] uppercase font-semibold">
                 ACCESO PRIVADO
               </span>
             </div>
@@ -254,22 +256,24 @@ export const LeadGateModal: React.FC<LeadGateModalProps> = ({
               <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                 <button
                   type="button"
+                  aria-pressed={activeTab === 'register'}
                   onClick={() => { setActiveTab('register'); setErrorMsg(null); }}
-                  className={`px-3.5 min-h-[36px] rounded-full transition-all cursor-pointer ${
+                  className={`px-3.5 min-h-11 rounded-full transition-all cursor-pointer ${
                     activeTab === 'register'
-                      ? 'bg-[#8C7452] text-[#14120E] font-bold'
-                      : 'text-[#8C8678] hover:text-[#EFEBE0]'
+                      ? 'bg-[#C9A86A] text-[#14120E] font-bold'
+                      : 'text-[#A6A092] hover:text-[#EFEBE0]'
                   }`}
                 >
                   Formulario Rápido
                 </button>
                 <button
                   type="button"
+                  aria-pressed={activeTab === 'code'}
                   onClick={() => { setActiveTab('code'); setErrorMsg(null); }}
-                  className={`px-3.5 min-h-[36px] rounded-full transition-all cursor-pointer flex items-center space-x-1 ${
+                  className={`px-3.5 min-h-11 rounded-full transition-all cursor-pointer flex items-center space-x-1 ${
                     activeTab === 'code'
-                      ? 'bg-[#8C7452] text-[#14120E] font-bold'
-                      : 'text-[#8C8678] hover:text-[#EFEBE0]'
+                      ? 'bg-[#C9A86A] text-[#14120E] font-bold'
+                      : 'text-[#A6A092] hover:text-[#EFEBE0]'
                   }`}
                 >
                   <KeyRound className="w-3 h-3" />
@@ -282,7 +286,7 @@ export const LeadGateModal: React.FC<LeadGateModalProps> = ({
                   type="button"
                   onClick={() => setActiveTab(activeTab === 'settings' ? 'register' : 'settings')}
                   title="Configuración de Integración (Solo DEV)"
-                  className="text-[#8C8678] hover:text-[#8C7452] p-1.5 transition-colors cursor-pointer"
+                  className="text-[#A6A092] hover:text-[#C9A86A] size-11 grid place-items-center transition-colors cursor-pointer"
                 >
                   <Settings className="w-3.5 h-3.5" />
                 </button>
@@ -291,14 +295,14 @@ export const LeadGateModal: React.FC<LeadGateModalProps> = ({
           </div>
 
           {/* Modal Body with Scroll */}
-          <div className="p-5 sm:p-7 overflow-y-auto flex-1 space-y-5 overscroll-contain">
+          <div className="p-5 sm:p-7 min-h-48 overflow-y-auto flex-1 space-y-5 overscroll-contain">
             {isSuccess ? (
               <motion.div
-                initial={{ opacity: 0, scale: 0.9 }}
+                initial={reducedMotion ? false : { opacity: 0, scale: 0.9 }}
                 animate={{ opacity: 1, scale: 1 }}
                 className="py-10 text-center space-y-4"
               >
-                <div className="w-16 h-16 rounded-full bg-[#8C7452]/20 border border-[#8C7452] text-[#8C7452] flex items-center justify-center mx-auto">
+                <div className="w-16 h-16 rounded-full bg-[#8C7452]/20 border border-[#8C7452] text-[#C9A86A] flex items-center justify-center mx-auto">
                   <CheckCircle2 className="w-8 h-8" />
                 </div>
                 <h4 className="font-display text-2xl text-[#EFEBE0]">
@@ -307,7 +311,7 @@ export const LeadGateModal: React.FC<LeadGateModalProps> = ({
                 <p className="font-serif italic text-sm text-[#A6A092] max-w-md mx-auto">
                   Sus datos han sido acreditados de forma confidencial. Inicializando el visor 3D interactivo y la información privada de disponibilidad...
                 </p>
-                <div className="flex justify-center items-center space-x-2 text-[#8C7452] font-meta text-[11px] uppercase tracking-widest pt-2">
+                <div className="flex justify-center items-center space-x-2 text-[#C9A86A] font-meta text-[11px] uppercase tracking-widest pt-2">
                   <Sparkles className="w-4 h-4 animate-spin" />
                   <span>Cargando escena y cotizaciones...</span>
                 </div>
@@ -315,7 +319,7 @@ export const LeadGateModal: React.FC<LeadGateModalProps> = ({
             ) : activeTab === 'settings' ? (
               /* System Architecture Status Drawer (DEV only) */
               <div className="space-y-4">
-                <div className="flex items-center space-x-2 text-[#8C7452] font-meta text-xs uppercase tracking-wider">
+                <div className="flex items-center space-x-2 text-[#C9A86A] font-meta text-xs uppercase tracking-wider">
                   <Settings className="w-4 h-4" />
                   <span>Arquitectura de Captura & Sincronización</span>
                 </div>
@@ -323,8 +327,8 @@ export const LeadGateModal: React.FC<LeadGateModalProps> = ({
                   Los prospectos se despachan a través del backend orquestador institucional (/api/leads) con buffer circular en memoria y cola Outbox local resiliente.
                 </p>
 
-                <div className="bg-[#1C1813] p-3.5 rounded-xl border border-[#FAF9F6]/10 text-[11px] text-[#8C8678] space-y-1.5 font-mono">
-                  <div className="text-[#8C7452] font-bold">Estado de Orquestación:</div>
+                <div className="bg-[#1C1813] p-3.5 rounded-xl border border-[#FAF9F6]/10 text-[11px] text-[#A6A092] space-y-1.5 font-mono">
+                  <div className="text-[#C9A86A] font-bold">Estado de Orquestación:</div>
                   <div>• Backend: Express /api/leads (Activo)</div>
                   <div>• Google Sheets: Despacho seguro Server-Side</div>
                   <div>• Resiliencia: Patrón Outbox con auto-sincronización</div>
@@ -335,7 +339,7 @@ export const LeadGateModal: React.FC<LeadGateModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setActiveTab('register')}
-                    className="w-full min-h-[44px] bg-[#8C7452] text-[#14120E] font-meta font-bold text-xs py-2.5 rounded-full hover:bg-[#FAF9F6] transition-colors cursor-pointer"
+                    className="w-full min-h-[44px] bg-[#C9A86A] text-[#14120E] font-meta font-bold text-xs py-2.5 rounded-full hover:bg-[#FAF9F6] transition-colors cursor-pointer"
                   >
                     Volver al Formulario
                   </button>
@@ -345,10 +349,10 @@ export const LeadGateModal: React.FC<LeadGateModalProps> = ({
               /* Invitation Code Tab */
               <form onSubmit={handleVipCodeSubmit} className="space-y-4">
                 <div>
-                  <label className="block font-meta text-[10px] uppercase tracking-wider text-[#A6A092] mb-1">
+                  <label htmlFor={titleId + "-code"} className="block font-meta text-[10px] uppercase tracking-wider text-[#A6A092] mb-1">
                     Código de Invitación VIP o Acceso Directo
                   </label>
-                  <input
+                  <input id={titleId + "-code"}
                     type="text"
                     value={vipCode}
                     onChange={(e) => setVipCode(e.target.value)}
@@ -402,40 +406,40 @@ export const LeadGateModal: React.FC<LeadGateModalProps> = ({
 
                 {/* Full Name */}
                 <div>
-                  <label className="block font-meta text-[10px] uppercase tracking-wider text-[#C9C4B5] mb-1.5 flex items-center space-x-1.5">
-                    <User className="w-3 h-3 text-[#8C7452]" />
+                  <label htmlFor={titleId + "-name"} className="block font-meta text-[10px] uppercase tracking-wider text-[#C9C4B5] mb-1.5 flex items-center space-x-1.5">
+                    <User className="w-3 h-3 text-[#C9A86A]" />
                     <span>Nombre y Apellido *</span>
                   </label>
-                  <input
+                  <input id={titleId + "-name"}
                     type="text"
                     required
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
                     placeholder="Ej. Dr. Carlos Mendoza Arria"
-                    className="w-full min-h-[44px] bg-[#1C1813] border border-[#FAF9F6]/15 rounded-xl px-3.5 py-2.5 text-base sm:text-xs text-[#EFEBE0] focus:outline-hidden focus:border-[#8C7452] transition-colors placeholder:text-[#8C8678]/60"
+                    className="w-full min-h-[44px] bg-[#1C1813] border border-[#FAF9F6]/15 rounded-xl px-3.5 py-2.5 text-base sm:text-xs text-[#EFEBE0] focus:outline-hidden focus:border-[#8C7452] transition-colors placeholder:text-[#A6A092]"
                   />
                 </div>
 
                 {/* Email & Phone Grid */}
                 <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
                   <div className="sm:col-span-6">
-                    <label className="block font-meta text-[10px] uppercase tracking-wider text-[#C9C4B5] mb-1.5 flex items-center space-x-1.5">
-                      <Mail className="w-3 h-3 text-[#8C7452]" />
+                    <label htmlFor={titleId + "-email"} className="block font-meta text-[10px] uppercase tracking-wider text-[#C9C4B5] mb-1.5 flex items-center space-x-1.5">
+                      <Mail className="w-3 h-3 text-[#C9A86A]" />
                       <span>Email Corporativo / Personal *</span>
                     </label>
-                    <input
+                    <input id={titleId + "-email"}
                       type="email"
                       required
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="carlos@empresa.com"
-                      className="w-full min-h-[44px] bg-[#1C1813] border border-[#FAF9F6]/15 rounded-xl px-3.5 py-2.5 text-base sm:text-xs text-[#EFEBE0] focus:outline-hidden focus:border-[#8C7452] transition-colors placeholder:text-[#8C8678]/60"
+                      className="w-full min-h-[44px] bg-[#1C1813] border border-[#FAF9F6]/15 rounded-xl px-3.5 py-2.5 text-base sm:text-xs text-[#EFEBE0] focus:outline-hidden focus:border-[#8C7452] transition-colors placeholder:text-[#A6A092]"
                     />
                   </div>
 
                   <div className="sm:col-span-6">
-                    <label className="block font-meta text-[10px] uppercase tracking-wider text-[#C9C4B5] mb-1.5 flex items-center space-x-1.5">
-                      <Smartphone className="w-3 h-3 text-[#8C7452]" />
+                    <label htmlFor={titleId + "-phone"} className="block font-meta text-[10px] uppercase tracking-wider text-[#C9C4B5] mb-1.5 flex items-center space-x-1.5">
+                      <Smartphone className="w-3 h-3 text-[#C9A86A]" />
                       <span>WhatsApp / Teléfono *</span>
                     </label>
                     <div className="flex gap-1.5">
@@ -451,23 +455,23 @@ export const LeadGateModal: React.FC<LeadGateModalProps> = ({
                           </option>
                         ))}
                       </select>
-                      <input
+                      <input id={titleId + "-phone"}
                         type="tel"
                         required
                         value={phone}
                         onChange={(e) => setPhone(e.target.value)}
                         placeholder="414 123 4567"
-                        className="flex-1 min-w-0 min-h-[44px] bg-[#1C1813] border border-[#FAF9F6]/15 rounded-xl px-3.5 py-2.5 text-base sm:text-xs text-[#EFEBE0] focus:outline-hidden focus:border-[#8C7452] transition-colors placeholder:text-[#8C8678]/60"
+                        className="flex-1 min-w-0 min-h-[44px] bg-[#1C1813] border border-[#FAF9F6]/15 rounded-xl px-3.5 py-2.5 text-base sm:text-xs text-[#EFEBE0] focus:outline-hidden focus:border-[#8C7452] transition-colors placeholder:text-[#A6A092]"
                       />
                     </div>
                   </div>
                 </div>
 
                 {/* Profile / Interest Type */}
-                <div>
-                  <label className="block font-meta text-[10px] uppercase tracking-wider text-[#C9C4B5] mb-1.5">
+                <fieldset>
+                  <legend className="block font-meta text-[10px] uppercase tracking-wider text-[#C9C4B5] mb-1.5">
                     Perfil de Interés
-                  </label>
+                  </legend>
                   <div className="grid grid-cols-1 min-[380px]:grid-cols-3 gap-2">
                     {[
                       { id: 'inversion', label: 'Inversión', desc: 'Patrimonio & Renta' },
@@ -478,29 +482,29 @@ export const LeadGateModal: React.FC<LeadGateModalProps> = ({
                       return (
                         <button
                           key={p.id}
+                          aria-pressed={isActive}
                           type="button"
                           onClick={() => setInterestType(p.id as any)}
                           className={`p-2.5 min-h-[48px] rounded-xl border text-left transition-all cursor-pointer ${
                             isActive
                               ? 'bg-[#8C7452]/20 border-[#8C7452] text-[#EFEBE0]'
-                              : 'bg-[#1C1813] border-[#FAF9F6]/10 text-[#8C8678] hover:border-[#FAF9F6]/30'
+                              : 'bg-[#1C1813] border-[#FAF9F6]/10 text-[#A6A092] hover:border-[#FAF9F6]/30'
                           }`}
                         >
                           <div className="font-meta text-[10px] font-semibold">{p.label}</div>
-                          <div className="text-[10px] text-[#A6A092] truncate">{p.desc}</div>
+                          <div className="text-[10px] text-[#C9C4B5] truncate">{p.desc}</div>
                         </button>
                       );
                     })}
                   </div>
-                </div>
+                </fieldset>
 
                 {/* Preferred Typology */}
                 <div>
-                  <label className="block font-meta text-[10px] uppercase tracking-wider text-[#C9C4B5] mb-1.5">
+                  <label htmlFor={titleId + "-unit"} className="block font-meta text-[10px] uppercase tracking-wider text-[#C9C4B5] mb-1.5">
                     Tipología de Preferencia (Opcional)
                   </label>
-                  <select
-                    aria-label="Tipología de preferencia"
+                  <select id={titleId + "-unit"}
                     value={preferredUnit}
                     onChange={(e) => setPreferredUnit(e.target.value)}
                     className="w-full min-h-[44px] bg-[#1C1813] border border-[#FAF9F6]/15 rounded-xl px-3.5 py-2.5 text-base sm:text-xs text-[#EFEBE0] focus:outline-hidden focus:border-[#8C7452] cursor-pointer"
@@ -540,16 +544,16 @@ export const LeadGateModal: React.FC<LeadGateModalProps> = ({
                     )}
                   </button>
 
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-meta text-[#8C8678] pt-1">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-meta text-[#A6A092] pt-1">
                     <span className="flex items-center space-x-1">
-                       <ShieldCheck className="w-3.5 h-3.5 text-[#8C7452] shrink-0" />
+                       <ShieldCheck className="w-3.5 h-3.5 text-[#C9A86A] shrink-0" />
                        <span>Privacidad estricta · Sin intermediarios</span>
                     </span>
                     {import.meta.env.DEV && (
                       <button
                         type="button"
                         onClick={handleQuickDemo}
-                        className="text-[#8C7452] hover:underline cursor-pointer font-mono"
+                        className="min-h-11 text-[#C9A86A] hover:underline cursor-pointer font-mono"
                         title="Solo visible en entorno de desarrollo"
                       >
                         [DEV] Pase rápido demo
@@ -562,9 +566,9 @@ export const LeadGateModal: React.FC<LeadGateModalProps> = ({
           </div>
 
           {/* Footer note */}
-          <div className="bg-[#0E0C0A] px-5 sm:px-6 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-[#FAF9F6]/10 flex flex-col sm:flex-row items-center justify-between text-[10px] font-meta text-[#8C8678] gap-1 text-center sm:text-left">
+          <div className="bg-[#0E0C0A] px-5 sm:px-6 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-[#FAF9F6]/10 flex flex-col sm:flex-row items-center justify-between text-[10px] font-meta text-[#A6A092] gap-1 text-center sm:text-left">
             <span>Añil Arquitectura · Fideicomiso Residencias Caroní MMXXVIII</span>
-            <span className="text-[#8C7452]">Acreditación Privada Activa</span>
+            <span className="text-[#C9A86A]">Acreditación Privada Activa</span>
           </div>
         </motion.div>
       </div>

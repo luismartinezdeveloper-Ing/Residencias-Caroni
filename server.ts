@@ -157,6 +157,10 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distPath = path.join(process.cwd(), 'dist');
+    app.get('/en', (_req, res) => {
+      res.setHeader('Cache-Control', 'no-cache');
+      res.sendFile(path.join(distPath, 'en.html'));
+    });
     app.use(
       '/assets',
       express.static(path.join(distPath, 'assets'), {

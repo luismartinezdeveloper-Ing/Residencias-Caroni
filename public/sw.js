@@ -1,8 +1,8 @@
 /* Residencias Caroní - Service Worker for Offline Consultation */
-const CACHE_NAME = 'caroni-pwa-v24';
+const CACHE_NAME = 'caroni-pwa-v25';
 const PRECACHE_ASSETS = [
   '/',
-  '/index.html',
+  '/en',
   '/manifest.webmanifest',
   '/icon.svg',
 ];
@@ -123,7 +123,7 @@ self.addEventListener('fetch', (event) => {
         .catch(async () => {
           const cached = await caches.match(request);
           if (cached) return cached;
-          const fallback = await caches.match('/index.html');
+          const fallback = await caches.match(url.pathname.startsWith('/en') ? '/en' : '/');
           if (fallback) return fallback;
           return caches.match('/');
         })

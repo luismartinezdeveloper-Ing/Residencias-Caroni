@@ -21,6 +21,7 @@ function LocaleTestHarness() {
 describe('i18n (react-intl ES/EN)', () => {
   afterEach(() => {
     cleanup();
+    window.history.replaceState(null, '', '/');
     window.localStorage.clear();
   });
 

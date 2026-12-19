@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, Suspense, lazy } from 'react';
-import { motion } from 'motion/react';
+import { motion, useReducedMotion } from 'motion/react';
 import { useIntl } from 'react-intl';
 import { ExperienceHeader, NavSection } from './components/layout/ExperienceHeader';
 import { ResidenceHero } from './components/sections/ResidenceHero';
@@ -51,38 +51,13 @@ function MainAppContent() {
   const [visit, setVisit] = useState<{ unit?: UnitData } | null>(null);
   const [gmpQuotaExceeded, setGmpQuotaExceeded] = useState<boolean>(false);
   const lastTrackedSectionRef = useRef<NavSection>('obra');
-  const hasPrefetched3DRef = useRef<boolean>(false);
+  const reducedMotion = useReducedMotion();
 
   useEffect(() => {
     const handleQuotaExceeded = () => setGmpQuotaExceeded(true);
     window.addEventListener('gmp-quota-exceeded', handleQuotaExceeded);
     return () => window.removeEventListener('gmp-quota-exceeded', handleQuotaExceeded);
   }, []);
-
-  // Precarga especulativa del chunk 3D + archivo binario GLB (4.5 MB) en segundo plano
-  // al pasar el cursor por "Maqueta 3D" o abrir la puerta de acceso, respetando modo ahorro de datos.
-  const handlePrefetch3D = () => {
-    if (hasPrefetched3DRef.current || typeof window === 'undefined') return;
-    if (typeof navigator !== 'undefined') {
-      if (/jsdom/i.test(navigator.userAgent || '')) return;
-      const conn = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
-      if (conn?.saveData || (conn?.effectiveType && /^(slow-2g|2g)$/i.test(conn.effectiveType))) {
-        return;
-      }
-    }
-    hasPrefetched3DRef.current = true;
-    void import('./components/modals/Architectural3DModal').catch(() => {});
-    void import('./components/modals/3d/GoogleMaps3DSiteView').catch(() => {});
-    void import('./components/modals/3d/Progressive3DAssetPipeline')
-      .then((m) => m.prefetchArchitecturalModelBuffer(m.STUDIO_ARCHITECTURAL_GLB_URL))
-      .catch(() => {
-        hasPrefetched3DRef.current = false;
-      });
-  };
-
-  // Sin precarga automática en tiempo inactivo: el GLB (4,5 MB) y el chunk de three.js solo se
-  // descargan cuando hay intención de abrir la maqueta (hover/toque/foco en "Maqueta 3D" o al
-  // abrir la puerta de acceso), para no cobrar ~5 MB a cada visitante que nunca la abre.
 
   useEffect(() => {
     trackConversionEvent('page_view', {
@@ -100,6 +75,7 @@ function MainAppContent() {
     }
     const elem = document.getElementById(section);
     if (elem) {
+      elem.focus({ preventScroll: true });
       // Galería y Planimetría incluyen compensación superior interna para el header fijo
       const headerHeight = document.querySelector('header')?.getBoundingClientRect().height || 64;
       const yOffset = section === 'galeria' || section === 'elevacion' || section === 'obra' ? 0 : -headerHeight;
@@ -110,7 +86,6 @@ function MainAppContent() {
 
   // Lead Gate / 3D Access Funnel Trigger
   const handleOpen3DOrGate = (mode?: string | unknown) => {
-    handlePrefetch3D();
     const validModes: Array<'assembled' | 'maps3d'> = [
       'assembled',
       'maps3d',
@@ -180,7 +155,7 @@ function MainAppContent() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#EFEBE0] text-[#1B1813] font-sans antialiased selection:bg-[#8C7452] selection:text-[#EFEBE0]">
+    <div className="min-h-screen flex flex-col bg-[#EFEBE0] text-[#1B1813] font-sans antialiased selection:bg-[#695333] selection:text-[#EFEBE0]">
       {/* Google Maps Platform Quota Notice (Sticky Top Bar — Case A Demo/GHP Key) */}
       {gmpQuotaExceeded && (
         <div
@@ -252,12 +227,15 @@ function MainAppContent() {
         </SilentErrorBoundary>
       )}
 
+      <a href="#obra" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[60] focus:bg-white focus:p-3">
+        {intl.locale === 'es' ? 'Saltar al contenido' : 'Skip to content'}
+      </a>
+
       {/* Top Floating Architectural Institutional Header */}
       <ExperienceHeader
         activeSection={activeSection}
         onNavigate={handleNavigate}
         onOpen3DModal={handleOpen3DOrGate}
-        onPrefetch3D={handlePrefetch3D}
       />
 
       {/* 3D Maqueta Modal strictly following architectural standards (Lazy loaded with SilentErrorBoundary) */}
@@ -293,12 +271,11 @@ function MainAppContent() {
             handleOpen3DOrGate(mode || 'assembled');
           }}
           onNavigatePlans={() => handleNavigate('elevacion')}
-          onPrefetch3D={handlePrefetch3D}
         />
 
         {/* 03. FACHADAS & COTAS (Interactive Elevation) */}
         <motion.div
-          initial="hidden"
+          initial={reducedMotion ? false : 'hidden'}
           whileInView="visible"
           viewport={{ once: true, margin: '-60px' }}
           variants={sectionVariants}
@@ -315,7 +292,7 @@ function MainAppContent() {
 
         {/* 07. ATENCIÓN PRIVADA & CONTACTO INSTITUCIONAL */}
         <motion.div
-          initial="hidden"
+          initial={reducedMotion ? false : 'hidden'}
           whileInView="visible"
           viewport={{ once: true, margin: '-60px' }}
           variants={sectionVariants}
@@ -379,28 +356,28 @@ function MainAppContent() {
             <button
               type="button"
               onClick={() => handleNavigate('obra')}
-              className="text-[#C9C4B5] hover:text-[#8C7452] transition-colors cursor-pointer min-h-[40px] sm:min-h-0 px-1.5 sm:px-0 py-1 inline-flex items-center whitespace-nowrap"
+              className="text-[#C9C4B5] hover:text-[#C9A86A] transition-colors cursor-pointer min-h-11 min-w-11 px-1.5 sm:px-0 py-1 inline-flex items-center justify-center whitespace-nowrap"
             >
               {intl.formatMessage({ id: 'footer.home' })}
             </button>
             <button
               type="button"
               onClick={() => handleNavigate('galeria')}
-              className="text-[#C9C4B5] hover:text-[#8C7452] transition-colors cursor-pointer min-h-[40px] sm:min-h-0 px-1.5 sm:px-0 py-1 inline-flex items-center whitespace-nowrap"
+              className="text-[#C9C4B5] hover:text-[#C9A86A] transition-colors cursor-pointer min-h-11 min-w-11 px-1.5 sm:px-0 py-1 inline-flex items-center justify-center whitespace-nowrap"
             >
               {intl.formatMessage({ id: 'footer.gallery' })}
             </button>
             <button
               type="button"
               onClick={() => handleNavigate('elevacion')}
-              className="text-[#C9C4B5] hover:text-[#8C7452] transition-colors cursor-pointer min-h-[40px] sm:min-h-0 px-1.5 sm:px-0 py-1 inline-flex items-center whitespace-nowrap"
+              className="text-[#C9C4B5] hover:text-[#C9A86A] transition-colors cursor-pointer min-h-11 min-w-11 px-1.5 sm:px-0 py-1 inline-flex items-center justify-center whitespace-nowrap"
             >
               {intl.formatMessage({ id: 'footer.residences' })}
             </button>
             <button
               type="button"
-              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-              className="text-[#8C7452] hover:text-[#EFEBE0] transition-colors cursor-pointer min-h-[40px] sm:min-h-0 px-1.5 sm:px-0 py-1 inline-flex items-center space-x-1 whitespace-nowrap"
+              onClick={() => handleNavigate('obra')}
+              className="text-[#C9A86A] hover:text-[#EFEBE0] transition-colors cursor-pointer min-h-11 min-w-11 px-1.5 sm:px-0 py-1 inline-flex items-center justify-center space-x-1 whitespace-nowrap"
             >
               <span>{intl.formatMessage({ id: 'footer.top' })}</span>
               <span>↑</span>

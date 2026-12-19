@@ -27,6 +27,8 @@ El software integra renderizado volumétrico 3D acelerado por WebGL, una pelícu
 - «Solicitar visita privada» envía una consulta sin otorgar acreditación. Configure `CRM_WEBHOOK_URL` o `GOOGLE_SHEETS_WEBHOOK_URL` en el servidor: sin confirmación de entrega se ofrece el correo institucional.
 - WhatsApp usa el número comercial de `BRAND_INFO.contactWhatsApp`. Para sustituirlo, configure `VITE_WHATSAPP_NUMBER` antes de compilar con el número internacional sin espacios ni guiones. Si define la variable vacía o con formato inválido, el enlace se oculta.
 - **Streaming Instantáneo (FastStart):** Videos codificados con reubicación de átomo `moov` al inicio del archivo y soporte HTTP `Range` (`206 Partial Content`), reduciendo el Time-to-First-Frame a milisegundos.
+- Galería y planos: al cambiar los originales JPEG y sus WebP, ejecute `node scripts/generate-responsive-images.mjs` con FFmpeg y ffprobe. Incluya las variantes de 640 y 1280 px y `src/data/imageWidths.json` en el commit y, si usa CDN, publique allí los WebP antes del despliegue.
+- Vite genera HTML editorial en español (`/`) e inglés (`/en`) incluso sin JavaScript. Si cambia el dominio público, actualice `src/i18n/seo.ts`, `public/robots.txt`, `public/sitemap.xml` y las comprobaciones de `e2e/editorial.spec.ts`.
 
 ### 2. Maqueta Arquitectónica 3D (Three.js & WebGL)
 - Visualización volumétrica en tiempo real del conjunto residencial.

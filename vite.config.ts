@@ -1,3 +1,4 @@
+import { editorial } from './scripts/editorial';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
@@ -11,7 +12,7 @@ export default defineConfig(({ mode }) => {
     process.env.VITE_GOOGLE_MAPS_API_KEY || viteEnv.VITE_GOOGLE_MAPS_API_KEY || '';
 
   return {
-    plugins: [react(), tailwindcss()],
+    plugins: [react(), tailwindcss(), editorial()],
     define: {
       'import.meta.env.VITE_GOOGLE_MAPS_API_KEY': JSON.stringify(googleMapsApiKey),
     },

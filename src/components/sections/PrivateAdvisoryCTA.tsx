@@ -20,7 +20,7 @@ export const PrivateAdvisoryCTA: React.FC<PrivateAdvisoryCTAProps> = ({ onReques
     : null;
 
   return (
-    <section id="contacto" className="w-full bg-[#1B1813] text-[#EFEBE0] py-14 sm:py-20 lg:py-24 border-t border-[#8C7452]/40 relative overflow-hidden">
+    <section id="contacto" tabIndex={-1} className="w-full bg-[#1B1813] text-[#EFEBE0] py-14 sm:py-20 lg:py-24 border-t border-[#8C7452]/40 relative overflow-hidden">
       {/* Background Architectural Grid Pattern */}
       <div 
         className="absolute inset-0 opacity-[0.03] pointer-events-none" 
@@ -139,7 +139,7 @@ export const PrivateAdvisoryCTA: React.FC<PrivateAdvisoryCTAProps> = ({ onReques
                 </div>
                 <div className="flex items-center space-x-2.5">
                   <Mail className="w-3.5 h-3.5 text-[#C9A86A] shrink-0" aria-hidden="true" />
-                  <a href={'mailto:' + BRAND_INFO.contactEmail} className="text-[#C9C4B5] hover:text-white transition-colors cursor-pointer break-all">
+                  <a href={'mailto:' + BRAND_INFO.contactEmail} className="inline-flex items-center min-h-11 text-[#C9C4B5] hover:text-white transition-colors cursor-pointer break-all">
                     {BRAND_INFO.contactEmail}
                   </a>
                 </div>
