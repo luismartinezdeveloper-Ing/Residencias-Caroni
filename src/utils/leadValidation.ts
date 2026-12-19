@@ -73,6 +73,20 @@ export function validateEmailAddress(email: string): ValidationResult {
  * Valida que un número telefónico tenga la longitud y prefijo legítimos según el país
  */
 export function validatePhoneNumber(rawPhone: string, countryCode: string = '+58'): ValidationResult {
+  const result = normalizePhoneNumber(rawPhone, countryCode);
+  const digits = result.sanitizedValue;
+  if (!digits) return result;
+
+  if (/^(\d)\1+$/.test(digits)) {
+    return { isValid: false, error: 'El número de teléfono ingresado parece no corresponder a una línea activa.' };
+  }
+  if ('0123456789012345'.includes(digits) || '9876543210987654'.includes(digits)) {
+    return { isValid: false, error: 'El número de teléfono ingresado no es válido.' };
+  }
+  return result;
+}
+
+function normalizePhoneNumber(rawPhone: string, countryCode: string): ValidationResult {
   const compact = (rawPhone || '').trim().replace(/^00/, '+').replace(/[^\d+]/g, '');
   if (compact.startsWith('+') && !compact.startsWith(countryCode)) {
     return { isValid: false, error: 'El prefijo internacional no coincide con el país seleccionado.' };
@@ -81,16 +95,6 @@ export function validatePhoneNumber(rawPhone: string, countryCode: string = '+58
 
   if (!/^\d{6,}$/.test(cleanedDigits)) {
     return { isValid: false, error: 'Por favor ingrese un número de teléfono de contacto válido.' };
-  }
-
-  // Descartar secuencias repetitivas evidentes o spam (ej. 0000000000, 1111111111)
-  if (/^(\d)\1+$/.test(cleanedDigits)) {
-    return { isValid: false, error: 'El número de teléfono ingresado parece no corresponder a una línea activa.' };
-  }
-
-  // Descartar secuencias secuenciales como 1234567 u 0123456
-  if ('0123456789012345'.includes(cleanedDigits) || '9876543210987654'.includes(cleanedDigits)) {
-    return { isValid: false, error: 'El número de teléfono ingresado no es válido.' };
   }
 
   // Reglas específicas por país

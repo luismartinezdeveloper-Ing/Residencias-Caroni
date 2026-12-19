@@ -91,6 +91,9 @@ describe('leadValidation - Calidad y Aseguramiento Forense de Leads', () => {
     });
 
     it('debe rechazar secuencias spam, repetitivas o falsas', () => {
+      expect(validatePhoneNumber('06 66 66 66 66', '+33').isValid).toBe(false);
+      expect(validatePhoneNumber('1 222 222 2222', '+1').isValid).toBe(false);
+      expect(validatePhoneNumber('06 12 34 56 78', '+33').sanitizedValue).toBe('612345678');
       const fakeNumbers = [
         '0000000000',
         '1111111111',
