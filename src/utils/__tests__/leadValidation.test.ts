@@ -49,6 +49,12 @@ describe('leadValidation - Calidad y Aseguramiento Forense de Leads', () => {
   });
 
   describe('validatePhoneNumber', () => {
+    it('normaliza el cero nacional británico sin duplicar el prefijo', () => {
+      expect(validatePhoneNumber('020 7946 0958', '+44').sanitizedValue).toBe('2079460958');
+      expect(validatePhoneNumber('2079460958', '+44').sanitizedValue).toBe('2079460958');
+      expect(validatePhoneNumber('002079460958', '+44').isValid).toBe(false);
+    });
+
     it('debe validar números legítimos de Venezuela (+58) con prefijos reales', () => {
       const validVE = [
         { raw: '4141234567', expected: '4141234567' },
