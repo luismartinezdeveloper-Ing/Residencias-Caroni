@@ -32,6 +32,25 @@ describe('processLead - validación en servidor', () => {
 });
 
 describe('processLead - entrega a webhooks', () => {
+  it('envía la visita al CRM sin acreditar al visitante ni generar un token', async () => {
+    const post = vi.fn().mockResolvedValue(new Response('{}', { status: 200 }));
+    vi.stubGlobal('fetch', post);
+    const result = await processLeadSubmission({ ...VALID_LEAD, interestType: 'private_visit' }, ENV);
+    expect(result.status).toBe(200);
+    expect(result.body.success).toBe(true);
+    expect(result.body).not.toHaveProperty('accessToken');
+    expect(JSON.parse(post.mock.calls[0][1].body)).toMatchObject({
+      interestType: 'private_visit', accreditationStatus: 'Not_Accredited',
+    });
+  });
+
+  it('no confirma una visita sin destino de entrega', async () => {
+    const result = await processLeadSubmission({ ...VALID_LEAD, interestType: 'private_visit' }, {});
+    expect(result.status).toBe(503);
+    expect(result.body.success).toBe(false);
+    expect(result.body).not.toHaveProperty('accessToken');
+  });
+
   it('devuelve accessToken cuando el CRM confirma', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{}', { status: 200 })));
     vi.spyOn(console, 'log').mockImplementation(() => {});

@@ -36,6 +36,7 @@ beforeAll(() => {
 afterEach(() => {
   cleanup();
   localStorage.clear();
+  vi.unstubAllEnvs();
 });
 
 const OPTIONS = {
@@ -59,6 +60,33 @@ async function settle() {
 }
 
 describe('diseño actual · axe-core', () => {
+  it('contacto abre una visita con etiquetas y sin código de invitación', async () => {
+    const { container, findByRole, getByLabelText } = render(<App />);
+    fireEvent.click(container.querySelector<HTMLElement>('#contacto button')!);
+    const panel = await findByRole('dialog', { name: 'Solicitar visita privada' });
+    for (const label of ['Nombre y apellido', 'Correo electrónico', 'Prefijo', 'Teléfono']) {
+      expect(panel.contains(getByLabelText(label))).toBe(true);
+    }
+    expect(panel.querySelector('[name="code"]')).toBeNull();
+    expect(summarize(await axe.run(panel, OPTIONS))).toEqual([]);
+  });
+
+  it.each(['', '000000000', '123?text=falso'])('omite WhatsApp con destino inválido: %s', (value) => {
+    vi.stubEnv('VITE_WHATSAPP_NUMBER', value);
+    const { container } = render(<App />);
+    expect(container.querySelector('a[href*="wa.me"]')).toBeNull();
+  });
+
+  it('dirige WhatsApp al número configurado con texto en el idioma activo', () => {
+    vi.stubEnv('VITE_WHATSAPP_NUMBER', '+12025550123');
+    const { container, getByText } = render(<App />);
+    const link = container.querySelector<HTMLAnchorElement>('a[href^="https://wa.me/"]')!;
+    expect(link.pathname).toBe('/12025550123');
+    expect(new URL(link.href).searchParams.get('text')).toContain('Hola');
+    fireEvent.click(getByText('EN'));
+    expect(new URL(link.href).searchParams.get('text')).toContain('Hello');
+  });
+
   it('página principal', async () => {
     const { container } = render(<App />);
     await settle();

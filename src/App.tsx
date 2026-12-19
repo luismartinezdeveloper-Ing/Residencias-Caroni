@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, Suspense, lazy } from 'react';
 import { motion } from 'motion/react';
 import { useIntl } from 'react-intl';
 import { ExperienceHeader, NavSection } from './components/layout/ExperienceHeader';
-import { CinematicScrollNarrative } from './components/sections/CinematicScrollNarrative';
+import { ResidenceHero } from './components/sections/ResidenceHero';
 import { HorizontalGallery } from './components/sections/HorizontalGallery';
 import { InteractiveElevationViewer } from './components/sections/InteractiveElevationViewer';
 import { PrivateAdvisoryCTA } from './components/sections/PrivateAdvisoryCTA';
@@ -12,7 +12,6 @@ import { UnitData } from './types/brand';
 import { UNITS_DATA } from './data/brandData';
 import { CaroniIsotype } from './components/ui/CaroniIsotype';
 import { OfflineNotification } from './components/ui/OfflineNotification';
-import { CinematicIntroLoader } from './components/ui/CinematicIntroLoader';
 import { SilentErrorBoundary } from './components/ui/SilentErrorBoundary';
 import { MaintenanceBanner } from './components/ui/MaintenanceBanner';
 import { useServiceRecoveryMonitor } from './hooks/useServiceRecoveryMonitor';
@@ -35,6 +34,7 @@ const ConfidentialityModal = lazy(() =>
 const LeadGateModal = lazy(() =>
   import('./components/modals/LeadGateModal').then((m) => ({ default: m.LeadGateModal }))
 );
+const VisitModal = lazy(() => import('./components/modals/VisitModal'));
 
 function MainAppContent() {
   const intl = useIntl();
@@ -48,7 +48,7 @@ function MainAppContent() {
   const [modalInitialViewMode, setModalInitialViewMode] = useState<'assembled' | 'maps3d'>(
     import.meta.env.PROD ? 'maps3d' : 'assembled'
   );
-  const [isVideoEnded, setIsVideoEnded] = useState<boolean>(false);
+  const [visit, setVisit] = useState<{ unit?: UnitData } | null>(null);
   const [gmpQuotaExceeded, setGmpQuotaExceeded] = useState<boolean>(false);
   const lastTrackedSectionRef = useRef<NavSection>('obra');
   const hasPrefetched3DRef = useRef<boolean>(false);
@@ -104,7 +104,7 @@ function MainAppContent() {
       const headerHeight = document.querySelector('header')?.getBoundingClientRect().height || 64;
       const yOffset = section === 'galeria' || section === 'elevacion' || section === 'obra' ? 0 : -headerHeight;
       const y = elem.getBoundingClientRect().top + window.pageYOffset + yOffset;
-      window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
+      window.scrollTo({ top: Math.max(0, y), behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
     }
   };
 
@@ -131,12 +131,9 @@ function MainAppContent() {
     }
   };
 
-  // Quick Action: focus selected unit and navigate to private appointment contact
   const handleRequestVisit = (unit?: UnitData) => {
-    if (unit) {
-      setSelectedUnit(unit);
-    }
-    handleNavigate('contacto');
+    if (unit) setSelectedUnit(unit);
+    setVisit({ unit });
   };
 
   // High-precision viewport-based ScrollSpy
@@ -213,8 +210,11 @@ function MainAppContent() {
         </div>
       )}
 
-      {/* 00. Cinematic Intro Loader (Institutional Gala Curtain — Optimized for LCP) */}
-      <CinematicIntroLoader minDurationMs={650} />
+      {visit && (
+        <Suspense fallback={null}>
+          <VisitModal unit={visit.unit} onClose={() => setVisit(null)} />
+        </Suspense>
+      )}
 
       {/* Confidentiality & Accreditation Modal */}
       {isAuthModalOpen && (
@@ -258,11 +258,8 @@ function MainAppContent() {
       <ExperienceHeader
         activeSection={activeSection}
         onNavigate={handleNavigate}
-        selectedUnit={selectedUnit}
-        onSelectUnit={setSelectedUnit}
         onOpen3DModal={handleOpen3DOrGate}
         onPrefetch3D={handlePrefetch3D}
-        isVideoEnded={isVideoEnded}
       />
 
       {/* 3D Maqueta Modal strictly following architectural standards (Lazy loaded with SilentErrorBoundary) */}
@@ -286,13 +283,9 @@ function MainAppContent() {
 
       {/* Main Continuous Scroll Narrative with Apple-Style Section Transitions */}
       <main className="flex-1">
-        {/* 01. LA PIEZA (Experiencia Cinemática Protagónica en Video por Scroll) */}
-        <CinematicScrollNarrative
-          onOpen3DModal={() => handleOpen3DOrGate('assembled')}
-          onPrefetch3D={handlePrefetch3D}
-          onExploreElevation={() => handleNavigate('elevacion')}
-          onVideoEnded={() => setIsVideoEnded(true)}
-          onVideoPlay={() => setIsVideoEnded(false)}
+        <ResidenceHero
+          onExplore={() => handleNavigate('galeria')}
+          onRequestVisit={() => handleRequestVisit()}
         />
 
         {/* 02. PERSPECTIVAS Y MATERIALIDAD (Galería Arquitectónica por Piso y Orientación) */}
@@ -330,7 +323,8 @@ function MainAppContent() {
           variants={sectionVariants}
         >
           <PrivateAdvisoryCTA
-            onOpenAdvisoryModal={() => openAuthModal('inversion')}
+            onRequestVisit={() => handleRequestVisit()}
+            onOpenDossier={() => openAuthModal('inversion')}
           />
         </motion.div>
       </main>

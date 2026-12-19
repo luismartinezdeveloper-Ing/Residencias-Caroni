@@ -3,6 +3,7 @@ import { SignJWT } from 'jose';
 import { sanitizeInput } from '../services/aiClient';
 import { getJwtSecret } from '../security/auth';
 import { getClientIp } from '../security/http';
+import { processLeadSubmission } from '../leads/processLead';
 import { LeadRepository } from '../../src/services/leadRepository';
 
 // Rate limiter for /api/leads (max 5 requests per IP per 60 seconds)
@@ -61,6 +62,11 @@ export function createLeadRouter(leadRepository: LeadRepository): Router {
         return res.status(429).json({
           error: 'Demasiadas solicitudes. Por favor espere un momento antes de intentar de nuevo.',
         });
+      }
+
+      if (req.body?.interestType === 'private_visit') {
+        const result = await processLeadSubmission(req.body);
+        return res.status(result.status).json(result.body);
       }
 
       const {

@@ -56,7 +56,9 @@ export function validateLeadPayload(body: unknown): { lead?: LeadEntry; error?: 
       interestType: field(data.interestType, 'inversion'),
       unitInterest: field(data.unitInterest, 'General'),
       source: field(data.source, 'Hero Cinematic Funnel'),
-      accreditationStatus: field(data.accreditationStatus, 'Accredited_Lead'),
+      accreditationStatus: data.interestType === 'private_visit'
+        ? 'Not_Accredited'
+        : field(data.accreditationStatus, 'Accredited_Lead'),
       timestamp: new Date().toISOString(),
     },
   };
@@ -121,6 +123,9 @@ export async function processLeadSubmission(
 
   if (destinations.length === 0) {
     console.warn(`[LEADS] ${lead.id}: no hay GOOGLE_SHEETS_WEBHOOK_URL ni CRM_WEBHOOK_URL configurados; el lead no se almacena.`);
+    if (lead.interestType === 'private_visit') {
+      return { status: 503, body: { success: false } };
+    }
   } else if (!delivered) {
     console.error(`[LEADS] ${lead.id}: fallaron todos los webhooks; el cliente lo reintentará.`);
     return {
@@ -130,6 +135,10 @@ export async function processLeadSubmission(
   }
 
   console.log(`[LEAD CAPTURED] ${lead.id} interesado en: ${lead.unitInterest}`);
+
+  if (lead.interestType === 'private_visit') {
+    return { status: 200, body: { success: true, leadId: lead.id } };
+  }
 
   const accessToken = await new SignJWT({ id: lead.id, email: lead.email, type: 'lead_access' })
     .setProtectedHeader({ alg: 'HS256' })
