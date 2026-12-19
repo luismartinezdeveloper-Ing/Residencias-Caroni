@@ -5,8 +5,8 @@ import { CaroniIsotype } from '../ui/CaroniIsotype';
 import { useLocale } from '../../i18n/I18nProvider';
 import { trackConversionEvent } from '../../services/analyticsService';
 
-export const NAV_SECTIONS = ['obra', 'residencias', 'galeria', 'elevacion', 'contacto'] as const;
-export type NavSection = typeof NAV_SECTIONS[number];
+export const NAV_SECTIONS = ['proyecto', 'residencias', 'galeria', 'elevacion', 'contacto'] as const;
+export type NavSection = 'obra' | typeof NAV_SECTIONS[number];
 
 interface ExperienceHeaderProps {
   activeSection: NavSection;
@@ -37,6 +37,7 @@ export const ExperienceHeader: React.FC<ExperienceHeaderProps> = ({
         <button
           type="button"
           onClick={() => { closeMenu(); onNavigate('obra'); }}
+          aria-current={activeSection === 'obra' ? 'location' : undefined}
           className="inline-flex items-center gap-2 xl:gap-3 cursor-pointer min-h-11 font-serif text-[clamp(1rem,5.3vw,1.45rem)] xl:text-[30px] tracking-tight"
         >
           <CaroniIsotype size={32} color="#806542" className="hidden min-[360px]:block lg:size-10" />

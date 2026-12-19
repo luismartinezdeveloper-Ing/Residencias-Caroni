@@ -526,7 +526,7 @@ export const InteractiveElevationViewer: React.FC<InteractiveElevationViewerProp
       className="relative bg-[#EFEBE0] flex flex-col px-[5vw] py-12 lg:py-16 gap-6 select-none scroll-mt-20 focus-visible:outline-none"
     >
       <div className="w-full max-w-[1440px] mx-auto">
-        <p className="chapter">04 · {intl.formatMessage({ id: 'elevation.chapter' })}</p>
+        <p className="chapter">05 · {intl.formatMessage({ id: 'elevation.chapter' })}</p>
         <h2 className="chapter-title mt-5">{intl.formatMessage({ id: 'elevation.title' })}</h2>
       </div>
 

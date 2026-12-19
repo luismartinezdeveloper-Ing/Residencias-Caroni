@@ -38,7 +38,7 @@ export function ResidenceCatalog({ unit, onSelect, onRequestVisit }: CatalogProp
       className="bg-[#EFEBE0] px-[5vw] py-12">
       <div className="mx-auto max-w-[1440px] grid lg:grid-cols-[38%_56%] gap-9 lg:gap-[6%]">
         <div ref={picker} className="scroll-mt-24">
-          <p className="chapter">02 · {t('collection')}</p>
+          <p className="chapter">03 · {t('collection')}</p>
           <h2 id="catalog-title" className="chapter-title mt-5">{t('title')}</h2>
           <p className="mt-3 text-sm text-[#524A3F]">{t('intro')}</p>
           <div role="group" aria-label={t('mode')} className="mt-4 flex gap-6 border-b border-[#B7AB97]">

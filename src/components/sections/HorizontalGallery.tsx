@@ -442,7 +442,7 @@ export const HorizontalGallery: React.FC<HorizontalGalleryProps> = ({
       <div className="w-full max-w-[1440px] mx-auto flex flex-col gap-4">
         <div className="flex flex-wrap items-end justify-between gap-5 pb-2">
           <div>
-            <p className="chapter">03 · {intl.formatMessage({ id: 'gallery.chapter' })}</p>
+            <p className="chapter">04 · {intl.formatMessage({ id: 'gallery.chapter' })}</p>
             <h2 className="chapter-title mt-5">{intl.formatMessage({ id: 'gallery.heading' })}</h2>
           </div>
           <div

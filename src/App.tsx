@@ -114,7 +114,7 @@ function MainAppContent() {
 
   // High-precision viewport-based ScrollSpy
   useEffect(() => {
-    const sections = NAV_SECTIONS;
+    const sections = ['obra', ...NAV_SECTIONS] as const;
 
     const handleScrollObserver = () => {
       // Trigger when section reaches top 35% of the viewport

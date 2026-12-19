@@ -15,6 +15,9 @@ test.describe('HTML editorial sin JavaScript', () => {
       expect(response?.status()).toBe(200);
       await expect(page.locator('html')).toHaveAttribute('lang', lang);
       await expect(page.locator('h1')).toContainText(heading);
+      await expect(page.locator('#project-title')).toHaveText(lang === 'en' ? 'Between mountain and valley' : 'Entre la montaña y el valle');
+      await expect(page.locator('#architecture-title')).toHaveText(lang === 'en' ? 'The curve of the terraces' : 'La curva de las terrazas');
+      await expect(page.locator('section[aria-labelledby="architecture-title"]')).toContainText('Juan Carlos Láncara');
       await expect(page.locator('#residencias li')).toHaveCount(8);
       await expect(page.locator('main a[href^="mailto:"]')).toBeVisible();
       await expect(page.locator('footer')).toContainText('Ing. Luis Martinez');
@@ -194,9 +197,14 @@ test('los capítulos en inglés quedan visibles bajo el menú fijo', async ({ pa
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize(isMobile ? { width: 360, height: 568 } : { width: 1024, height: 768 });
   await page.goto('/en');
-  await expect(page.locator('#project-title')).toHaveText('Between mountain and valley');
+  await expect(page.locator('#obra button').first()).toBeVisible();
   const header = page.getByRole('banner');
-  for (const [button, title] of [['GALLERY', 'Gallery'], ['PLANS', 'Plans and sections'], ['CONTACT', 'A private introduction to Caroní']]) {
+  for (const [button, title] of [
+    ['THE PROJECT', 'Between mountain and valley'],
+    ['GALLERY', 'Gallery'],
+    ['PLANS', 'Plans and sections'],
+    ['CONTACT', 'A private introduction to Caroní'],
+  ]) {
     if (isMobile) await header.locator('[aria-controls="main-nav"]').click();
     await header.getByRole('button', { name: button, exact: true }).click();
     const heading = page.getByRole('heading', { name: title, exact: true });
@@ -205,6 +213,8 @@ test('los capítulos en inglés quedan visibles bajo el menú fijo', async ({ pa
   }
   await page.locator('footer').getByRole('button', { name: 'Residences' }).click();
   await expect(page.locator('#residencias')).toBeFocused();
+  await header.getByRole('button', { name: 'Residencias Caroní' }).click();
+  await expect(page.locator('#obra')).toBeFocused();
   if (isMobile) {
     await page.setViewportSize({ width: 844, height: 390 });
     await header.locator('[aria-controls="main-nav"]').click();

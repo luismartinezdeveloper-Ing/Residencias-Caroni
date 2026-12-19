@@ -1,32 +1,63 @@
 import React from 'react';
 import { useIntl } from 'react-intl';
-import { OptimizedPicture } from '../ui/OptimizedPicture';
+import { BRAND_INFO } from '../../data/brandData';
+
+function FilmStill({ scene, alt }: { scene: 'avila' | 'terrazas'; alt: string }) {
+  const base = '/imagen/exterior/caroni-' + scene;
+  return (
+    <picture className="block bg-[#EFEBE0]">
+      <source
+        type="image/webp"
+        srcSet={`${base}-800.webp 800w, ${base}-1600.webp 1600w`}
+        sizes="(min-width: 768px) min(50vw, 800px), 90vw"
+      />
+      <img
+        src={base + '.jpg'} alt={alt} width="1200" height="675" loading="lazy" decoding="async"
+        className="w-full aspect-[3/2] md:aspect-[5/4] xl:aspect-[3/2] object-cover"
+      />
+    </picture>
+  );
+}
 
 export function ProjectStory() {
   const { formatMessage } = useIntl();
+  const t = (id: string) => formatMessage({ id: 'project.' + id });
   return (
-    <section aria-labelledby="project-title" className="bg-[#FAF9F6] px-[5vw] py-14 lg:py-[7vw]">
-      <div className="mx-auto max-w-[1440px] grid md:grid-cols-2 gap-9 md:gap-[8%] items-center">
-        <div className="md:order-last max-w-xl">
-          <p className="chapter">01 · {formatMessage({ id: 'header.nav.obra' })}</p>
-          <h2 id="project-title" className="chapter-title mt-6">{formatMessage({ id: 'project.title' })}</h2>
-          <p className="mt-6 text-[#524A3F] text-[15px] lg:text-base leading-relaxed max-w-md">
-            {formatMessage({ id: 'project.body' })}
-          </p>
-          <div className="mt-9 pt-5 border-t border-[#8C7452]/40">
-            <p className="font-meta text-[10px] text-[#705536]">{formatMessage({ id: 'hero.architecture' })}</p>
-            <p className="font-serif text-2xl mt-1">Añil Arquitectura</p>
-            <p className="text-sm text-[#524A3F]">Arq. Juan Carlos Láncara</p>
+    <div className="bg-[#FAF9F6] px-[5vw]">
+      <section id="proyecto" tabIndex={-1} aria-labelledby="project-title"
+        className="mx-auto max-w-[1440px] grid md:grid-cols-[55%_1fr] gap-7 md:gap-[7%] items-center py-12 lg:py-[6vw]">
+        <div className="md:order-last">
+          <p className="chapter">01 · Altamira</p>
+          <h2 id="project-title" className="chapter-title mt-5 text-balance">{t('title')}</h2>
+          <p className="mt-5 text-[#524A3F] text-[15px] lg:text-base leading-relaxed max-w-md">{t('body')}</p>
+          <dl className="grid grid-cols-2 gap-3 mt-7 pt-4 border-t border-[#8C7452]/40">
+            {['north', 'south'].map(direction => (
+              <div key={direction}>
+                <dt className="font-meta text-[11px] text-[#705536]">{t(direction)}</dt>
+                <dd className="font-serif text-xl lg:text-2xl leading-tight mt-1">{t(direction + '.view')}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+        <figure>
+          <FilmStill scene="avila" alt={t('alt')} />
+          <figcaption className="mt-3 text-xs text-[#645A4E]">{t('caption')}</figcaption>
+        </figure>
+      </section>
+
+      <section aria-labelledby="architecture-title"
+        className="mx-auto max-w-[1440px] grid md:grid-cols-[1fr_55%] gap-7 md:gap-[7%] items-center py-12 lg:py-[6vw] border-t border-[#8C7452]/40">
+        <div>
+          <p className="chapter">02 · {formatMessage({ id: 'hero.architecture' })}</p>
+          <h2 id="architecture-title" className="chapter-title mt-5 text-balance">{t('architecture.title')}</h2>
+          <p className="mt-5 text-[#524A3F] text-[15px] lg:text-base leading-relaxed max-w-md">{t('architecture.body')}</p>
+          <div className="mt-7 pt-4 border-t border-[#8C7452]/40">
+            <p className="font-serif text-2xl">{BRAND_INFO.architectShort}</p>
+            <p className="text-sm text-[#524A3F]">{t('architect')}</p>
           </div>
         </div>
-        <OptimizedPicture
-          src="/imagen/exterior/RC.exterior.ventanal.jpeg"
-          alt={formatMessage({ id: 'project.alt' })}
-          sizes="(min-width: 768px) 42vw, 90vw"
-          wrapperClassName="relative aspect-[6/5] md:aspect-square overflow-hidden"
-          className="size-full object-cover"
-        />
-      </div>
-    </section>
+        <FilmStill scene="terrazas" alt={t('architecture.alt')} />
+      </section>
+    </div>
   );
 }

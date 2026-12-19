@@ -31,7 +31,7 @@ export const PrivateAdvisoryCTA: React.FC<PrivateAdvisoryCTAProps> = ({ onReques
         />
       </div>
       <div className="py-12 max-lg:landscape:pt-5 lg:py-16 px-[5vw] self-center max-w-3xl">
-        <p className="chapter text-[#D8C29F]">05 · {intl.formatMessage({ id: 'header.nav.contacto' })}</p>
+        <p className="chapter text-[#D8C29F]">06 · {intl.formatMessage({ id: 'header.nav.contacto' })}</p>
         <h2 className="chapter-title mt-6 max-lg:landscape:mt-3 max-lg:landscape:text-3xl">{intl.formatMessage({ id: 'cta.heading' })}</h2>
         <p className="mt-5 text-[15px] text-[#EFEBE0] leading-relaxed">{intl.formatMessage({ id: 'cta.body' })}</p>
         <p className="mt-4 text-xs text-[#D8C29F]">

@@ -12,7 +12,7 @@ function LocaleTestHarness() {
   return (
     <div>
       <span data-testid="locale">{locale}</span>
-      <span data-testid="nav-label">{intl.formatMessage({ id: 'header.nav.obra' })}</span>
+      <span data-testid="nav-label">{intl.formatMessage({ id: 'header.nav.proyecto' })}</span>
       <button onClick={() => setLocale('en')}>Switch EN</button>
     </div>
   );

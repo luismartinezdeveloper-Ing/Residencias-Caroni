@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { IntlProvider } from 'react-intl';
 import type { Plugin } from 'vite';
 import { ResidenceHero } from '../src/components/sections/ResidenceHero';
+import { ProjectStory } from '../src/components/sections/ProjectStory';
 import { BRAND_INFO, UNITS_DATA } from '../src/data/brandData';
 import { MESSAGES, type SupportedLocale } from '../src/i18n/messages';
 import { metadata, pageLocale, paths, urls } from '../src/i18n/seo';
@@ -32,6 +33,7 @@ function renderPage(template: string, locale: SupportedLocale) {
       </header>
       <main className="font-sans">
         <ResidenceHero />
+        <ProjectStory />
         <section id="residencias" className="p-8 max-w-3xl mx-auto space-y-4">
           <h2 className="text-3xl">{messages['catalog.title']}</h2>
           <p>{meta.description}</p>
