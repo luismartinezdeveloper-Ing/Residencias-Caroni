@@ -50,6 +50,7 @@ export interface OptimizedPictureProps {
   src: string;
   alt: string;
   sizes?: string;
+  fallbackSrc?: string;
   priority?: boolean;
   rootMargin?: string;
   className?: string;
@@ -74,6 +75,7 @@ export const OptimizedPicture: React.FC<OptimizedPictureProps> = ({
   src,
   alt,
   sizes,
+  fallbackSrc,
   priority = false,
   rootMargin = '250px 0px',
   className = '',
@@ -201,7 +203,7 @@ export const OptimizedPicture: React.FC<OptimizedPictureProps> = ({
       )}
       <img
         ref={assignImgRef}
-        src={sources.fallback}
+        src={fallbackSrc || sources.fallback}
         alt={alt}
         loading={priority ? 'eager' : 'lazy'}
         decoding="async"

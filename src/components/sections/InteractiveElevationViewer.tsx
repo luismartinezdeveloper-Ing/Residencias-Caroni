@@ -219,6 +219,7 @@ const PlateCanvasWithLoupe: React.FC<PlateCanvasWithLoupeProps> = ({
   className = '',
 }) => {
   const reducedMotion = useReducedMotion();
+  const imageRef = useRef<HTMLImageElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const [isLoupeActive, setIsLoupeActive] = useState(false);
@@ -322,6 +323,7 @@ const PlateCanvasWithLoupe: React.FC<PlateCanvasWithLoupeProps> = ({
           {isSectionNearViewport ? (
             <OptimizedPicture
               src={src}
+              imgRef={imageRef}
               alt={alt}
               sizes={topRightExtra
                 ? '(min-width: 1280px) min(78vh, 880px), min(94vw, 72vh, 760px)'
@@ -385,6 +387,7 @@ const PlateCanvasWithLoupe: React.FC<PlateCanvasWithLoupeProps> = ({
           <OptimizedPicture
             src={src}
             alt={zoomAlt}
+            fallbackSrc={imageRef.current?.currentSrc}
             priority
             disableWrapper
             className="absolute pointer-events-none max-w-none select-none"

@@ -82,6 +82,7 @@ const CircularLoupeStage: React.FC<CircularLoupeStageProps> = ({
   onLoupeChange,
   children,
 }) => {
+  const imageRef = useRef<HTMLImageElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const [isLoupeActive, setIsLoupeActive] = useState(false);
@@ -201,6 +202,7 @@ const CircularLoupeStage: React.FC<CircularLoupeStageProps> = ({
 
       <OptimizedPicture
         src={src}
+        imgRef={imageRef}
         alt={alt}
         sizes={softBackdrop ? "(min-width: 1560px) 1496px, 100vw" : "(min-width: 1680px) 1680px, 100vw"}
         priority={priority}
@@ -239,6 +241,7 @@ const CircularLoupeStage: React.FC<CircularLoupeStageProps> = ({
           <OptimizedPicture
             src={src}
             alt={zoomAlt}
+            fallbackSrc={imageRef.current?.currentSrc}
             priority
             disableWrapper
             className="absolute pointer-events-none max-w-none select-none"

@@ -125,3 +125,26 @@ test('teclado, lupa, foco de diálogos e historial de idioma', async ({ page }) 
     await expect(open).toBeFocused();
   }
 });
+
+test('la lupa reutiliza la imagen visible al perder la conexión', async ({ page, context }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  await expect(page.locator('#obra button').first()).toBeVisible();
+  for (const section of ['#galeria', '#elevacion']) {
+    const viewer = page.locator(section);
+    await viewer.scrollIntoViewIfNeeded();
+    const original = viewer.locator('picture img:not([alt=""])').first();
+    await expect.poll(() => original.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+    const displayed = await original.evaluate((img: HTMLImageElement) => img.currentSrc);
+    expect(displayed).toMatch(/-(640|1280)\.webp/);
+    await context.setOffline(true);
+    await viewer.getByRole('button', { name: /2×/ }).first().press('Enter');
+    const lens = viewer.locator('img.max-w-none');
+    await expect(lens).toHaveJSProperty('currentSrc', displayed);
+    await expect(lens).toHaveJSProperty('complete', true);
+    expect(await lens.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+    await page.keyboard.press('Escape');
+    await context.setOffline(false);
+  }
+});
