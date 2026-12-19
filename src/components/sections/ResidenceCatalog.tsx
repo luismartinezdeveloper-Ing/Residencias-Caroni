@@ -94,8 +94,9 @@ export function ResidenceCatalog({ unit, onSelect, onRequestVisit }: CatalogProp
         <article id="residence-sheet" aria-labelledby="residence-name" tabIndex={-1} ref={sheet}
           className="min-w-0 scroll-mt-20">
           <button type="button" onClick={() => {
-            picker.current?.querySelector<HTMLButtonElement>('li button[aria-pressed=true]')?.focus({ preventScroll: true });
-            picker.current?.scrollIntoView({ block: 'start' });
+            const selected = picker.current?.querySelector<HTMLButtonElement>('li button[aria-pressed=true]');
+            selected?.focus({ preventScroll: true });
+            selected?.scrollIntoView({ block: 'center' });
           }} className="lg:hidden inline-flex gap-2 items-center min-h-11 text-sm cursor-pointer">
             <ArrowUp size={16} aria-hidden="true" />{t('back')}
           </button>

@@ -129,7 +129,17 @@ test('fichas públicas: alzado, lista, planos, medidas y solicitud de una reside
   await expect(sheet.getByRole('img')).toHaveAccessibleName(/Suite principal y 2 habitaciones/);
   await audit(page, '#residencias');
 
-  if (isMobile) await sheet.getByRole('button', { name: 'Volver al selector' }).click();
+  if (isMobile) {
+    await page.setViewportSize({ width: 390, height: 568 });
+    const back = sheet.getByRole('button', { name: 'Volver al selector' });
+    await back.click();
+    await units.last().click();
+    await back.click();
+    await expect(units.last()).toBeFocused();
+    await expect(units.last()).toBeInViewport({ ratio: 1 });
+    await units.filter({ hasText: 'Mirador Sur' }).click();
+    await back.click();
+  }
   await catalog.getByRole('button', { name: 'Lista' }).click();
   await expect(units).toHaveCount(8);
   await expect(units.filter({ hasText: 'Mirador Sur' })).toHaveAttribute('aria-pressed', 'true');
