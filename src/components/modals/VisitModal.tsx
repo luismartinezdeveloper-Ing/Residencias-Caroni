@@ -57,7 +57,7 @@ export default function VisitModal({ unit, onClose }: VisitModalProps) {
         <p role="status">{formatMessage({ id: 'visit.success' })}</p>
       ) : (
         <form noValidate onSubmit={handleSubmit} className="space-y-4">
-          {unit && <p className="font-medium">{unit.name}</p>}
+          {unit && <p className="font-medium">{formatMessage({ id: 'catalog.name.' + unit.code })}</p>}
           <p>{formatMessage({ id: 'visit.intro' })}</p>
           <PrivateField name="name" autoComplete="name" required maxLength={120} label={formatMessage({ id: 'dialog.name' })} />
           <PrivateField name="email" type="email" autoComplete="email" required maxLength={254} label={formatMessage({ id: 'visit.email' })} />

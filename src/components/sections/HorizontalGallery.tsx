@@ -13,6 +13,7 @@ import {
 import { LoupeControl } from '../ui/LoupeControl';
 import { useModalA11y } from '../../hooks/useModalA11y';
 import { OptimizedPicture } from '../ui/OptimizedPicture';
+import { GALLERY_TOUR } from '../../data/curatedViews';
 import {
   GALLERY_FLOORS,
   GalleryFloorId,
@@ -31,7 +32,7 @@ import {
 import { UNITS_DATA } from '../../data/brandData';
 import { UnitData } from '../../types/brand';
 
-type GallerySelectionId = 'todas' | GalleryFloorId;
+type GallerySelectionId = 'story' | 'todas' | GalleryFloorId;
 
 /** Códigos cortos para el rótulo vertical de cada grupo en la tira de miniaturas. */
 /** Las miniaturas viven en tiras con scroll horizontal: se cargan al acercarse por los lados. */
@@ -303,7 +304,7 @@ export const HorizontalGallery: React.FC<HorizontalGalleryProps> = ({
   const thumbnailStripRef = useRef<HTMLDivElement>(null);
   const lightboxStripRef = useRef<HTMLDivElement>(null);
 
-  const [selectedFloor, setSelectedFloor] = useState<GallerySelectionId>('todas');
+  const [selectedFloor, setSelectedFloor] = useState<GallerySelectionId>('story');
   const [selectedOrientation, setSelectedOrientation] = useState<'norte' | 'sur'>('norte');
   const [activeSlideIndex, setActiveSlideIndex] = useState<number>(0);
   const [isLightboxOpen, setIsLightboxOpen] = useState<boolean>(false);
@@ -311,13 +312,7 @@ export const HorizontalGallery: React.FC<HorizontalGalleryProps> = ({
 
   const allUniqueSlides = useMemo(() => getAllUniqueGallerySlides(), []);
 
-  const activeFloorConfig = useMemo(
-    () =>
-      selectedFloor === 'todas'
-        ? null
-        : GALLERY_FLOORS.find((f) => f.id === selectedFloor) || GALLERY_FLOORS[0],
-    [selectedFloor]
-  );
+  const activeFloorConfig = GALLERY_FLOORS.find(floor => floor.id === selectedFloor);
 
   const showOrientationToggle = Boolean(activeFloorConfig?.hasOrientation);
 
@@ -326,30 +321,14 @@ export const HorizontalGallery: React.FC<HorizontalGalleryProps> = ({
     : 'general';
 
   const currentSlides = useMemo(() => {
+    if (selectedFloor === 'story') return GALLERY_TOUR;
     if (selectedFloor === 'todas') return allUniqueSlides;
     return getSlidesForWing(selectedFloor, effectiveOrientation);
   }, [selectedFloor, effectiveOrientation, allUniqueSlides]);
 
-  const wingMeta = useMemo(() => {
-    if (selectedFloor === 'todas') return null;
-    return getWingMeta(selectedFloor, effectiveOrientation);
-  }, [selectedFloor, effectiveOrientation]);
-
-  const northCount = useMemo(
-    () =>
-      selectedFloor !== 'todas' && showOrientationToggle
-        ? getSlidesForWing(selectedFloor, 'norte').length
-        : 0,
-    [selectedFloor, showOrientationToggle]
-  );
-
-  const southCount = useMemo(
-    () =>
-      selectedFloor !== 'todas' && showOrientationToggle
-        ? getSlidesForWing(selectedFloor, 'sur').length
-        : 0,
-    [selectedFloor, showOrientationToggle]
-  );
+  const wingMeta = activeFloorConfig && getWingMeta(activeFloorConfig.id, effectiveOrientation);
+  const northCount = activeFloorConfig?.hasOrientation ? getSlidesForWing(activeFloorConfig.id, 'norte').length : 0;
+  const southCount = activeFloorConfig?.hasOrientation ? getSlidesForWing(activeFloorConfig.id, 'sur').length : 0;
 
   const safeIndex =
     currentSlides.length > 0 ? Math.min(activeSlideIndex, currentSlides.length - 1) : 0;
@@ -497,30 +476,19 @@ export const HorizontalGallery: React.FC<HorizontalGalleryProps> = ({
             })}
             className={`${LIQUID_GLASS_DOCK_SURFACE} rounded-[22px] sm:rounded-full p-1 flex flex-wrap sm:flex-nowrap items-center justify-center gap-0.5 sm:overflow-x-auto no-scrollbar max-w-full`}
           >
-            <button
-              type="button"
-              aria-pressed={selectedFloor === 'todas'}
-              onClick={() => handleSelectFloor('todas')}
-              className={`min-h-11 px-3.5 sm:px-4 rounded-full text-xs whitespace-nowrap shrink-0 flex items-center gap-1.5 transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8C7452] ${
-                selectedFloor === 'todas'
-                  ? LIQUID_GLASS_BTN_ACTIVE_INK
-                  : LIQUID_GLASS_BTN_INACTIVE
-              }`}
-            >
-              <span>
-                {intl.formatMessage({
-                  id: 'gallery.floor.todas.label',
-                  defaultMessage: 'Todas',
-                })}
-              </span>
-              <span
-                className={`font-mono text-[10px] tabular-nums ${
-                  selectedFloor === 'todas' ? 'text-[#C9A86A]' : 'text-[#695333]'
+            {(['story', 'todas'] as const).map(mode => (
+              <button key={mode} type="button" aria-pressed={selectedFloor === mode}
+                onClick={() => handleSelectFloor(mode)}
+                className={`min-h-11 px-3.5 sm:px-4 rounded-full text-xs whitespace-nowrap shrink-0 flex items-center gap-1.5 cursor-pointer ${
+                  selectedFloor === mode ? LIQUID_GLASS_BTN_ACTIVE_INK : LIQUID_GLASS_BTN_INACTIVE
                 }`}
               >
-                {allUniqueSlides.length}
-              </span>
-            </button>
+                {intl.formatMessage({ id: 'gallery.floor.' + mode + '.label' })}
+                <span className={`font-mono text-[10px] tabular-nums ${selectedFloor === mode ? 'text-[#C9A86A]' : 'text-[#695333]'}`}>
+                  {mode === 'story' ? GALLERY_TOUR.length : allUniqueSlides.length}
+                </span>
+              </button>
+            ))}
 
             {GALLERY_FLOORS.map((floor) => {
               const isSelected = selectedFloor === floor.id;
@@ -659,8 +627,8 @@ export const HorizontalGallery: React.FC<HorizontalGalleryProps> = ({
                       <span className="hidden sm:inline">{intl.formatMessage({ id: 'gallery.illustrativeNote' })}</span>
                     </span>
                   )}
-                  <h3 className="font-display text-[17px] sm:text-2xl text-[#FAF9F6] leading-snug line-clamp-2 sm:line-clamp-1 drop-shadow-sm">
-                    {activeTitle}
+                  <h3 aria-live="polite" className="font-display text-[17px] sm:text-2xl text-[#FAF9F6] leading-snug drop-shadow-sm">
+                    {selectedFloor === 'story' ? intl.formatMessage({ id: 'gallery.story.' + activeSlide.id }) : activeTitle}
                   </h3>
                 </div>
                 <span

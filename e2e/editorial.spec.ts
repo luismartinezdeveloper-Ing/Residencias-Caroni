@@ -15,6 +15,7 @@ test.describe('HTML editorial sin JavaScript', () => {
       expect(response?.status()).toBe(200);
       await expect(page.locator('html')).toHaveAttribute('lang', lang);
       await expect(page.locator('h1')).toContainText(heading);
+      await expect(page.locator('#residencias li')).toHaveCount(8);
       await expect(page.locator('main a[href^="mailto:"]')).toBeVisible();
       await expect(page.locator('footer')).toContainText('Ing. Luis Martinez');
       await expect(page.locator('footer')).toContainText('Añil Arquitectura');
@@ -73,6 +74,10 @@ test('axe en la portada, galería, planos, contacto y acceso privado', async ({ 
   expect(smallTargets).toEqual([]);
   const gallery = page.locator('#galeria');
   await gallery.scrollIntoViewIfNeeded();
+  await expect(gallery.locator('[data-thumb-index]')).toHaveCount(8);
+  await expect(gallery.getByRole('heading', { level: 3 })).toContainText('Desde la calle');
+  await gallery.getByRole('button', { name: /^Todas/ }).click();
+  expect(await gallery.locator('[data-thumb-index]').count()).toBeGreaterThan(8);
   await gallery.getByRole('button', { name: 'Planta Baja', exact: true }).click();
   const selected = gallery.locator('[data-thumb-index="0"]');
   await expect(selected).toHaveAccessibleName(new RegExp((await selected.innerText()).trim(), 'i'));
@@ -97,6 +102,66 @@ test('axe en la portada, galería, planos, contacto y acceso privado', async ({ 
   expect(heavy).toEqual([]);
 });
 
+test('fichas públicas: alzado, lista, planos, medidas y solicitud de una residencia', async ({ page, isMobile }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.route('**/api/leads', route => route.fulfill({ json: { success: true } }));
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Explorar residencias' }).click();
+  await page.addScriptTag({ path: 'node_modules/axe-core/axe.min.js' });
+  const catalog = page.locator('#residencias');
+  const sheet = catalog.getByRole('article');
+  const units = catalog.getByRole('listitem').getByRole('button');
+  await expect(units).toHaveCount(8);
+  await expect(catalog.getByRole('button', { name: isMobile ? 'Lista' : 'Alzado 2D' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(sheet).toContainText('558,81 m²');
+  await expect(sheet).toContainText('471,64 m²');
+  await expect(catalog).not.toContainText(/comprometida|en reserva|disponible|USD|\$/i);
+
+  await catalog.getByRole('button', { name: 'Alzado 2D' }).click();
+  await units.filter({ hasText: 'Mirador Sur' }).press('Enter');
+  await expect(sheet).toHaveAccessibleName('Mirador Sur');
+  if (isMobile) await expect(sheet).toBeFocused();
+  await expect(sheet.locator('source')).toHaveAttribute('srcset', /-640\.webp 640w, .*?-1280\.webp 1280w/);
+  await sheet.getByRole('button', { name: 'Siguiente imagen' }).click();
+  await expect(sheet.getByRole('img')).toHaveAccessibleName(/Salón/);
+  await sheet.getByRole('button', { name: 'Plano' }).click();
+  await sheet.getByRole('button', { name: 'Planta privada' }).click();
+  await expect(sheet.getByRole('img')).toHaveAccessibleName(/Suite principal y 2 habitaciones/);
+  await audit(page, '#residencias');
+
+  if (isMobile) await sheet.getByRole('button', { name: 'Volver al selector' }).click();
+  await catalog.getByRole('button', { name: 'Lista' }).click();
+  await expect(units).toHaveCount(8);
+  await expect(units.filter({ hasText: 'Mirador Sur' })).toHaveAttribute('aria-pressed', 'true');
+  await units.filter({ hasText: 'Residencia 03 Sur' }).click();
+  await expect(sheet).toContainText('323,79 m²');
+  await expect(sheet).toContainText('92,01 m²');
+  await expect(sheet).toContainText('415,80 m²');
+  await sheet.getByRole('button', { name: 'Plano' }).click();
+  await expect(sheet.getByRole('img')).toHaveAccessibleName(/Planta única/);
+  await page.getByRole('button', { name: 'EN', exact: true }).click();
+  await expect(sheet).toHaveAccessibleName('Residence 03 South');
+  await expect(sheet).toContainText('South / Valley');
+  await sheet.getByRole('button', { name: 'ft²' }).click();
+  await expect(sheet).toContainText('3,485 ft²');
+  await audit(page, '#residencias');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+  const trigger = sheet.getByRole('button', { name: 'Request a private visit' });
+  await trigger.click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('Residence 03 South');
+  await dialog.getByLabel('Full name').fill('Ana López');
+  await dialog.getByLabel('Email address').fill('ana@visit.test');
+  await dialog.getByLabel('Phone number').fill('4145551234');
+  const request = page.waitForRequest('**/api/leads');
+  await dialog.getByRole('button', { name: 'Send request' }).click();
+  expect((await request).postDataJSON()).toMatchObject({ interestType: 'private_visit', unitInterest: 'Residencia 03 Sur' });
+  await expect(dialog.getByRole('status')).toContainText('Request received');
+  await page.keyboard.press('Escape');
+  await expect(trigger).toBeFocused();
+});
+
 test('teclado, lupa, foco de diálogos e historial de idioma', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/en');
@@ -107,7 +172,7 @@ test('teclado, lupa, foco de diálogos e historial de idioma', async ({ page }) 
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href', origin + '/en');
   await page.getByRole('button', { name: 'Explore residences' }).press('Enter');
-  await expect(page.locator('#galeria')).toBeFocused();
+  await expect(page.locator('#residencias')).toBeFocused();
   for (const section of ['#galeria', '#elevacion']) {
     const viewer = page.locator(section);
     const loupe = viewer.getByRole('button', { name: /2×/ }).first();

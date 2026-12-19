@@ -30,7 +30,7 @@ test.describe('Residencias Caroní · Plataforma Institucional E2E', () => {
     await page.keyboard.press('Escape');
     await expect(video).toHaveCount(0);
     await heroSection.getByRole('button', { name: 'Explorar residencias' }).click();
-    await expect(page.locator('#galeria')).toBeInViewport({ ratio: 0.5 });
+    await expect(page.locator('#catalog-title')).toBeInViewport({ ratio: 1 });
 
     // Footer mantiene autoría institucional
     const footer = page.locator('footer');

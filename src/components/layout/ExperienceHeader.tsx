@@ -5,7 +5,8 @@ import { CaroniIsotype } from '../ui/CaroniIsotype';
 import { useLocale } from '../../i18n/I18nProvider';
 import { trackConversionEvent } from '../../services/analyticsService';
 
-export type NavSection = 'obra' | 'galeria' | 'elevacion' | 'contacto';
+export const NAV_SECTIONS = ['obra', 'residencias', 'galeria', 'elevacion', 'contacto'] as const;
+export type NavSection = typeof NAV_SECTIONS[number];
 
 interface ExperienceHeaderProps {
   activeSection: NavSection;
@@ -36,7 +37,7 @@ export const ExperienceHeader: React.FC<ExperienceHeaderProps> = ({
         <button
           type="button"
           onClick={() => { closeMenu(); onNavigate('obra'); }}
-          className="inline-flex items-center gap-2 lg:gap-3 cursor-pointer min-h-11 font-serif text-[clamp(1rem,5.3vw,1.45rem)] lg:text-[30px] tracking-tight"
+          className="inline-flex items-center gap-2 xl:gap-3 cursor-pointer min-h-11 font-serif text-[clamp(1rem,5.3vw,1.45rem)] xl:text-[30px] tracking-tight"
         >
           <CaroniIsotype size={32} color="#806542" className="hidden min-[360px]:block lg:size-10" />
           Residencias Caroní
@@ -74,9 +75,9 @@ export const ExperienceHeader: React.FC<ExperienceHeaderProps> = ({
 
         <nav
           id="main-nav"
-          className={`${expanded ? 'flex' : 'hidden'} absolute top-full inset-x-0 flex-col px-6 pb-4 shadow-md bg-[#FAF9F6] lg:static lg:flex lg:flex-row lg:items-center lg:gap-[2.4vw] lg:p-0 lg:shadow-none font-meta text-[11px] tracking-[0.15em]`}
+          className={`${expanded ? 'flex' : 'hidden'} absolute top-full inset-x-0 flex-col px-6 pb-4 shadow-md bg-[#FAF9F6] lg:static lg:flex lg:flex-row lg:items-center lg:gap-[1.4vw] xl:gap-[2.4vw] lg:p-0 lg:shadow-none font-meta text-[11px] tracking-[0.15em] lg:max-xl:tracking-[0.08em]`}
         >
-          {(['obra', 'galeria', 'elevacion', 'contacto'] as const).map((section) => (
+          {NAV_SECTIONS.map((section) => (
             <button
               key={section}
               type="button"

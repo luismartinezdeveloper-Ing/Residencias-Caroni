@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { IntlProvider } from 'react-intl';
 import type { Plugin } from 'vite';
 import { ResidenceHero } from '../src/components/sections/ResidenceHero';
-import { BRAND_INFO } from '../src/data/brandData';
+import { BRAND_INFO, UNITS_DATA } from '../src/data/brandData';
 import { MESSAGES, type SupportedLocale } from '../src/i18n/messages';
 import { metadata, pageLocale, paths, urls } from '../src/i18n/seo';
 
@@ -32,9 +32,12 @@ function renderPage(template: string, locale: SupportedLocale) {
       </header>
       <main className="font-sans">
         <ResidenceHero />
-        <section id="galeria" className="p-8 max-w-3xl mx-auto space-y-4">
-          <h2 className="text-3xl">{messages['gallery.heading']}</h2>
+        <section id="residencias" className="p-8 max-w-3xl mx-auto space-y-4">
+          <h2 className="text-3xl">{messages['catalog.title']}</h2>
           <p>{meta.description}</p>
+          <ul>{UNITS_DATA.map(unit => (
+            <li key={unit.id}>{messages['catalog.name.' + unit.code]} · {messages['catalog.view.' + unit.orientation]}</li>
+          ))}</ul>
           <p>{BRAND_INFO.location}</p>
           <a id="contacto" className="inline-flex items-center min-h-11 underline" href={'mailto:' + BRAND_INFO.contactEmail}>{BRAND_INFO.contactEmail}</a>
         </section>

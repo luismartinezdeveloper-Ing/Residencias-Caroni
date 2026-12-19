@@ -44,7 +44,7 @@ export function ResidenceHero({ onExplore, onRequestVisit }: ResidenceHeroProps)
 
         <div className="mt-[3svh] lg:mt-12 flex flex-col sm:flex-row items-center gap-1 sm:gap-6 lg:flex-wrap text-sm font-medium">
           <Explore
-            href={onExplore ? undefined : '#galeria'}
+            href={onExplore ? undefined : '#residencias'}
             onClick={onExplore}
             className="flex items-center justify-center gap-5 min-h-12 lg:min-h-14 px-6 w-full sm:w-auto bg-[#1B1813] hover:bg-[#544531] text-[#FAF9F6] cursor-pointer transition-colors"
           >

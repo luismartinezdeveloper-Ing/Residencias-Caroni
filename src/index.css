@@ -47,6 +47,34 @@
  * translúcido sobre claro, sombra suave en capas y presión al tocar. Sin cambiar la paleta.
  */
 @layer components {
+  .catalog-elevation {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: minmax(6rem, auto) auto auto minmax(6rem, auto);
+    border-block: 2px solid #69573e;
+    background: #faf9f6;
+  }
+  .catalog-elevation li {
+    position: relative;
+    border-inline: 1px solid #89775b;
+    border-bottom: 3px double #89775b;
+  }
+  .catalog-elevation li:nth-child(odd) {
+    border-radius: 0.8rem 0 0 0.8rem;
+    border-right: 0;
+  }
+  .catalog-elevation li:nth-child(even) {
+    border-radius: 0 0.8rem 0.8rem 0;
+  }
+  .catalog-elevation button {
+    border-radius: inherit;
+    background-image: repeating-linear-gradient(90deg, transparent 0 2rem, #8c745214 2rem calc(2rem + 1px));
+  }
+  .catalog-elevation button:focus-visible {
+    z-index: 1;
+  }
+
   .btn-apple {
     display: inline-flex;
     align-items: center;

@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef, Suspense, lazy } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { useIntl } from 'react-intl';
-import { ExperienceHeader, NavSection } from './components/layout/ExperienceHeader';
+import { ExperienceHeader, NAV_SECTIONS, NavSection } from './components/layout/ExperienceHeader';
+import { ResidenceCatalog } from './components/sections/ResidenceCatalog';
 import { ResidenceHero } from './components/sections/ResidenceHero';
 import VisitModal from './components/modals/VisitModal';
 import { HorizontalGallery } from './components/sections/HorizontalGallery';
@@ -113,7 +114,7 @@ function MainAppContent() {
 
   // High-precision viewport-based ScrollSpy
   useEffect(() => {
-    const sections: NavSection[] = ['obra', 'galeria', 'elevacion', 'contacto'];
+    const sections = NAV_SECTIONS;
 
     const handleScrollObserver = () => {
       // Trigger when section reaches top 35% of the viewport
@@ -260,8 +261,14 @@ function MainAppContent() {
       {/* Main Continuous Scroll Narrative with Apple-Style Section Transitions */}
       <main className="flex-1">
         <ResidenceHero
-          onExplore={() => handleNavigate('galeria')}
+          onExplore={() => handleNavigate('residencias')}
           onRequestVisit={() => handleRequestVisit()}
+        />
+
+        <ResidenceCatalog
+          unit={selectedUnit}
+          onSelect={setSelectedUnit}
+          onRequestVisit={handleRequestVisit}
         />
 
         {/* 02. PERSPECTIVAS Y MATERIALIDAD (Galería Arquitectónica por Piso y Orientación) */}
