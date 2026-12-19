@@ -49,6 +49,12 @@ describe('leadValidation - Calidad y Aseguramiento Forense de Leads', () => {
   });
 
   describe('validatePhoneNumber', () => {
+    it('distingue el cero nacional alemán del cero significativo italiano', () => {
+      expect(validatePhoneNumber('+49 (0) 1512 3456789', '+49').sanitizedValue).toBe('15123456789');
+      expect(validatePhoneNumber('15123456789', '+49').sanitizedValue).toBe('15123456789');
+      expect(validatePhoneNumber('+39 06 12345678', '+39').sanitizedValue).toBe('0612345678');
+    });
+
     it('normaliza el cero nacional británico sin duplicar el prefijo', () => {
       expect(validatePhoneNumber('020 7946 0958', '+44').sanitizedValue).toBe('2079460958');
       expect(validatePhoneNumber('2079460958', '+44').sanitizedValue).toBe('2079460958');

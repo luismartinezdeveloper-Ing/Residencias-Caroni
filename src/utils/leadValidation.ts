@@ -4,6 +4,8 @@
  * Arquitectura y Desarrollo: Añil Arquitectura & Ing. Luis Martinez
  */
 
+import { parsePhoneNumberFromString } from 'libphonenumber-js/min';
+
 // Lista de dominios de correos temporales, desechables y de pruebas falsas
 export const DISPOSABLE_EMAIL_DOMAINS = new Set([
   'mailinator.com',
@@ -145,23 +147,12 @@ export function validatePhoneNumber(rawPhone: string, countryCode: string = '+58
     return { isValid: true, sanitizedValue: usNumber };
   }
 
-  if (countryCode === '+44') {
-    const nationalNumber = cleanedDigits.replace(/^0/, '');
-    if (!/^[1-9]\d{8,9}$/.test(nationalNumber)) {
-      return { isValid: false, error: 'El número de teléfono del Reino Unido no es válido.' };
-    }
-    return { isValid: true, sanitizedValue: nationalNumber };
+  const phone = parsePhoneNumberFromString(countryCode + cleanedDigits);
+  if (!phone?.isValid() || '+' + phone.countryCallingCode !== countryCode) {
+    return { isValid: false, error: 'El teléfono no corresponde al país seleccionado.' };
   }
 
-  // Otros países (+34, +57, +507, etc.): estándar E.164 entre 7 y 13 dígitos
-  if (cleanedDigits.length < 7 || cleanedDigits.length > 13) {
-    return {
-      isValid: false,
-      error: 'La cantidad de dígitos no corresponde al estándar internacional del país seleccionado.',
-    };
-  }
-
-  return { isValid: true, sanitizedValue: cleanedDigits };
+  return { isValid: true, sanitizedValue: phone.nationalNumber };
 }
 
 /**

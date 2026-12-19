@@ -21,6 +21,7 @@
     "dotenv": "^17.2.3",
     "express": "^4.21.2",
     "jose": "^6.2.12",
+    "libphonenumber-js": "1.12.24",
     "ws": "^8.23.0"
   },
   "devDependencies": {
