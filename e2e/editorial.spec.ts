@@ -148,3 +148,17 @@ test('la lupa reutiliza la imagen visible al perder la conexión', async ({ page
     await context.setOffline(false);
   }
 });
+
+test('la lupa inactiva conserva el foco al recorrer la galería', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Explorar residencias' }).click();
+  const gallery = page.locator('#galeria');
+  const loupe = gallery.getByRole('button', { name: 'Lupa 2×' });
+  await loupe.focus();
+  for (const index of [1, 2]) {
+    await page.keyboard.press('ArrowRight');
+    await expect(gallery.locator(`[data-thumb-index="${index}"]`)).toHaveAttribute('aria-pressed', 'true');
+    await expect(loupe).toBeFocused();
+  }
+});

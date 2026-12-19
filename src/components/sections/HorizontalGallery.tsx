@@ -82,6 +82,7 @@ const CircularLoupeStage: React.FC<CircularLoupeStageProps> = ({
   onLoupeChange,
   children,
 }) => {
+  const reducedMotion = useReducedMotion();
   const imageRef = useRef<HTMLImageElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
@@ -184,32 +185,44 @@ const CircularLoupeStage: React.FC<CircularLoupeStageProps> = ({
         fit === 'contain' && !softBackdrop ? 'bg-[#14120E]' : 'bg-[#EFEBE0]'
       } ${isLoupeActive ? 'cursor-zoom-out' : 'cursor-zoom-in'}`}
     >
-      {/* Paspartú suave: la misma imagen ampliada y desenfocada rellena los márgenes, sin recortar el render */}
-      {fit === 'contain' && softBackdrop && (
-        <div aria-hidden="true" className="absolute inset-0 overflow-hidden">
+      {/* El fundido cambia las imágenes sin desmontar el control enfocado. */}
+      <AnimatePresence initial={false}>
+        <motion.div
+          key={src}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: reducedMotion || !softBackdrop ? 0 : 0.42, ease: [0.4, 0, 0.2, 1] }}
+          className="absolute inset-0"
+        >
+          {/* Paspartú suave: la misma imagen ampliada y desenfocada rellena los márgenes, sin recortar el render */}
+          {fit === 'contain' && softBackdrop && (
+            <div aria-hidden="true" className="absolute inset-0 overflow-hidden">
+              <OptimizedPicture
+                src={src}
+                alt=""
+                sizes="(min-width: 1560px) 1496px, 100vw"
+                priority={priority}
+                rootMargin="0px"
+                wrapperClassName="absolute inset-0 w-full h-full"
+                className="block w-full h-full object-cover object-center scale-110 blur-2xl saturate-[0.85] brightness-[1.04]"
+              />
+              <div className="absolute inset-0 bg-[#EFEBE0]/45" />
+            </div>
+          )}
+
           <OptimizedPicture
             src={src}
-            alt=""
-            sizes="(min-width: 1560px) 1496px, 100vw"
+            imgRef={(node) => { if (node) imageRef.current = node; }}
+            alt={alt}
+            sizes={softBackdrop ? "(min-width: 1560px) 1496px, 100vw" : "(min-width: 1680px) 1680px, 100vw"}
             priority={priority}
             rootMargin="0px"
             wrapperClassName="absolute inset-0 w-full h-full"
-            className="block w-full h-full object-cover object-center scale-110 blur-2xl saturate-[0.85] brightness-[1.04]"
+            className={`block w-full h-full ${objectFitClass} object-center contrast-[1.02] saturate-[1.03]`}
           />
-          <div className="absolute inset-0 bg-[#EFEBE0]/45" />
-        </div>
-      )}
-
-      <OptimizedPicture
-        src={src}
-        imgRef={imageRef}
-        alt={alt}
-        sizes={softBackdrop ? "(min-width: 1560px) 1496px, 100vw" : "(min-width: 1680px) 1680px, 100vw"}
-        priority={priority}
-        rootMargin="0px"
-        wrapperClassName="absolute inset-0 w-full h-full"
-        className={`block w-full h-full ${objectFitClass} object-center contrast-[1.02] saturate-[1.03]`}
-      />
+        </motion.div>
+      </AnimatePresence>
 
       <LoupeControl
         label={isLoupeActive ? loupeActiveHint : loupeHint}
@@ -591,30 +604,18 @@ export const HorizontalGallery: React.FC<HorizontalGalleryProps> = ({
         {activeSlide ? (
           <>
             <div className="relative w-full aspect-[4/3] max-h-[min(70vh,760px)] lg:aspect-auto lg:h-[70vh] lg:min-h-[320px] rounded-2xl overflow-hidden border border-[#1B1813]/10 bg-[#EFEBE0] shadow-[0_24px_60px_-24px_rgba(27,24,19,0.18)]">
-              {/* Fundido cruzado real: la imagen saliente y la entrante se superponen sin pasar por vacío */}
-              <AnimatePresence initial={false}>
-                <motion.div
-                  key={activeSlide.id}
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  transition={{ duration: reducedMotion ? 0 : 0.42, ease: [0.4, 0, 0.2, 1] }}
-                  className="absolute inset-0 w-full h-full"
-                >
-                  <CircularLoupeStage
-                    src={activeSlide.image}
-                    alt={activeTitle}
-                    zoomAlt={intl.formatMessage({ id: 'gallery.zoomAlt' }, { title: activeTitle })}
-                    loupeHint={intl.formatMessage({ id: 'gallery.loupeHint' })}
-                    loupeActiveHint={intl.formatMessage({ id: 'gallery.loupeActiveHint' })}
-                    fit="contain"
-                    softBackdrop
-                    onSwipeLeft={handleNextSlide}
-                    onSwipeRight={handlePrevSlide}
-                    onLoupeChange={setIsLoupeActive}
-                  />
-                </motion.div>
-              </AnimatePresence>
+              <CircularLoupeStage
+                src={activeSlide.image}
+                alt={activeTitle}
+                zoomAlt={intl.formatMessage({ id: 'gallery.zoomAlt' }, { title: activeTitle })}
+                loupeHint={intl.formatMessage({ id: 'gallery.loupeHint' })}
+                loupeActiveHint={intl.formatMessage({ id: 'gallery.loupeActiveHint' })}
+                fit="contain"
+                softBackdrop
+                onSwipeLeft={handleNextSlide}
+                onSwipeRight={handlePrevSlide}
+                onLoupeChange={setIsLoupeActive}
+              />
 
               {/* Botón discreto Pantalla Completa */}
               <button
