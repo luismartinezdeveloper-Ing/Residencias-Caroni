@@ -20,7 +20,7 @@ export const PrivateAdvisoryCTA: React.FC<PrivateAdvisoryCTAProps> = ({ onReques
 
   return (
     <section id="contacto" tabIndex={-1} className="grid lg:grid-cols-2 bg-[#1B1813] text-[#FAF9F6]">
-      <div className="relative aspect-video lg:aspect-auto">
+      <div className="relative aspect-video max-lg:landscape:order-last lg:aspect-auto">
         <img
           loading="lazy"
           src="/imagen/exterior/caroni-noche-800.webp"
@@ -30,15 +30,15 @@ export const PrivateAdvisoryCTA: React.FC<PrivateAdvisoryCTAProps> = ({ onReques
           className="absolute inset-0 size-full object-cover"
         />
       </div>
-      <div className="py-12 lg:py-16 px-[5vw] self-center max-w-3xl">
+      <div className="py-12 max-lg:landscape:pt-5 lg:py-16 px-[5vw] self-center max-w-3xl">
         <p className="chapter text-[#D8C29F]">05 · {intl.formatMessage({ id: 'header.nav.contacto' })}</p>
-        <h2 className="chapter-title mt-6">{intl.formatMessage({ id: 'cta.heading' })}</h2>
+        <h2 className="chapter-title mt-6 max-lg:landscape:mt-3 max-lg:landscape:text-3xl">{intl.formatMessage({ id: 'cta.heading' })}</h2>
         <p className="mt-5 text-[15px] text-[#EFEBE0] leading-relaxed">{intl.formatMessage({ id: 'cta.body' })}</p>
         <p className="mt-4 text-xs text-[#D8C29F]">
           {intl.formatMessage({ id: 'cta.badge.units' })} · {intl.formatMessage({ id: 'cta.badge.location' })} ·{' '}
           {intl.formatMessage({ id: 'cta.badge.delivery' }, { delivery: BRAND_INFO.delivery })}
         </p>
-        <div className="my-7 flex flex-wrap items-center gap-x-6 gap-y-3 text-sm">
+        <div className="my-7 max-lg:landscape:mt-4 flex flex-wrap items-center gap-x-6 gap-y-3 text-sm">
           <button type="button"
             onClick={() => {
               trackConversionEvent('cta_schedule_click', { section: 'contacto' });

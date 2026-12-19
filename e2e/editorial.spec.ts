@@ -199,6 +199,13 @@ test('los capítulos en inglés quedan visibles bajo el menú fijo', async ({ pa
   }
   await page.locator('footer').getByRole('button', { name: 'Residences' }).click();
   await expect(page.locator('#residencias')).toBeFocused();
+  if (isMobile) {
+    await page.setViewportSize({ width: 844, height: 390 });
+    await header.locator('[aria-controls="main-nav"]').click();
+    await header.getByRole('button', { name: 'CONTACT', exact: true }).click();
+    await expect(page.locator('#contacto h2')).toBeInViewport({ ratio: 1 });
+    await expect(page.locator('#contacto').getByRole('button', { name: 'Request a private visit' })).toBeInViewport({ ratio: 1 });
+  }
 });
 
 test('teclado, lupa, foco de diálogos e historial de idioma', async ({ page }) => {
