@@ -8,21 +8,8 @@
  * 3. Telemetría first-party ligera (/api/analytics vía sendBeacon) + anillo local en localStorage
  */
 
-export type ConversionEventName =
-  | 'page_view'
-  | 'section_view'
-  | 'lead_gate_open'
-  | 'lead_gate_submit'
-  | 'vip_code_verified'
-  | 'model_3d_open'
-  | 'model_3d_view_mode'
-  | 'unit_selected'
-  | 'advisor_open'
-  | 'advisor_message_sent'
-  | 'cta_schedule_click'
-  | 'cta_whatsapp_click'
-  | 'locale_change'
-  | 'video_adaptive_stream';
+import { RESIDENCE_STEPS, type ConversionEventName, type ResidenceStep } from '../types/analytics';
+export type { ConversionEventName } from '../types/analytics';
 
 export interface AnalyticsRecord {
   event: ConversionEventName;
@@ -31,7 +18,7 @@ export interface AnalyticsRecord {
 }
 
 const STORAGE_KEY = 'caroni_analytics_funnel';
-const MAX_LOCAL_RECORDS = 40;
+export const MAX_LOCAL_RECORDS = 40;
 let isAnalyticsInitialized = false;
 
 declare global {
@@ -67,7 +54,7 @@ function sanitizeProps(
 }
 
 function persistLocalFunnelRecord(record: AnalyticsRecord): void {
-  if (typeof window === 'undefined' || !window.localStorage) return;
+  if (typeof window === 'undefined') return;
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     const parsed: AnalyticsRecord[] = raw ? JSON.parse(raw) : [];
@@ -169,8 +156,20 @@ export function trackConversionEvent(
   }
 }
 
+// Un recorrido por carga de página, sin identificador persistente ni duplicados al comparar unidades.
+let nextResidenceStep = 0;
+
+export function trackResidenceStep(step: ResidenceStep, locale: string, unitId?: string): void {
+  if (typeof window === 'undefined' || isDoNotTrackEnabled()) return;
+  const target = RESIDENCE_STEPS.indexOf(step);
+  while (nextResidenceStep <= target) {
+    const event = RESIDENCE_STEPS[nextResidenceStep++];
+    trackConversionEvent(event, { locale, unitId: event === 'catalog_view' ? undefined : unitId });
+  }
+}
+
 export function getFunnelSummary(): Record<string, number> {
-  if (typeof window === 'undefined' || !window.localStorage) return {};
+  if (typeof window === 'undefined') return {};
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     const list: AnalyticsRecord[] = raw ? JSON.parse(raw) : [];
@@ -187,7 +186,8 @@ export function getFunnelSummary(): Record<string, number> {
 }
 
 export function clearLocalAnalyticsFunnel(): void {
-  if (typeof window === 'undefined' || !window.localStorage) return;
+  nextResidenceStep = 0;
+  if (typeof window === 'undefined') return;
   try {
     window.localStorage.removeItem(STORAGE_KEY);
   } catch {

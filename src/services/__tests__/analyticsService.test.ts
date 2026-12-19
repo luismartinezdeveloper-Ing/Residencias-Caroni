@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import {
   trackConversionEvent,
+  trackResidenceStep,
   getFunnelSummary,
   clearLocalAnalyticsFunnel,
 } from '../analyticsService';
@@ -41,13 +42,47 @@ describe('analyticsService', () => {
     expect(raw).not.toContain('CARONI-VIP-1');
   });
 
+  it('cuenta cada paso una vez por página aunque se comparen fichas o cambie el idioma', () => {
+    window.plausible = vi.fn();
+    trackResidenceStep('residence_engaged', 'es', 'jardin-norte');
+    trackResidenceStep('catalog_view', 'es');
+    trackResidenceStep('residence_engaged', 'es', 'mirador-sur');
+    trackResidenceStep('residence_visit_open', 'en', 'mirador-sur');
+    trackResidenceStep('residence_visit_open', 'en', 'mirador-sur');
+    trackResidenceStep('residence_visit_requested', 'en', 'mirador-sur');
+    expect(getFunnelSummary()).toEqual({
+      catalog_view: 1, residence_engaged: 1, residence_visit_open: 1, residence_visit_requested: 1,
+    });
+    expect(window.plausible).toHaveBeenCalledTimes(4);
+    expect(window.plausible).toHaveBeenLastCalledWith('residence_visit_requested', {
+      props: { locale: 'en', unitId: 'mirador-sur' },
+    });
+  });
+
+  it('el bloqueo del almacenamiento local no impide completar el recorrido', () => {
+    const storage = vi.spyOn(window, 'localStorage', 'get').mockImplementation(() => {
+      throw new DOMException('Storage disabled', 'SecurityError');
+    });
+    try {
+      window.plausible = vi.fn();
+      trackResidenceStep('catalog_view', 'es');
+      expect(window.plausible).toHaveBeenCalledOnce();
+      expect(getFunnelSummary()).toEqual({});
+    } finally {
+      storage.mockRestore();
+    }
+  });
+
   it('respeta navigator.doNotTrack cuando está activo en "1"', () => {
     Object.defineProperty(navigator, 'doNotTrack', {
       value: '1',
       configurable: true,
     });
 
+    window.plausible = vi.fn();
+    trackResidenceStep('residence_visit_open', 'es', 'mirador-sur');
     trackConversionEvent('cta_schedule_click', { location: 'cta_section' });
+    expect(window.plausible).not.toHaveBeenCalled();
     expect(getFunnelSummary()).toEqual({});
 
     Object.defineProperty(navigator, 'doNotTrack', {

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useIntl } from 'react-intl';
 import { BRAND_INFO } from '../../data/brandData';
+import { trackResidenceStep } from '../../services/analyticsService';
 import type { UnitData } from '../../types/brand';
 import { validateEmailAddress, validateFullName, validatePhoneNumber } from '../../utils/leadValidation';
 import { PrivateDialog, PrivateField } from './PrivateDialog';
@@ -48,7 +49,9 @@ export default function VisitModal({ unit, onClose }: VisitModalProps) {
     } catch {
       setError('visit.failed');
       setStatus('idle');
+      return;
     }
+    if (unit) trackResidenceStep('residence_visit_requested', locale, unit.id);
   }
 
   return (

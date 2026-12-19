@@ -1,22 +1,6 @@
 import type { VercelRequest, VercelResponse } from './_vercelTypes';
 import { handleCors } from '../server/security/http';
-
-const ALLOWED_EVENTS = new Set([
-  'page_view',
-  'section_view',
-  'lead_gate_open',
-  'lead_gate_submit',
-  'vip_code_verified',
-  'model_3d_open',
-  'model_3d_view_mode',
-  'unit_selected',
-  'advisor_open',
-  'advisor_message_sent',
-  'cta_schedule_click',
-  'cta_whatsapp_click',
-  'locale_change',
-  'video_adaptive_stream',
-]);
+import { ALLOWED_EVENTS, RESIDENCE_STEPS } from '../src/types/analytics';
 
 /**
  * Receptor ligero de telemetría first-party para Vercel Serverless.
@@ -40,11 +24,14 @@ export default function handler(req: VercelRequest, res: VercelResponse) {
     body = req.body as Record<string, unknown>;
   }
 
-  const event = typeof body.event === 'string' ? body.event.trim() : '';
+  const event = typeof body?.event === 'string' ? body.event.trim() : '';
   if (!ALLOWED_EVENTS.has(event)) {
     return res.status(400).json({ error: 'Evento de analítica no reconocido.' });
   }
 
+  if (RESIDENCE_STEPS.some(step => step === event)) {
+    console.info('residence_funnel', { event });
+  }
   res.setHeader('Cache-Control', 'no-store');
   return res.status(202).json({ accepted: true, event });
 }

@@ -88,6 +88,7 @@ test.describe('Residencias Caroní · Plataforma Institucional E2E', () => {
     await dialog.getByRole('button', { name: 'Send request' }).click();
     expect((await request).postDataJSON()).toMatchObject({ interestType: 'private_visit' });
     await expect(dialog.getByRole('status')).toContainText('Request received');
+    expect(await page.evaluate(() => localStorage.getItem('caroni_analytics_funnel'))).not.toContain('residence_visit_');
     expect(await page.evaluate(() => localStorage.getItem('caroni_accredited'))).toBeNull();
     await page.keyboard.press('Escape');
     await expect(trigger).toBeFocused();

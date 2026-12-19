@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { ArrowLeft, ArrowRight, ArrowUpRight, Images, PanelsTopLeft } from 'lucide-react';
 import { useIntl } from 'react-intl';
 import { RESIDENCE_VIEWS } from '../../data/curatedViews';
-import { trackConversionEvent } from '../../services/analyticsService';
+import { trackConversionEvent, trackResidenceStep } from '../../services/analyticsService';
 import type { UnitData } from '../../types/brand';
 import { OptimizedPicture } from '../ui/OptimizedPicture';
 import { FloorPlanSchema } from '../ui/drawings/FloorPlanSchema';
@@ -13,7 +13,7 @@ interface SheetProps {
 }
 
 export function ResidenceSheet({ unit, onRequestVisit }: SheetProps) {
-  const { formatMessage } = useIntl();
+  const { formatMessage, locale } = useIntl();
   const t = (key: string) => formatMessage({ id: 'catalog.' + key });
 
   return (
@@ -30,6 +30,7 @@ export function ResidenceSheet({ unit, onRequestVisit }: SheetProps) {
       <button type="button" className="mt-5 inline-flex items-center justify-center gap-5 min-h-12 bg-[#1B1813] hover:bg-[#544531] text-[#FAF9F6] px-6 text-sm font-medium cursor-pointer"
         onClick={() => {
           trackConversionEvent('cta_schedule_click', { section: 'residencias', unitId: unit.id });
+          trackResidenceStep('residence_visit_open', locale, unit.id);
           onRequestVisit(unit);
         }}>
         {formatMessage({ id: 'cta.button.schedule' })}<ArrowUpRight size={17} aria-hidden="true" />

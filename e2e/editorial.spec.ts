@@ -193,6 +193,48 @@ test('fichas públicas: alzado, lista, planos, medidas y solicitud de una reside
   await expect(trigger).toBeFocused();
 });
 
+test('el recorrido distingue una ficha explorada de la predeterminada y un intento de una solicitud recibida', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  let attempts = 0;
+  await page.route('**/api/leads', route => route.fulfill({ json: { success: ++attempts > 1 } }));
+  const steps = ['catalog_view', 'residence_engaged', 'residence_visit_open', 'residence_visit_requested'];
+  const events = () => page.evaluate(names => {
+    const records = JSON.parse(localStorage.getItem('caroni_analytics_funnel') || '[]');
+    return records.filter((r: { event: string }) => names.includes(r.event));
+  }, steps);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Explorar residencias' }).click();
+  await expect.poll(events).toEqual([expect.objectContaining({ event: 'catalog_view' })]);
+  const sheet = page.locator('#residence-sheet');
+  await sheet.getByRole('button', { name: 'Siguiente imagen' }).click();
+  await expect.poll(events).toHaveLength(2);
+  await sheet.getByRole('button', { name: 'Solicitar visita privada' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Nombre y Apellido', { exact: false }).fill('Ana López');
+  await dialog.getByLabel('Correo electrónico').fill('ana@visit.test');
+  await dialog.getByLabel('Teléfono').fill('4145551234');
+  const submit = dialog.getByRole('button', { name: 'Enviar solicitud' });
+  await submit.click();
+  await expect(dialog.getByRole('alert')).toBeVisible();
+  expect(await events()).toHaveLength(3);
+  const accepted = page.waitForResponse(response => response.url().endsWith('/api/analytics')
+    && response.request().postDataJSON().event === 'residence_visit_requested');
+  await submit.click();
+  await expect(dialog.getByRole('status')).toBeVisible();
+  expect((await accepted).status()).toBe(202);
+  expect(await events()).toEqual(steps.map(event => ({
+    event, timestamp: expect.any(String), props: event === 'catalog_view' ? { locale: 'es' } : { locale: 'es', unitId: 'jardin-norte' },
+  })));
+  await page.goto('/en?docs=ui');
+  const summary = page.getByRole('region', { name: 'From catalogue to visit' });
+  await expect(summary.locator('dd')).toHaveText(['1', '1', '1', '1']);
+  await page.goto('/?docs=ui');
+  const localSummary = page.getByRole('region', { name: 'Del catálogo a la visita' });
+  await expect(localSummary.locator('dd')).toHaveText(['1', '1', '1', '1']);
+  await page.addScriptTag({ path: 'node_modules/axe-core/axe.min.js' });
+  await audit(page, '[aria-labelledby="funnel-title"]');
+});
+
 test('los capítulos en inglés quedan visibles bajo el menú fijo', async ({ page, isMobile }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize(isMobile ? { width: 360, height: 568 } : { width: 1024, height: 768 });

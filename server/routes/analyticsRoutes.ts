@@ -1,27 +1,11 @@
 import { Router } from 'express';
+import { ALLOWED_EVENTS } from '../../src/types/analytics';
 
 /**
  * Receptor de Analítica & Tracking de Conversión First-Party — Residencias Caroní
  * Ingeniería de Software: Ing. Luis Martinez
  */
 export const analyticsRouter = Router();
-
-const ALLOWED_EVENTS = new Set([
-  'page_view',
-  'section_view',
-  'lead_gate_open',
-  'lead_gate_submit',
-  'vip_code_verified',
-  'model_3d_open',
-  'model_3d_view_mode',
-  'unit_selected',
-  'advisor_open',
-  'advisor_message_sent',
-  'cta_schedule_click',
-  'cta_whatsapp_click',
-  'locale_change',
-  'video_adaptive_stream',
-]);
 
 const eventCounters: Record<string, number> = {};
 let lastRecordedAt: string | null = null;

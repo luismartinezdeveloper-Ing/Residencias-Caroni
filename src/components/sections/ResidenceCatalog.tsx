@@ -1,9 +1,9 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ArrowUp, Building2, Check, List } from 'lucide-react';
 import { useIntl } from 'react-intl';
 import { UNITS_DATA } from '../../data/brandData';
 import type { UnitData } from '../../types/brand';
-import { trackConversionEvent } from '../../services/analyticsService';
+import { trackConversionEvent, trackResidenceStep } from '../../services/analyticsService';
 import { ResidenceSheet } from './ResidenceSheet';
 
 const levels = ['Superior', 'P3', 'P2', 'PB + 1'];
@@ -18,14 +18,43 @@ interface CatalogProps {
 }
 
 export function ResidenceCatalog({ unit, onSelect, onRequestVisit }: CatalogProps) {
-  const { formatMessage } = useIntl();
+  const { formatMessage, locale } = useIntl();
   const t = (key: string) => formatMessage({ id: 'catalog.' + key });
   const [list, setList] = useState(() => window.matchMedia('(width < 48rem)').matches);
+  const catalog = useRef<HTMLElement>(null);
   const picker = useRef<HTMLDivElement>(null);
   const sheet = useRef<HTMLElement>(null);
 
+  useEffect(() => {
+    if (!catalog.current || typeof IntersectionObserver === 'undefined') return;
+    let visible = false;
+    let timer: number | undefined;
+    function checkVisibility() {
+      window.clearTimeout(timer);
+      if (visible && !document.hidden) {
+        timer = window.setTimeout(() => {
+          trackResidenceStep('catalog_view', locale);
+          observer.disconnect();
+          document.removeEventListener('visibilitychange', checkVisibility);
+        }, 750);
+      }
+    }
+    const observer = new IntersectionObserver(entries => {
+      visible = entries[entries.length - 1].intersectionRatio >= 0.1;
+      checkVisibility();
+    }, { threshold: 0.1 });
+    observer.observe(catalog.current);
+    document.addEventListener('visibilitychange', checkVisibility);
+    return () => {
+      window.clearTimeout(timer);
+      observer.disconnect();
+      document.removeEventListener('visibilitychange', checkVisibility);
+    };
+  }, [locale]);
+
   function select(next: UnitData) {
     onSelect(next);
+    trackResidenceStep('residence_engaged', locale, next.id);
     trackConversionEvent('unit_selected', { section: 'residencias', unitId: next.id });
     if (window.matchMedia('(width < 64rem)').matches) {
       sheet.current?.focus({ preventScroll: true });
@@ -34,7 +63,7 @@ export function ResidenceCatalog({ unit, onSelect, onRequestVisit }: CatalogProp
   }
 
   return (
-    <section id="residencias" aria-labelledby="catalog-title" tabIndex={-1}
+    <section ref={catalog} id="residencias" aria-labelledby="catalog-title" tabIndex={-1}
       className="bg-[#EFEBE0] px-[5vw] py-12">
       <div className="mx-auto max-w-[1440px] grid lg:grid-cols-[38%_56%] gap-9 lg:gap-[6%]">
         <div ref={picker} className="scroll-mt-24">
@@ -46,7 +75,10 @@ export function ResidenceCatalog({ unit, onSelect, onRequestVisit }: CatalogProp
               const Icon = mode === 'list' ? List : Building2;
               return (
                 <button key={mode} type="button" aria-pressed={list === (mode === 'list')}
-                  onClick={() => setList(mode === 'list')}
+                  onClick={() => {
+                    trackResidenceStep('catalog_view', locale);
+                    setList(mode === 'list');
+                  }}
                   className="flex items-center gap-2 min-h-11 cursor-pointer border-b-2 border-transparent aria-pressed:border-[#735935] text-sm aria-pressed:font-semibold hover:text-[#735935]">
                   <Icon size={16} aria-hidden="true" />{t(mode)}
                 </button>
@@ -101,7 +133,13 @@ export function ResidenceCatalog({ unit, onSelect, onRequestVisit }: CatalogProp
           }} className="lg:hidden inline-flex gap-2 items-center min-h-11 text-sm cursor-pointer">
             <ArrowUp size={16} aria-hidden="true" />{t('back')}
           </button>
-          <ResidenceSheet unit={unit} onRequestVisit={onRequestVisit} />
+          <div onClickCapture={event => {
+            if (event.target instanceof Element && event.target.closest('button')) {
+              trackResidenceStep('residence_engaged', locale, unit.id);
+            }
+          }}>
+            <ResidenceSheet unit={unit} onRequestVisit={onRequestVisit} />
+          </div>
         </article>
       </div>
     </section>
