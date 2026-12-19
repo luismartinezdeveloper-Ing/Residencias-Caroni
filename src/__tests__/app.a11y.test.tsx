@@ -77,11 +77,14 @@ describe('diseño actual · axe-core', () => {
     expect(container.querySelector('a[href*="wa.me"]')).toBeNull();
   });
 
-  it('dirige WhatsApp al número configurado con texto en el idioma activo', () => {
-    vi.stubEnv('VITE_WHATSAPP_NUMBER', '+12025550123');
+  it.each([
+    [undefined, '584143325493'],
+    ['+12025550123', '12025550123'],
+  ])('dirige WhatsApp al número comercial o su sustituto %s en el idioma activo', (value, expected) => {
+    vi.stubEnv('VITE_WHATSAPP_NUMBER', value);
     const { container, getByText } = render(<App />);
     const link = container.querySelector<HTMLAnchorElement>('a[href^="https://wa.me/"]')!;
-    expect(link.pathname).toBe('/12025550123');
+    expect(link.pathname).toBe('/' + expected);
     expect(new URL(link.href).searchParams.get('text')).toContain('Hola');
     fireEvent.click(getByText('EN'));
     expect(new URL(link.href).searchParams.get('text')).toContain('Hello');

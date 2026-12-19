@@ -14,7 +14,7 @@ interface PrivateAdvisoryCTAProps {
 export const PrivateAdvisoryCTA: React.FC<PrivateAdvisoryCTAProps> = ({ onRequestVisit, onOpenDossier }) => {
   const intl = useIntl();
   const { isAccredited } = useConfidentiality();
-  const number = import.meta.env.VITE_WHATSAPP_NUMBER?.trim().replace(/^\+/, '');
+  const number = (import.meta.env.VITE_WHATSAPP_NUMBER ?? BRAND_INFO.contactWhatsApp).trim().replace(/^\+/, '');
   const whatsapp = number && /^[1-9]\d{7,14}$/.test(number)
     ? `https://wa.me/${number}?text=${encodeURIComponent(intl.formatMessage({ id: 'cta.whatsappText' }))}`
     : null;

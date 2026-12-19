@@ -25,7 +25,7 @@ El software integra renderizado volumétrico 3D acelerado por WebGL, una pelícu
 ### 1. Portada y película bajo demanda
 - La fachada de Añil Arquitectura se sirve en WebP adaptativo. «Ver película» carga la versión móvil en pantallas pequeñas, dispositivos táctiles o conexiones limitadas, y la versión HD en escritorio.
 - «Solicitar visita privada» envía una consulta sin otorgar acreditación. Configure `CRM_WEBHOOK_URL` o `GOOGLE_SHEETS_WEBHOOK_URL` en el servidor: sin confirmación de entrega se ofrece el correo institucional.
-- Para mostrar WhatsApp, configure `VITE_WHATSAPP_NUMBER` antes de compilar con el número comercial internacional (prefijo de país y número, sin espacios ni guiones). Si falta o tiene formato inválido, el enlace no se muestra.
+- WhatsApp usa el número comercial de `BRAND_INFO.contactWhatsApp`. Para sustituirlo, configure `VITE_WHATSAPP_NUMBER` antes de compilar con el número internacional sin espacios ni guiones. Si define la variable vacía o con formato inválido, el enlace se oculta.
 - **Streaming Instantáneo (FastStart):** Videos codificados con reubicación de átomo `moov` al inicio del archivo y soporte HTTP `Range` (`206 Partial Content`), reduciendo el Time-to-First-Frame a milisegundos.
 
 ### 2. Maqueta Arquitectónica 3D (Three.js & WebGL)
