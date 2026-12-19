@@ -429,6 +429,10 @@ export const HorizontalGallery: React.FC<HorizontalGalleryProps> = ({
       })
     : '';
 
+  const caption = selectedFloor === 'story' && activeSlide
+    ? intl.formatMessage({ id: 'gallery.story.' + activeSlide.id })
+    : activeTitle;
+
   const comingSoonShort = intl.formatMessage({
     id: 'gallery.comingSoonShort',
     defaultMessage: 'Próx.',
@@ -628,7 +632,7 @@ export const HorizontalGallery: React.FC<HorizontalGalleryProps> = ({
                     </span>
                   )}
                   <h3 aria-live="polite" className="font-display text-[17px] sm:text-2xl text-[#FAF9F6] leading-snug drop-shadow-sm">
-                    {selectedFloor === 'story' ? intl.formatMessage({ id: 'gallery.story.' + activeSlide.id }) : activeTitle}
+                    {caption}
                   </h3>
                 </div>
                 <span
@@ -801,9 +805,9 @@ export const HorizontalGallery: React.FC<HorizontalGalleryProps> = ({
             }}
           >
             <div className="flex items-center justify-between gap-4 pb-2 shrink-0">
-              <div className="flex items-baseline gap-3 min-w-0">
-                <h3 className="font-display text-lg sm:text-2xl text-[#FAF9F6] truncate">
-                  {activeTitle}
+              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 min-w-0">
+                <h3 aria-live="polite" className="font-display text-lg sm:text-2xl leading-tight text-[#FAF9F6]">
+                  {caption}
                 </h3>
                 {activeSlide.illustrative && (
                   <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#C9A86A] shrink-0">

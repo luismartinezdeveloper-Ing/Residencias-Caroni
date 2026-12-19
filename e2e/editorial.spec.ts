@@ -76,6 +76,13 @@ test('axe en la portada, galería, planos, contacto y acceso privado', async ({ 
   await gallery.scrollIntoViewIfNeeded();
   await expect(gallery.locator('[data-thumb-index]')).toHaveCount(8);
   await expect(gallery.getByRole('heading', { level: 3 })).toContainText('Desde la calle');
+  await gallery.getByRole('button', { name: 'Pantalla completa' }).click();
+  const story = page.getByRole('dialog').getByRole('heading', { level: 3 });
+  await expect(story).toContainText('Desde la calle');
+  await page.keyboard.press('ArrowRight');
+  await expect(story).toContainText('El pórtico');
+  await page.keyboard.press('Escape');
+  await expect(story).toHaveCount(0);
   await gallery.getByRole('button', { name: /^Todas/ }).click();
   expect(await gallery.locator('[data-thumb-index]').count()).toBeGreaterThan(8);
   await gallery.getByRole('button', { name: 'Planta Baja', exact: true }).click();
