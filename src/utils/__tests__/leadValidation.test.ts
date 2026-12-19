@@ -61,6 +61,8 @@ describe('leadValidation - Calidad y Aseguramiento Forense de Leads', () => {
         { raw: '0412 987 6543', expected: '4129876543' },
         { raw: '0424-555-8899', expected: '4245558899' },
         { raw: '212 999 1122', expected: '2129991122' },
+        { raw: '0261 555 1234', expected: '2615551234' },
+        { raw: '0286 555 1234', expected: '2865551234' },
       ];
 
       for (const item of validVE) {
@@ -71,7 +73,7 @@ describe('leadValidation - Calidad y Aseguramiento Forense de Leads', () => {
     });
 
     it('debe rechazar prefijos no válidos para Venezuela', () => {
-      const invalidPrefixes = ['4991234567', '4331234567', '5551234567'];
+      const invalidPrefixes = ['4991234567', '4331234567', '5551234567', '2991234567'];
       for (const raw of invalidPrefixes) {
         const res = validatePhoneNumber(raw, '+58');
         expect(res.isValid).toBe(false);

@@ -31,8 +31,9 @@ export const DISPOSABLE_EMAIL_DOMAINS = new Set([
   'example.com',
 ]);
 
-// Prefijos móviles y fijos válidos para Venezuela (+58)
-const VENEZUELA_VALID_PREFIXES = ['412', '414', '424', '416', '426', '212'];
+const VENEZUELA_MOBILE_PREFIXES = ['412', '414', '424', '416', '426'];
+// Indicativos geográficos de Venezuela (libphonenumber, VE fixedLine).
+const VENEZUELA_AREA_CODE = /^2(?:12|3[457-9]|[467]\d|[58][1-9]|9[1-6])$/;
 
 export interface ValidationResult {
   isValid: boolean;
@@ -102,10 +103,10 @@ export function validatePhoneNumber(rawPhone: string, countryCode: string = '+58
     }
 
     const prefix = nationalNumber.substring(0, 3);
-    if (!VENEZUELA_VALID_PREFIXES.includes(prefix)) {
+    if (!VENEZUELA_MOBILE_PREFIXES.includes(prefix) && !VENEZUELA_AREA_CODE.test(prefix)) {
       return {
         isValid: false,
-        error: `El prefijo "${prefix}" no corresponde a una operadora válida en Venezuela (0414, 0424, 0412, 0416, 0426, 0212).`,
+        error: `El prefijo "${prefix}" no corresponde a una operadora válida o un indicativo regional de Venezuela.`,
       };
     }
 
