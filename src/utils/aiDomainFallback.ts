@@ -61,7 +61,7 @@ export function isCommercialQuestion(message: string) {
   const query = normalizeText(message);
   if (/\p{Sc}|\b(?:usd|eur|dollars?|dolar(?:es)?|euros?|budget|presupuesto|afford|buy|comprar|millions?|millon(?:es)?)\b|\d\s*ves\b|\bves\s*\d/u.test(query)) return true;
   if (/disponib|availab|inventar|inventory|precio|cuesta|valor|costo|pago|financ|reserva|\bloi\b|price|pricing|cost|escrow|invest|payment|deposit|\bper (?:m²|square)/.test(query)) return true;
-  const areaQuestion = /^\s*(?:(?:total|living|floor|interior|exterior|indoor|outdoor|covered|uncovered|terrace|garden|usable|private|storage|parking)\s+)*(?:space|area|square footage)\b/;
+  const areaQuestion = /^\s*(?:(?:(?:total|living|floor|interior|exterior|indoor|outdoor|covered|uncovered|terrace|garden|usable|private|storage|parking)\s+)*(?:space|area|square footage)|of (?:the |its )?terrace is (?:un)?covered)\b/;
   return query.split(/\bhow much\b/).slice(1).some(subject => !areaQuestion.test(subject));
 }
 
@@ -86,13 +86,16 @@ export function getDomainFallbackReply(
     return UNITS_DATA.map(unit => `${localizedName(unit, locale)} (${unit.totalArea} m²)`).join(', ');
   }
 
+  const asksAboutCover = /\b(?:(?:un)?covered|(?:des)?cubiert[oa]s?|techad[oa]s?)\b/.test(query)
+    && /terrac|terraza|outdoor|exterior/.test(query);
   if (matchedUnit && (
+    asksAboutCover ||
     query.includes(normalizeText(matchedUnit.name)) ||
     query.includes(normalizeText(localizedName(matchedUnit, 'en'))) ||
     /unidad|unit|ficha|spec|habitaci|dormitorio|cuarto|bedroom|room|suite|puesto|parking|terraza|terrace|metro|m2|m²|tamano|superficie|area|size|square/.test(query)
   )) {
     const summary = formatUnitSummary(matchedUnit, locale);
-    if (/\b(?:un)?covered terrace\b/.test(query)) {
+    if (asksAboutCover) {
       return summary + (locale === 'en'
         ? ' The terrace figure is the total; the catalog does not specify the covered portion.'
         : ' La terraza se indica en total; el catálogo no especifica la parte cubierta.');
