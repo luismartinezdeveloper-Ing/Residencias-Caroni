@@ -316,6 +316,12 @@ test('ficha: el asesor conserva la selección y no carga la maqueta', async ({ p
   await expect(dialog).toContainText('585.5 m²');
   await dialog.getByRole('button', { name: 'Minimize advisor' }).click();
   await expect(dialog).toHaveCount(0);
+  await page.locator('#residencias li').getByRole('button', { name: /North Penthouse/ }).click();
+  await expect(sheet).toHaveAccessibleName('North Penthouse');
+  await page.getByRole('button', { name: 'Expand advisor' }).click();
+  await expect(dialog).toContainText('South Penthouse: 585.5 m²');
+  await dialog.getByRole('button', { name: 'Minimize advisor' }).click();
+  await page.locator('#residencias li').getByRole('button', { name: /South Penthouse/ }).click();
   await advisor.click();
   await expect(dialog).toContainText('585.5 m²');
   await page.keyboard.press('Escape');

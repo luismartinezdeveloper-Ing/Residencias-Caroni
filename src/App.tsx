@@ -48,7 +48,7 @@ function MainAppContent() {
   const selectedUnit = chosenUnit ?? UNITS_DATA[0];
   const [is3DModalOpen, setIs3DModalOpen] = useState<boolean>(false);
   const [isLeadGateOpen, setIsLeadGateOpen] = useState<boolean>(false);
-  const [advisorRequest, setAdvisorRequest] = useState(0);
+  const [advisorRequest, setAdvisorRequest] = useState<{ unit?: UnitData; sequence: number } | null>(null);
   const [modalInitialViewMode, setModalInitialViewMode] = useState<'assembled' | 'maps3d'>(
     import.meta.env.PROD ? 'maps3d' : 'assembled'
   );
@@ -91,7 +91,7 @@ function MainAppContent() {
   const handleOpen3DOrGate = (unit?: UnitData, mode: 'assembled' | 'maps3d' = 'assembled') => {
     const safeMode = import.meta.env.PROD ? 'maps3d' : mode;
     if (unit) setSelectedUnit(unit);
-    setAdvisorRequest(0);
+    setAdvisorRequest(null);
     setModalInitialViewMode(safeMode);
     trackConversionEvent(isAccredited ? 'model_3d_open' : 'lead_gate_open', {
       mode: safeMode, unitId: (unit ?? selectedUnit).id,
@@ -100,14 +100,14 @@ function MainAppContent() {
     else setIsLeadGateOpen(true);
   };
 
-  const handleOpenAdvisor = (unit?: UnitData) => {
+  const handleOpenAdvisor = (unit = chosenUnit) => {
     if (unit) setSelectedUnit(unit);
-    trackConversionEvent('advisor_open', { unitId: (unit ?? selectedUnit).id });
-    setAdvisorRequest(request => request + 1);
+    trackConversionEvent('advisor_open', { unitId: unit?.id });
+    setAdvisorRequest(request => ({ unit, sequence: (request?.sequence ?? 0) + 1 }));
   };
 
   const handleRequestVisit = (unit?: UnitData) => {
-    setAdvisorRequest(0);
+    setAdvisorRequest(null);
     if (unit) setSelectedUnit(unit);
     setVisit({ unit });
   };
@@ -302,15 +302,15 @@ function MainAppContent() {
       )}
 
       {/* AIChatbot Modal (Voz en Tiempo Real & Asesoría Inmobiliaria - Lazy loaded with SilentErrorBoundary) */}
-      {advisorRequest > 0 && (
+      {advisorRequest && (
         <SilentErrorBoundary>
           <Suspense fallback={null}>
             <AIChatbot
-              key={chosenUnit?.id}
+              key={advisorRequest.unit?.id}
               isOpen
-              openRequest={advisorRequest}
-              onClose={() => setAdvisorRequest(0)}
-              selectedUnit={chosenUnit}
+              openRequest={advisorRequest.sequence}
+              onClose={() => setAdvisorRequest(null)}
+              selectedUnit={advisorRequest.unit}
             />
           </Suspense>
         </SilentErrorBoundary>
