@@ -47,7 +47,7 @@ function MainAppContent() {
   const [chosenUnit, setSelectedUnit] = useState<UnitData>();
   const selectedUnit = chosenUnit ?? UNITS_DATA[0];
   const [is3DModalOpen, setIs3DModalOpen] = useState<boolean>(false);
-  const [isLeadGateOpen, setIsLeadGateOpen] = useState<boolean>(false);
+  const [leadGate, setLeadGate] = useState<{ unit?: UnitData } | null>(null);
   const [advisorRequest, setAdvisorRequest] = useState<{ unit?: UnitData; sequence: number } | null>(null);
   const [modalInitialViewMode, setModalInitialViewMode] = useState<'assembled' | 'maps3d'>(
     import.meta.env.PROD ? 'maps3d' : 'assembled'
@@ -94,10 +94,10 @@ function MainAppContent() {
     setAdvisorRequest(null);
     setModalInitialViewMode(safeMode);
     trackConversionEvent(isAccredited ? 'model_3d_open' : 'lead_gate_open', {
-      mode: safeMode, unitId: (unit ?? selectedUnit).id,
+      mode: safeMode, unitId: unit?.id,
     });
     if (isAccredited) setIs3DModalOpen(true);
-    else setIsLeadGateOpen(true);
+    else setLeadGate({ unit });
   };
 
   const handleOpenAdvisor = (unit = chosenUnit) => {
@@ -200,18 +200,18 @@ function MainAppContent() {
       />
 
       {/* Acceso privado al visor 3D */}
-      {isLeadGateOpen && (
+      {leadGate && (
         <SilentErrorBoundary>
           <Suspense fallback={null}>
             <LeadGateModal
-              isOpen={isLeadGateOpen}
-              onClose={() => setIsLeadGateOpen(false)}
+              isOpen
+              onClose={() => setLeadGate(null)}
               onUnlocked={(unit) => {
                 if (unit) setSelectedUnit(unit);
-                setIsLeadGateOpen(false);
+                setLeadGate(null);
                 setIs3DModalOpen(true);
               }}
-              selectedUnit={chosenUnit}
+              selectedUnit={leadGate.unit}
             />
           </Suspense>
         </SilentErrorBoundary>

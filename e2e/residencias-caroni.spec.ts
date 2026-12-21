@@ -165,6 +165,8 @@ test.describe('Residencias Caroní · Plataforma Institucional E2E', () => {
 
   test('puerta de acceso (Lead Gate) abre, valida campos y cierra con Escape', async ({ page, isMobile }) => {
     await page.goto('/');
+    await page.locator('#residencias li').getByRole('button', { name: /Mirador Sur/ }).click();
+    await expect(page.locator('#residence-sheet')).toHaveAccessibleName('Mirador Sur');
     if (isMobile) await page.getByRole('button', { name: 'Menú' }).click();
 
     const open3DBtn = page.locator('button[title="Abrir Maqueta 3D Interactiva"], button[title="Open Interactive 3D Model"]').first();
@@ -172,6 +174,10 @@ test.describe('Residencias Caroní · Plataforma Institucional E2E', () => {
 
     const dialog = page.locator('[role="dialog"]').first();
     await expect(dialog).toBeVisible({ timeout: 5_000 });
+    const preference = dialog.getByLabel('Residencia de preferencia');
+    await expect(preference).toHaveValue('Todas / Por Definir');
+    await preference.selectOption({ label: 'Jardín Norte' });
+    await expect(preference).toHaveValue('Jardín Norte');
 
     // Cierre accesible por teclado
     await page.keyboard.press('Escape');
