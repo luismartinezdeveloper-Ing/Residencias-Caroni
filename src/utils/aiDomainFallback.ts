@@ -59,6 +59,7 @@ function formatUnitSummary(unit: UnitData, locale: SupportedLocale): string {
 
 export function isCommercialQuestion(message: string) {
   const query = normalizeText(message);
+  if (/\p{Sc}|\b(?:usd|eur|ves|dollars?|dolares?|euros?|budget|presupuesto|afford|buy|comprar|millions?|millones?|millon)\b/u.test(query)) return true;
   if (/disponib|availab|inventar|inventory|precio|cuesta|valor|costo|pago|financ|reserva|\bloi\b|price|pricing|cost|escrow|invest|payment|deposit|\bper (?:m²|square)/.test(query)) return true;
   const areaQuestion = /^\s*(?:(?:total|living|floor|interior|exterior|indoor|outdoor|covered|uncovered|terrace|garden|usable|private|storage|parking)\s+)*(?:space|area|square footage)\b/;
   return query.split(/\bhow much\b/).slice(1).some(subject => !areaQuestion.test(subject));

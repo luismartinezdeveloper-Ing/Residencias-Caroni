@@ -43,6 +43,16 @@ describe('aiDomainFallback (Catálogo Offline Bilingüe ES/EN)', () => {
     }
   });
 
+  it.each([
+    'How much covered terrace area can I get for $1,000,000?',
+    'How much terrace area for a million dollars?',
+    'How much covered outdoor space fits my budget?',
+    '¿Cuánta terraza cubierta obtendría por un millón de dólares?',
+    '¿Qué superficie tiene una residencia de 1000000 USD?',
+  ])('prioriza el presupuesto sobre la superficie: %s', question => {
+    expect(getDomainFallbackReply(question, 'mirador-sur')).toContain('Añil Arquitectura');
+  });
+
   it('distingue la superficie de una terraza de su precio', () => {
     const ask = (question: string) => getDomainFallbackReply(question, 'mirador-sur', 'en');
     expect(ask('How much terrace area does it have?')).toContain('Terrace: 175.3 m²');
