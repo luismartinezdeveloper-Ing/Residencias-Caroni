@@ -63,7 +63,11 @@ export function isCommercialQuestion(message: string) {
   const terms = /disponib|availab|inventar|inventory|precio|cuesta|valor|costo|pago|financ|reserva|\bloi\b|price|pricing|cost|escrow|invest|payment|deposit|\bper (?:m²|square)/;
   const charges = /\b(?:fees?|dues|charges?|instalments?|installments?|cuotas?|mensualidades|tarifas?|gastos|expensas|honorarios|impuestos?|taxes)\b/;
   if (money.test(query) || terms.test(query) || charges.test(query)) return true;
-  if (/\b(?:buy|comprar)\b/.test(query) && !/\b(?:how many|cuantos?|cuantas?)\b/.test(query)) return true;
+  if (/\b(?:buy|purchase|comprar)\b/.test(query)) {
+    const includedCount = /\b(?:how many|cuantos?|cuantas?)\b/.test(query)
+      && /\b(?:included|comes? with|incluye[n]?|incluid[oa]s?|if (?:i|we) buy|al comprar)\b/.test(query);
+    if (!includedCount || /\b(?:extra|additional|more|adicionales?|mas)\b/.test(query)) return true;
+  }
   const areaQuestion = /^\s*(?:(?:(?:total|living|floor|interior|exterior|indoor|outdoor|covered|uncovered|terrace|garden|usable|private|storage|parking)\s+)*(?:space|area|square footage)|of (?:the |its )?terrace is (?:un)?covered)\b/;
   return query.split(/\bhow much\b/).slice(1).some(subject => !areaQuestion.test(subject));
 }

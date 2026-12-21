@@ -82,6 +82,8 @@ describe('aiDomainFallback (Catálogo Offline Bilingüe ES/EN)', () => {
     const ask = (question: string) => getDomainFallbackReply(question, 'mirador-sur', 'en');
     expect(ask('How many parking spaces are included if I buy this home?')).toContain('5 covered parking spaces');
     expect(ask('Can I buy another parking space?')).toContain('Añil Arquitectura');
+    expect(ask('How many additional parking spaces can I buy?')).toContain('Añil Arquitectura');
+    expect(ask('¿Cuántos puestos puedo comprar?')).toContain('Añil Arquitectura');
     expect(ask('¿Ves la terraza?')).toContain('Terrace: 175.3 m²');
     expect(ask('How much terrace area does it have?')).toContain('Terrace: 175.3 m²');
     expect(ask('How much covered terrace area does it have?')).toContain('does not specify the covered portion');
