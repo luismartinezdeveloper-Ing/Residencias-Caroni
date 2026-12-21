@@ -138,7 +138,7 @@ test.describe('Residencias Caroní · Plataforma Institucional E2E', () => {
     await expect(dialog.getByLabel('Invitation code')).toBeVisible();
   });
 
-  test('galería usa <picture> con WebP y respaldo JPEG y sección de elevación responde', async ({ page }) => {
+  test('galería usa <picture> con WebP y respaldo JPEG y sección de elevación responde', async ({ page, isMobile }) => {
     await page.goto('/');
 
     const gallery = page.locator('#galeria');
@@ -150,6 +150,13 @@ test.describe('Residencias Caroní · Plataforma Institucional E2E', () => {
     await expect(fallback).toHaveAttribute('src', /\.jpe?g(\?.*)?$/i);
     await expect(webpSource).toHaveAttribute('srcset', /-640\.webp 640w, .*?-1280\.webp 1280w, .*?\.webp 2400w$/);
     await expect(webpSource).toHaveAttribute('sizes', /100vw/);
+
+    if (!isMobile) {
+      await gallery.getByRole('button', { name: 'Exteriores', exact: true }).click();
+      await gallery.getByRole('button', { name: /Alzado Lateral/ }).click();
+      const lateral = gallery.locator('picture img[alt^="Alzado Lateral"]');
+      await expect.poll(() => lateral.evaluate((img: HTMLImageElement) => img.currentSrc)).toMatch(/-640\.webp/);
+    }
 
     const elevation = page.locator('#elevacion');
     await elevation.scrollIntoViewIfNeeded();

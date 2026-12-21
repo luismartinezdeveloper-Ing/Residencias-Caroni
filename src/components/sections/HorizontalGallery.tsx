@@ -19,6 +19,7 @@ import {
   GALLERY_FLOORS,
   GalleryFloorId,
   GalleryOrientationId,
+  type GallerySlide,
   getAllUniqueGallerySlides,
   getGalleryThumbnail,
   getSlidesForWing,
@@ -34,6 +35,13 @@ import { UNITS_DATA } from '../../data/brandData';
 import { UnitData } from '../../types/brand';
 
 type GallerySelectionId = 'story' | 'todas' | GalleryFloorId;
+
+function gallerySizes(slide: GallerySlide, cover: boolean) {
+  if (cover) return '(min-width: 1600px) 1440px, 100vw';
+  // En modo contain, la altura del visor y la proporción más ancha de cada formato limitan el ancho.
+  const ratio = slide.frameAspect === 'wide' ? 1.86 : slide.floorId === 'exteriores' ? 1 : 1.3;
+  return `min(90vw, 1440px, calc(clamp(360px, 58svh, 820px) * ${ratio}))`;
+}
 
 /** Códigos cortos para el rótulo vertical de cada grupo en la tira de miniaturas. */
 /** Las miniaturas viven en tiras con scroll horizontal: se cargan al acercarse por los lados. */
@@ -58,6 +66,7 @@ export interface HorizontalGalleryProps {
 interface CircularLoupeStageProps {
   reducedMotion: boolean;
   cover?: boolean;
+  sizes: string;
   src: string;
   alt: string;
   zoomAlt: string;
@@ -73,6 +82,7 @@ interface CircularLoupeStageProps {
 const CircularLoupeStage: React.FC<CircularLoupeStageProps> = ({
   reducedMotion,
   cover = false,
+  sizes,
   src,
   alt,
   zoomAlt,
@@ -199,7 +209,7 @@ const CircularLoupeStage: React.FC<CircularLoupeStageProps> = ({
             src={src}
             imgRef={(node) => { if (node) imageRef.current = node; }}
             alt={alt}
-            sizes={fullscreen ? "(min-width: 1680px) 1680px, 100vw" : "(min-width: 1600px) 1440px, 100vw"}
+            sizes={sizes}
             priority={fullscreen}
             rootMargin="0px"
             wrapperClassName="absolute inset-0 w-full h-full"
@@ -558,6 +568,7 @@ export const HorizontalGallery: React.FC<HorizontalGalleryProps> = ({
                 <CircularLoupeStage
                   reducedMotion={reducedMotion}
                   cover={selectedFloor === 'story'}
+                  sizes={gallerySizes(activeSlide, selectedFloor === 'story')}
                   src={activeSlide.image}
                   alt={activeTitle}
                   zoomAlt={intl.formatMessage({ id: 'gallery.zoomAlt' }, { title: activeTitle })}
@@ -821,6 +832,7 @@ export const HorizontalGallery: React.FC<HorizontalGalleryProps> = ({
                   loupeHint={intl.formatMessage({ id: 'gallery.loupeHint' })}
                   loupeActiveHint={intl.formatMessage({ id: 'gallery.loupeActiveHint' })}
                   fullscreen
+                  sizes="min(100vw, 1680px)"
                   reducedMotion={reducedMotion}
                   onSwipeLeft={handleNextSlide}
                   onSwipeRight={handlePrevSlide}
