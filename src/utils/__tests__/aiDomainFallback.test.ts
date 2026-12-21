@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { getDomainFallbackReply } from '../aiDomainFallback';
-import { UNITS_DATA } from '../../data/brandData';
+import { BRAND_INFO, UNITS_DATA } from '../../data/brandData';
 import { AI_PROMPTS } from '../../config/aiConfig';
 import { buildProjectContext } from '../../config/aiContext';
 
@@ -55,6 +55,14 @@ describe('aiDomainFallback (Catálogo Offline Bilingüe ES/EN)', () => {
     'How many parking spots are included if I buy and what are the monthly dues?',
   ])('prioriza el presupuesto sobre la superficie: %s', question => {
     expect(getDomainFallbackReply(question, 'mirador-sur')).toContain('Añil Arquitectura');
+  });
+
+  it('prioriza la visita al exterior cubierto sobre la descripción de la superficie', () => {
+    const en = getDomainFallbackReply('Can I visit the covered outdoor space?', 'mirador-sur', 'en');
+    const es = getDomainFallbackReply('¿Cómo puedo visitar el exterior techado?', 'mirador-sur');
+    expect(en).toContain('private visit');
+    expect(es).toContain('visita privada');
+    for (const reply of [es, en]) expect(reply).toContain(BRAND_INFO.contactEmail);
   });
 
   it('distingue la superficie de una terraza de su precio', () => {

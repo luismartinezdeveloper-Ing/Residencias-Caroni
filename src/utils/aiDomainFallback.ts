@@ -85,6 +85,12 @@ export function getDomainFallbackReply(
       : `${subject}${area}: el catálogo no indica disponibilidad en tiempo real ni precios aprobados. Consulte las condiciones con Añil Arquitectura en ${BRAND_INFO.contactEmail}.`;
   }
 
+  if (/\b(?:visits?|visitar|visitas?|citas?|agendar|appointments?|contacto|reunion)\b/.test(query)) {
+    return locale === 'en'
+      ? `To arrange a private visit, contact Añil Arquitectura at ${BRAND_INFO.contactEmail}.`
+      : `Para coordinar una visita privada, escriba a Añil Arquitectura a ${BRAND_INFO.contactEmail}.`;
+  }
+
   if (/unidades|units|listado|catalog/.test(query)) {
     return UNITS_DATA.map(unit => `${localizedName(unit, locale)} (${unit.totalArea} m²)`).join(', ');
   }
