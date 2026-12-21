@@ -85,12 +85,16 @@ export function getDomainFallbackReply(
       : `${subject}${area}: el catálogo no indica disponibilidad en tiempo real ni precios aprobados. Consulte las condiciones con Añil Arquitectura en ${BRAND_INFO.contactEmail}.`;
   }
 
-  if (/\b(?:visits?|visitar|visitas?|citas?|agendar|appointments?|contacto|reunion)\b/.test(query)) {
-    return locale === 'en'
-      ? `To arrange a private visit, contact Añil Arquitectura at ${BRAND_INFO.contactEmail}.`
-      : `Para coordinar una visita privada, escriba a Añil Arquitectura a ${BRAND_INFO.contactEmail}.`;
-  }
+  const details = getCatalogDetails(query, matchedUnit, locale);
+  if (!/\b(?:visits?|visitar|visitas?|citas?|agendar|appointments?|contacto|reunion|schedule|ver)\b/.test(query)) return details;
 
+  const contact = locale === 'en'
+    ? `To arrange a private visit, contact Añil Arquitectura at ${BRAND_INFO.contactEmail}.`
+    : `Para coordinar una visita privada, escriba a Añil Arquitectura a ${BRAND_INFO.contactEmail}.`;
+  return [details, contact].filter(Boolean).join(' ');
+}
+
+function getCatalogDetails(query: string, matchedUnit: UnitData | undefined, locale: SupportedLocale): string {
   if (/unidades|units|listado|catalog/.test(query)) {
     return UNITS_DATA.map(unit => `${localizedName(unit, locale)} (${unit.totalArea} m²)`).join(', ');
   }
@@ -231,24 +235,7 @@ export function getDomainFallbackReply(
     return `La arquitectura y volumetría es de ${BRAND_INFO.architect}. La ingeniería de software y experiencia interactiva es desarrollada por el ${BRAND_INFO.leadDeveloper}.`;
   }
 
-  // 10. Citas y Visitas
-  if (
-    query.includes('cita') ||
-    query.includes('visita') ||
-    query.includes('contacto') ||
-    query.includes('reunion') ||
-    query.includes('ver') ||
-    query.includes('visit') ||
-    query.includes('appointment') ||
-    query.includes('schedule')
-  ) {
-    if (locale === 'en') {
-      return `Private advisory is conducted under strict confidentiality by appointment only (${BRAND_INFO.contactEmail}). You may request accreditation directly through this portal.`;
-    }
-    return `La atención se brinda bajo estricto protocolo de confidencialidad y bajo la modalidad de visitas con cita (${BRAND_INFO.contactEmail}). Puede solicitar su acreditación privada a través de nuestro portal.`;
-  }
-
-  // 11. Saludos
+  // 10. Saludos
   if (
     query.includes('hola') ||
     query.includes('buenos') ||
@@ -266,7 +253,7 @@ export function getDomainFallbackReply(
     return 'Bienvenido a Residencias Caroní · Altamira. Estoy a su disposición para detallar las ocho residencias, memorias técnicas, planos arquitectónicos y condiciones de preventa. Visitas con cita.';
   }
 
-  // 12. Respuesta sobria contextual
+  // 11. Respuesta sobria contextual
   if (matchedUnit) {
     return formatUnitSummary(matchedUnit, locale);
   }

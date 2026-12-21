@@ -57,7 +57,16 @@ describe('aiDomainFallback (Catálogo Offline Bilingüe ES/EN)', () => {
     expect(getDomainFallbackReply(question, 'mirador-sur')).toContain('Añil Arquitectura');
   });
 
-  it('prioriza la visita al exterior cubierto sobre la descripción de la superficie', () => {
+  it('conserva la dirección al coordinar una visita', () => {
+    const es = getDomainFallbackReply('¿Cuál es la dirección para mi visita?');
+    const en = getDomainFallbackReply('What is the address for my appointment?', 'mirador-sur', 'en');
+    for (const reply of [es, en]) {
+      expect(reply).toContain(BRAND_INFO.location);
+      expect(reply).toContain(BRAND_INFO.contactEmail);
+    }
+  });
+
+  it('incluye el contacto para la visita al exterior cubierto', () => {
     const en = getDomainFallbackReply('Can I visit the covered outdoor space?', 'mirador-sur', 'en');
     const es = getDomainFallbackReply('¿Cómo puedo visitar el exterior techado?', 'mirador-sur');
     expect(en).toContain('private visit');
