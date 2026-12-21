@@ -83,32 +83,85 @@
     letter-spacing: -0.04em;
   }
 
+  .catalog-facade {
+    left: 50%;
+    translate: -50% 0;
+    height: 100%;
+    aspect-ratio: 1;
+    mask-image: linear-gradient(to right, transparent, black 19% 81%, transparent);
+  }
+
+  .catalog-facade::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(#1b1813, #1b1813a8 26%, transparent 44% 75%, #1b1813 97%);
+  }
+
+  /* Align the four pairs of controls with the terrace slabs in the square render. */
   .catalog-elevation {
-    position: relative;
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: minmax(6rem, auto) auto auto minmax(6rem, auto);
-    border-block: 2px solid #69573e;
+    min-height: clamp(650px, 90svh, 1080px);
+    grid-template-rows: 23fr 8fr 57fr 12fr;
+  }
+  .catalog-markers {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: 16fr 12fr 12fr 17fr;
+  }
+  .catalog-marker {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    height: 100%;
+    cursor: pointer;
+    scroll-margin-block: 6rem;
+    padding-block: 4px;
+  }
+  .catalog-markers li:nth-child(even) .catalog-marker {
+    flex-direction: row-reverse;
+  }
+  .catalog-marker::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: #ffffffbd;
+  }
+  .catalog-marker::before {
+    content: "";
+    order: 1;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: white;
+    box-shadow: 0 0 0 4px #1b181370;
+    margin-inline-end: min(6vw, 14svh);
+  }
+  .catalog-markers li:nth-child(even) .catalog-marker::before {
+    margin-inline: min(6vw, 14svh) 0;
+  }
+  .catalog-label {
+    display: flex;
+    gap: 0.375rem;
+    align-items: center;
+    justify-content: center;
+    width: min(33vw, 14rem);
+    min-height: 3.625rem;
+    line-height: 1.1;
+    padding: 0.5rem 0.375rem;
+    border: 1px solid #ffffff80;
+    border-radius: 3rem;
+    background: #14120ecc;
+    backdrop-filter: blur(16px);
+  }
+  .catalog-marker:is(:hover, :focus-visible, [aria-pressed=true]) .catalog-label {
     background: #faf9f6;
+    color: #1b1813;
   }
-  .catalog-elevation li {
-    position: relative;
-    border-inline: 1px solid #89775b;
-    border-bottom: 3px double #89775b;
-  }
-  .catalog-elevation li:nth-child(odd) {
-    border-radius: 0.8rem 0 0 0.8rem;
-    border-right: 0;
-  }
-  .catalog-elevation li:nth-child(even) {
-    border-radius: 0 0.8rem 0.8rem 0;
-  }
-  .catalog-elevation button {
-    border-radius: inherit;
-    background-image: repeating-linear-gradient(90deg, transparent 0 2rem, #8c745214 2rem calc(2rem + 1px));
-  }
-  .catalog-elevation button:focus-visible {
-    z-index: 1;
+  .catalog-marker:focus-visible .catalog-label {
+    outline: 2px solid white;
+    outline-offset: 2px;
+    box-shadow: 0 0 0 6px #1b1813;
   }
 
   .btn-apple {

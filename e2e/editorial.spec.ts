@@ -222,6 +222,44 @@ test('axe en la portada, galería, planos, contacto y acceso privado', async ({ 
   expect(heavy).toEqual([]);
 });
 
+test('la fachada se detiene al elegir y permite volver a cada una de las ocho residencias', async ({ page }) => {
+  await page.goto('/');
+  const catalog = page.locator('#residencias');
+  const facade = catalog.locator('.catalog-facade');
+  const scale = () => facade.evaluate(el => new DOMMatrix(getComputedStyle(el).transform).a);
+  const approach = () => catalog.evaluate(el => scrollBy(0, el.getBoundingClientRect().top - innerHeight * 0.72));
+  await approach();
+  await expect.poll(scale).toBeGreaterThan(1.1);
+  await catalog.evaluate(el => el.scrollIntoView());
+  await expect.poll(scale).toBe(1);
+  await expect.poll(() => facade.locator('img').evaluate(img => img.naturalWidth > 0 && img.currentSrc.endsWith('.webp'))).toBe(true);
+  await page.addScriptTag({ path: 'node_modules/axe-core/axe.min.js' });
+  await audit(page, '#residencias');
+
+  const sheet = catalog.getByRole('article');
+  for (const level of ['Mirador', 'Residencia 03', 'Residencia 02', 'Jardín']) {
+    for (const side of ['Norte', 'Sur']) {
+      const name = level + ' ' + side;
+      const home = catalog.getByRole('button', { name: new RegExp(name) });
+      const { width, height } = (await home.boundingBox())!;
+      await home.click({ position: { x: width * (side === 'Norte' ? 0.85 : 0.15), y: height / 2 } });
+      await expect(sheet).toBeFocused();
+      await expect(sheet).toHaveAccessibleName(name);
+      await expect(sheet).toContainText(side === 'Norte' ? 'Norte / El Ávila' : 'Sur / Valle');
+      await sheet.getByRole('button', { name: 'Volver al selector' }).click();
+      await expect(home).toBeFocused();
+      await expect(home).toHaveAttribute('aria-pressed', 'true');
+      await expect(home).toBeInViewport({ ratio: 1 });
+      await expect(catalog.getByRole('button', { name: 'Lista', exact: true })).toBeInViewport({ ratio: 1 });
+      await expect.poll(scale).toBe(1);
+    }
+  }
+  await approach();
+  await expect.poll(scale).toBeGreaterThan(1.1);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect.poll(scale).toBe(1);
+});
+
 test('fichas públicas: alzado, lista, planos, medidas y solicitud de una residencia', async ({ page, isMobile }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.route('**/api/leads', route => route.fulfill({ json: { success: true } }));
@@ -232,15 +270,17 @@ test('fichas públicas: alzado, lista, planos, medidas y solicitud de una reside
   const sheet = catalog.getByRole('article');
   const units = catalog.getByRole('listitem').getByRole('button');
   await expect(units).toHaveCount(8);
-  await expect(catalog.getByRole('button', { name: isMobile ? 'Lista' : 'Alzado 2D' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(catalog.getByRole('button', { name: 'Alzado 2D' })).toHaveAttribute('aria-pressed', 'true');
   await expect(sheet).toContainText('558,81 m²');
   await expect(sheet).toContainText('471,64 m²');
   await expect(catalog).not.toContainText(/comprometida|en reserva|disponible|USD|\$/i);
 
+  await catalog.getByRole('button', { name: 'Lista' }).click();
+  await expect(units.first()).toContainText('Norte / El Ávila');
   await catalog.getByRole('button', { name: 'Alzado 2D' }).click();
   await units.filter({ hasText: 'Mirador Sur' }).press('Enter');
   await expect(sheet).toHaveAccessibleName('Mirador Sur');
-  if (isMobile) await expect(sheet).toBeFocused();
+  await expect(sheet).toBeFocused();
   await expect(sheet.locator('source')).toHaveAttribute('srcset', /-640\.webp 640w, .*?-1280\.webp 1280w/);
   await sheet.getByRole('button', { name: 'Siguiente imagen' }).click();
   await expect(sheet.getByRole('img')).toHaveAccessibleName(/Salón/);
@@ -354,10 +394,16 @@ test('los capítulos en inglés quedan visibles bajo el menú fijo', async ({ pa
   }
   await page.locator('footer').getByRole('button', { name: 'Residences' }).click();
   await expect(page.locator('#residencias')).toBeFocused();
+  await expect(page.locator('#catalog-title')).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('button', { name: '2D elevation' })).toHaveAttribute('aria-pressed', 'true');
   await header.getByRole('button', { name: 'Residencias Caroní' }).click();
   await expect(page.locator('#obra')).toBeFocused();
   if (isMobile) {
     await page.setViewportSize({ width: 844, height: 390 });
+    await page.getByRole('button', { name: /South Penthouse/ }).click();
+    await expect(page.locator('#residence-name')).toHaveText('South Penthouse');
+    await page.getByRole('button', { name: 'Back to selector' }).click();
+    await expect(page.getByRole('button', { name: /South Penthouse/ })).toBeFocused();
     await header.locator('[aria-controls="main-nav"]').click();
     await header.getByRole('button', { name: 'CONTACT', exact: true }).click();
     await expect(page.locator('#contacto h2')).toBeInViewport({ ratio: 1 });

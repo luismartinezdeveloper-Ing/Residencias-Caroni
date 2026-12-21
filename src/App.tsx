@@ -82,7 +82,7 @@ function MainAppContent() {
     if (elem) {
       elem.focus({ preventScroll: true });
       const headerHeight = document.querySelector('header')?.getBoundingClientRect().height || 64;
-      const yOffset = section === 'obra' || section === 'proyecto' ? 0 : -headerHeight;
+      const yOffset = ['obra', 'proyecto', 'residencias'].includes(section) ? 0 : -headerHeight;
       const y = elem.getBoundingClientRect().top + window.pageYOffset + yOffset;
       window.scrollTo({ top: Math.max(0, y), behavior: storyMotion.reduced ? 'instant' : 'smooth' });
     }
@@ -271,6 +271,7 @@ function MainAppContent() {
         <ProjectStory controls={storyMotion} />
         <GardenPassage {...storyMotion} />
         <ResidenceCatalog
+          reduced={storyMotion.reduced}
           unit={selectedUnit}
           onSelect={setSelectedUnit}
           onRequestVisit={handleRequestVisit}

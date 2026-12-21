@@ -82,8 +82,8 @@ function ResidenceMedia({ unit }: { unit: UnitData }) {
           <OptimizedPicture
             src={slide.image}
             alt={formatMessage({ id: 'gallery.slide.' + slide.id + '.title' })}
-            sizes="(min-width: 1600px) 806px, (min-width: 1024px) 51vw, 90vw"
-            wrapperClassName="relative aspect-[3/2] sm:aspect-[2/1] lg:max-h-[max(280px,33svh)] w-full"
+            sizes="(min-width: 1100px) 990px, 90vw"
+            wrapperClassName="relative aspect-[3/2] sm:aspect-[2/1] lg:max-h-[max(320px,44svh)] w-full"
             className="size-full object-cover"
           />
           <figcaption aria-live="polite" className="absolute bottom-0 left-0 bg-[#1B1813]/85 text-white text-xs px-3 py-2">
