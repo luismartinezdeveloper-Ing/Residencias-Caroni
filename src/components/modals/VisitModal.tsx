@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useIntl } from 'react-intl';
 import { BRAND_INFO } from '../../data/brandData';
+import { trackResidenceStep } from '../../services/analyticsService';
 import type { UnitData } from '../../types/brand';
 import { validateEmailAddress, validateFullName, validatePhoneNumber } from '../../utils/leadValidation';
 import { PrivateDialog, PrivateField } from './PrivateDialog';
@@ -48,7 +49,9 @@ export default function VisitModal({ unit, onClose }: VisitModalProps) {
     } catch {
       setError('visit.failed');
       setStatus('idle');
+      return;
     }
+    if (unit) trackResidenceStep('residence_visit_requested', locale, unit.id);
   }
 
   return (
@@ -57,7 +60,7 @@ export default function VisitModal({ unit, onClose }: VisitModalProps) {
         <p role="status">{formatMessage({ id: 'visit.success' })}</p>
       ) : (
         <form noValidate onSubmit={handleSubmit} className="space-y-4">
-          {unit && <p className="font-medium">{unit.name}</p>}
+          {unit && <p className="font-medium">{formatMessage({ id: 'catalog.name.' + unit.code })}</p>}
           <p>{formatMessage({ id: 'visit.intro' })}</p>
           <PrivateField name="name" autoComplete="name" required maxLength={120} label={formatMessage({ id: 'dialog.name' })} />
           <PrivateField name="email" type="email" autoComplete="email" required maxLength={254} label={formatMessage({ id: 'visit.email' })} />

@@ -66,17 +66,19 @@ export const StudioUnitInspectorCard: React.FC<StudioUnitInspectorCardProps> = (
         type="button"
         onClick={() => setIsExpanded((prev) => !prev)}
         aria-expanded={isExpanded}
-        aria-label={intl.formatMessage({
+        title={intl.formatMessage({
           id: isExpanded ? 'studio3d.unitCard.collapse' : 'studio3d.unitCard.expand',
         })}
         className="w-full min-h-[42px] px-3.5 py-2.5 flex items-center justify-between gap-2 text-left cursor-pointer hover:bg-white/45 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8C7452]"
       >
         <div className="min-w-0">
           <div className="font-mono text-[10px] tracking-[0.14em] uppercase text-[#75603F] font-semibold">
-            {selectedUnit.level} · {selectedUnit.orientation}
+            {intl.formatMessage({ id: 'catalog.level.' + selectedUnit.level })} · {intl.formatMessage({
+              id: selectedUnit.orientation === 'Norte' ? 'studio3d.unitCard.northShort' : 'studio3d.unitCard.southShort',
+            })}
           </div>
           <div className="font-display text-[16px] leading-snug text-[#1B1813] font-semibold truncate">
-            {selectedUnit.name}
+            {intl.formatMessage({ id: 'catalog.name.' + selectedUnit.code })}
           </div>
           {!isExpanded && (
             <div className="font-mono text-[11px] tabular-nums text-[#5A554A] mt-0.5">
@@ -161,7 +163,8 @@ export const StudioUnitInspectorCard: React.FC<StudioUnitInspectorCardProps> = (
                 const northUnit = unitsById.get(northId);
                 const southUnit = unitsById.get(southId);
                 return (
-                  <div key={rowKey} className="grid grid-cols-[1fr_auto_auto] items-center gap-1.5">
+                  <div key={rowKey} role="group" aria-label={intl.formatMessage({ id: `studio3d.unitCard.row.${rowKey}` })}
+                    className="grid grid-cols-[1fr_auto_auto] items-center gap-1.5">
                     <span className="text-[11.5px] text-[#1B1813] font-medium truncate">
                       {intl.formatMessage({ id: `studio3d.unitCard.row.${rowKey}` })}
                     </span>

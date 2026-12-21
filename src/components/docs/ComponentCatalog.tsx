@@ -4,7 +4,9 @@ import { BRAND_COLORS, BRAND_INFO, UNITS_DATA } from '../../data/brandData';
 import { CaroniIsotype } from '../ui/CaroniIsotype';
 import { OptimizedPicture } from '../ui/OptimizedPicture';
 import { useLocale } from '../../i18n/I18nProvider';
-import { getFunnelSummary } from '../../services/analyticsService';
+import { getFunnelSummary, MAX_LOCAL_RECORDS } from '../../services/analyticsService';
+import { RESIDENCE_STEPS } from '../../types/analytics';
+import { useIntl } from 'react-intl';
 
 /**
  * Catálogo Interactivo de Componentes & Tokens UI (?docs=ui)
@@ -12,6 +14,7 @@ import { getFunnelSummary } from '../../services/analyticsService';
  */
 export const ComponentCatalog: React.FC = () => {
   const { locale, setLocale } = useLocale();
+  const { formatMessage } = useIntl();
   const [copiedHex, setCopiedHex] = useState<string | null>(null);
   const [showRecoveryPreview, setShowRecoveryPreview] = useState<boolean>(true);
   const funnelMetrics = getFunnelSummary();
@@ -225,12 +228,24 @@ export const ComponentCatalog: React.FC = () => {
             </div>
 
             <div className="flex items-center justify-between text-xs text-[#6B665B] pt-1">
-              <span>Inventario verificado: {UNITS_DATA.length} residencias</span>
-              <span className="inline-flex items-center gap-1 font-mono text-[11px] text-[#8C7452]">
-                <Activity className="w-3.5 h-3.5" />
-                Eventos locales: {Object.values(funnelMetrics).reduce((a, b) => a + b, 0)}
+              <span>{formatMessage({ id: 'catalog.title' })} · {UNITS_DATA.length}</span>
+              <span className="inline-flex items-center gap-1 font-mono text-[11px] text-[#705536]">
+                <Activity aria-hidden="true" className="w-3.5 h-3.5" />
+                {formatMessage({ id: 'funnel.events' })}: {Object.values(funnelMetrics).reduce((a, b) => a + b, 0)}
               </span>
             </div>
+            <section aria-labelledby="funnel-title" className="border-t border-[#C9C4B5] pt-4">
+              <h3 id="funnel-title" className="font-serif text-2xl">{formatMessage({ id: 'funnel.title' })}</h3>
+              <p className="mt-1 text-sm text-[#524A3F]">{formatMessage({ id: 'funnel.note' }, { limit: MAX_LOCAL_RECORDS })}</p>
+              <dl className="mt-3 divide-y divide-[#C9C4B5]/50">
+                {RESIDENCE_STEPS.map(step => (
+                  <div key={step} className="flex justify-between gap-4 py-2 text-sm">
+                    <dt>{formatMessage({ id: 'funnel.' + step })}</dt>
+                    <dd className="tabular-nums font-medium">{funnelMetrics[step] ?? 0}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
           </div>
         </section>
       </main>

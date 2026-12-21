@@ -48,3 +48,18 @@ No incrementa el peso del bundle inicial de la landing principal (`src/App.tsx` 
 - **WCAG 2.2 AA:** Validado automáticamente mediante `axe-core` en `src/__tests__/app.a11y.test.tsx`.
 - **Analítica sin PII:** `src/services/analyticsService.ts` elimina campos sensibles (`email`, `phone`, `token`, etc.), respeta `Do Not Track` y despacha a GA4, Plausible o `/api/analytics`.
 - **Tests E2E:** Suite Playwright en `e2e/residencias-caroni.spec.ts` (`npm run test:e2e`).
+
+### Del catálogo a la solicitud de visita
+
+| Evento | Primera acción que lo activa por carga de página |
+| --- | --- |
+| `catalog_view` | El 10 % del catálogo queda visible 750 ms con la pestaña activa, o se interactúa con el catálogo. |
+| `residence_engaged` | Se selecciona una residencia o se usa un control de la ficha. La ficha predeterminada por sí sola no cuenta. |
+| `residence_visit_open` | Se abre el formulario desde la ficha. Portada y Contacto quedan fuera. |
+| `residence_visit_requested` | La API acepta la solicitud de la ficha. No significa que la visita esté agendada. |
+
+Cada paso incluye los anteriores, incluso si se interactúa antes de los 750 ms. Cambiar de idioma, comparar residencias o reintentar un envío no duplica un paso. La primera unidad de cada paso puede ser distinta. Solo se añaden idioma e identificador público de unidad cuando corresponde, nunca campos del formulario.
+
+Para verificar la instrumentación, `/?docs=ui` muestra los últimos 40 eventos del navegador, no el tráfico global. En Express, `/api/analytics/summary` cuenta eventos desde el arranque del proceso. En Vercel, filtrar los registros de producción por `residence_funnel` y contar cada nombre de evento en el mismo intervalo. La retención depende del proveedor.
+
+Para estimar la continuidad, dividir el conteo de cada paso entre el anterior si este es mayor que cero. No son visitantes únicos ni registros comerciales: los bloqueadores, Do Not Track, los límites del intervalo y la pérdida de eventos pueden alterar los conteos. No mezclar pruebas ni previsualizaciones con producción.

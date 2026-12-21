@@ -106,6 +106,15 @@ describe('Studio 3D P0/P1/P2 UX & i18n', () => {
 
     rerender(
       <IntlProvider locale="en" messages={MESSAGES.en}>
+        <Studio3DHeader viewMode="assembled" hasMaps={false} unitName="South Penthouse" {...baseProps} />
+      </IntlProvider>
+    );
+    expect(queryByText('South Penthouse')).toBeTruthy();
+    expect(queryByText('Overview')).toBeTruthy();
+    expect(queryByText('3D Surroundings')).toBeNull();
+
+    rerender(
+      <IntlProvider locale="en" messages={MESSAGES.en}>
         <Studio3DHeader viewMode="maps3d" onlyMaps3D {...baseProps} />
       </IntlProvider>
     );
@@ -277,4 +286,3 @@ describe('Studio 3D P0/P1/P2 UX & i18n', () => {
     expect(getByText(/Construction complete/i)).toBeTruthy();
   });
 });
-

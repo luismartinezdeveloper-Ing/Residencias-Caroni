@@ -1,10 +1,10 @@
 import { BRAND_INFO, UNITS_DATA } from '../data/brandData';
 import type { UnitData } from '../types/brand';
-import type { SupportedLocale } from '../i18n/messages';
+import { MESSAGES, type SupportedLocale } from '../i18n/messages';
 
 /**
  * Asistente de Dominio Local (Offline PWA & Fallback Bilingüe) - Residencias Caroní
- * Consulta en tiempo real los datos verificados del catálogo (UNITS_DATA y BRAND_INFO)
+ * Consulta los datos descriptivos del catálogo (UNITS_DATA y BRAND_INFO)
  * sin requerir conectividad con la nube.
  * Ingeniería de Software: Ing. Luis Martinez
  */
@@ -23,6 +23,7 @@ function findMatchingUnit(normalizedQuery: string, contextUnit?: string): UnitDa
     const nId = normalizeText(u.id);
     return (
       normalizedQuery.includes(nName) ||
+      normalizedQuery.includes(normalizeText(localizedName(u, 'en'))) ||
       normalizedQuery.includes(nId) ||
       new RegExp(`\\b${nCode}\\b`, 'i').test(normalizedQuery)
     );
@@ -38,28 +39,37 @@ function findMatchingUnit(normalizedQuery: string, contextUnit?: string): UnitDa
   return undefined;
 }
 
+function localizedName(unit: UnitData, locale: SupportedLocale) {
+  return MESSAGES[locale]['catalog.name.' + unit.code] ?? unit.name;
+}
+
 function formatUnitSummary(unit: UnitData, locale: SupportedLocale): string {
-  const statusMapEs: Record<UnitData['status'], string> = {
-    disponible: 'Disponible',
-    en_reserva: 'En reserva / Prioridad',
-    comprometida: 'Comprometida',
-  };
-  const statusMapEn: Record<UnitData['status'], string> = {
-    disponible: 'Available',
-    en_reserva: 'Reserved / Priority',
-    comprometida: 'Committed',
-  };
-
-  const estMinUsd = Math.round(unit.totalArea * 2400).toLocaleString('en-US');
-  const estMaxUsd = Math.round(unit.totalArea * 3000).toLocaleString('en-US');
-
+  const name = localizedName(unit, locale);
+  const level = MESSAGES[locale]['catalog.level.' + unit.level];
+  const view = MESSAGES[locale]['catalog.view.' + unit.orientation];
+  const heading = `${name} (${level} · ${view})`;
   if (locale === 'en') {
-    const gardenLine = unit.gardenArea ? ` · Private Garden: ${unit.gardenArea} m²` : '';
-    return `${unit.name} (${unit.level} · ${unit.orientation === 'Norte' ? 'North / El Ávila' : 'South / Valley'}) — Status: ${statusMapEn[unit.status]}. Total Area: ${unit.totalArea} m² (Interior: ${unit.interiorArea} m² · Terrace: ${unit.terraceArea} m²${gardenLine}), ${unit.rooms} en-suite bedrooms, ${unit.parkingSpots} covered parking spaces, and ${unit.storageUnits} storage unit(s). Reference pre-sale range: $${estMinUsd} – $${estMaxUsd} USD ($2,400–$3,000/m²).`;
+    const garden = unit.gardenArea ? ` · Private Garden: ${unit.gardenArea} m²` : '';
+    return `${heading} — Total Area: ${unit.totalArea} m² (Interior: ${unit.interiorArea} m² · Terrace: ${unit.terraceArea} m²${garden}), ${unit.rooms} en-suite bedrooms, ${unit.parkingSpots} covered parking spaces and ${unit.storageUnits} storage unit(s).`;
   }
 
-  const gardenLine = unit.gardenArea ? ` · Jardín Privado: ${unit.gardenArea} m²` : '';
-  return `${unit.name} (${unit.level} · Orientación ${unit.orientation}) — Estado: ${statusMapEs[unit.status]}. Superficie total: ${unit.totalArea} m² (Interior: ${unit.interiorArea} m² · Terraza: ${unit.terraceArea} m²${gardenLine}), ${unit.rooms} habitaciones en suite, ${unit.parkingSpots} puestos de estacionamiento y ${unit.storageUnits} maletero(s). Rango referencial de preventa: $${estMinUsd} – $${estMaxUsd} USD ($2.400–$3.000/m²).`;
+  const garden = unit.gardenArea ? ` · Jardín privado: ${unit.gardenArea} m²` : '';
+  return `${heading} — Superficie total: ${unit.totalArea} m² (Interior: ${unit.interiorArea} m² · Terraza: ${unit.terraceArea} m²${garden}), ${unit.rooms} habitaciones en suite, ${unit.parkingSpots} puestos de estacionamiento y ${unit.storageUnits} maletero(s).`;
+}
+
+export function isCommercialQuestion(message: string) {
+  const query = normalizeText(message);
+  const money = /\p{Sc}|\b(?:usd|eur|dollars?|dolar(?:es)?|euros?|budget|presupuesto|afford|millions?|millon(?:es)?)\b|\d\s*ves\b|\bves\s*\d/u;
+  const terms = /disponib|availab|inventar|inventory|precio|cuesta|valor|costo|pago|financ|reserva|\bloi\b|price|pricing|cost|escrow|invest|payment|deposit|\bper (?:m²|square)/;
+  const charges = /\b(?:fees?|dues|charges?|instalments?|installments?|cuotas?|mensualidades|tarifas?|gastos|expensas|honorarios|impuestos?|taxes)\b/;
+  if (money.test(query) || terms.test(query) || charges.test(query)) return true;
+  if (/\b(?:buy|purchase|comprar)\b/.test(query)) {
+    const includedCount = /\b(?:how many|cuantos?|cuantas?)\b/.test(query)
+      && /\b(?:included|comes? with|incluye[n]?|incluid[oa]s?|if (?:i|we) buy|al comprar)\b/.test(query);
+    if (!includedCount || /\b(?:extra|additional|more|adicionales?|mas)\b/.test(query)) return true;
+  }
+  const areaQuestion = /^\s*(?:(?:(?:total|living|floor|interior|exterior|indoor|outdoor|covered|uncovered|terrace|garden|usable|private|storage|parking)\s+)*(?:space|area|square footage)|of (?:the |its )?terrace is (?:un)?covered)\b/;
+  return query.split(/\bhow much\b/).slice(1).some(subject => !areaQuestion.test(subject));
 }
 
 export function getDomainFallbackReply(
@@ -70,56 +80,45 @@ export function getDomainFallbackReply(
   const query = normalizeText(userMessage);
   const matchedUnit = findMatchingUnit(query, contextUnit);
 
-  // 0. Disponibilidad / inventario completo desde el catálogo offline
-  if (
-    query.includes('disponib') ||
-    query.includes('availab') ||
-    query.includes('unidades') ||
-    query.includes('units') ||
-    query.includes('listado') ||
-    query.includes('catalog')
-  ) {
-    const available = UNITS_DATA.filter((u) => u.status === 'disponible');
-    const names = available.map((u) => `${u.name} (${u.totalArea} m²)`).join(', ');
-    if (locale === 'en') {
-      return `Of the 8 authored residences at ${BRAND_INFO.name}, ${available.length} units are currently open in the offline catalog: ${names}. Estimated delivery: Q3 ${BRAND_INFO.delivery}.`;
-    }
-    return `De las 8 residencias de autor en ${BRAND_INFO.name}, actualmente figuran ${available.length} unidades disponibles en catálogo: ${names}. Entrega estimada: ${BRAND_INFO.deliveryLong}.`;
+  if (isCommercialQuestion(query)) {
+    const subject = matchedUnit ? localizedName(matchedUnit, locale) : BRAND_INFO.name;
+    const areas = UNITS_DATA.map(home => home.totalArea);
+    const area = matchedUnit ? ` (${matchedUnit.totalArea} m²)` : ` (${Math.min(...areas)}–${Math.max(...areas)} m²)`;
+    return locale === 'en'
+      ? `${subject}${area}: the catalog does not show live availability or approved prices. Please contact Añil Arquitectura at ${BRAND_INFO.contactEmail} to confirm terms.`
+      : `${subject}${area}: el catálogo no indica disponibilidad en tiempo real ni precios aprobados. Consulte las condiciones con Añil Arquitectura en ${BRAND_INFO.contactEmail}.`;
   }
 
-  // 1. Consulta específica sobre una residencia detectada
-  if (
-    matchedUnit &&
-    (query.includes(normalizeText(matchedUnit.name)) ||
-      query.includes('unidad') ||
-      query.includes('unit') ||
-      query.includes('ficha') ||
-      query.includes('spec'))
-  ) {
-    return formatUnitSummary(matchedUnit, locale);
+  const details = getCatalogDetails(query, matchedUnit, locale);
+  const wantsVisit = /\b(?:visit|agend|programar|coordin|concertar|reservar|appointment|schedul)|\b(?:citas?|contacto|reunion|ver(?:l[oa]s?)?)\b/.test(query);
+  if (!wantsVisit) return details;
+
+  const contact = locale === 'en'
+    ? `To arrange a private visit, contact Añil Arquitectura at ${BRAND_INFO.contactEmail}.`
+    : `Para coordinar una visita privada, escriba a Añil Arquitectura a ${BRAND_INFO.contactEmail}.`;
+  return [details, contact].filter(Boolean).join(' ');
+}
+
+function getCatalogDetails(query: string, matchedUnit: UnitData | undefined, locale: SupportedLocale): string {
+  if (/unidades|units|listado|catalog/.test(query)) {
+    return UNITS_DATA.map(unit => `${localizedName(unit, locale)} (${unit.totalArea} m²)`).join(', ');
   }
 
-  // 2. Precios, Reservas y Condiciones de Inversión
-  if (
-    query.includes('precio') ||
-    query.includes('cuesta') ||
-    query.includes('valor') ||
-    query.includes('costo') ||
-    query.includes('pago') ||
-    query.includes('financ') ||
-    query.includes('reserva') ||
-    query.includes('loi') ||
-    query.includes('price') ||
-    query.includes('cost') ||
-    query.includes('escrow') ||
-    query.includes('invest')
-  ) {
-    if (locale === 'en') {
-      const unitNote = matchedUnit ? ` For ${matchedUnit.name} (${matchedUnit.totalArea} m²), the reference range is $${Math.round(matchedUnit.totalArea * 2400).toLocaleString('en-US')}–$${Math.round(matchedUnit.totalArea * 3000).toLocaleString('en-US')} USD.` : '';
-      return `Pre-sale reference values range from $2,400 to $3,000 USD / m² depending on typology and floor level.${unitNote} Formal acquisition proceeds via a fiduciary Letter of Intent (LOI) and Escrow custody account with private scheduled briefings.`;
+  const asksAboutCover = /\b(?:(?:un)?covered|(?:des)?cubiert[oa]s?|techad[oa]s?)\b/.test(query)
+    && /terrac|terraza|outdoor|exterior/.test(query);
+  if (matchedUnit && (
+    asksAboutCover ||
+    query.includes(normalizeText(matchedUnit.name)) ||
+    query.includes(normalizeText(localizedName(matchedUnit, 'en'))) ||
+    /unidad|unit|ficha|spec|habitaci|dormitorio|cuarto|bedroom|room|suite|puesto|parking|terraza|terrace|metro|m2|m²|tamano|superficie|area|size|square/.test(query)
+  )) {
+    const summary = formatUnitSummary(matchedUnit, locale);
+    if (asksAboutCover) {
+      return summary + (locale === 'en'
+        ? ' The terrace figure is the total; the catalog does not specify the covered portion.'
+        : ' La terraza se indica en total; el catálogo no especifica la parte cubierta.');
     }
-    const unitNote = matchedUnit ? ` Para ${matchedUnit.name} (${matchedUnit.totalArea} m²), el rango referencial estimado es de $${Math.round(matchedUnit.totalArea * 2400).toLocaleString('en-US')} a $${Math.round(matchedUnit.totalArea * 3000).toLocaleString('en-US')} USD.` : '';
-    return `Los valores de preventa se sitúan en un rango referencial de $2.400 a $3.000 USD / m² según tipología y nivel.${unitNote} El proceso formal se articula mediante Letter of Intent (LOI) fiduciaria y cuenta custodia (Escrow). Las visitas y consultas de inversión se coordinan con cita previa.`;
+    return summary;
   }
 
   // 3. Metrajes, Superficies y Áreas
@@ -241,24 +240,7 @@ export function getDomainFallbackReply(
     return `La arquitectura y volumetría es de ${BRAND_INFO.architect}. La ingeniería de software y experiencia interactiva es desarrollada por el ${BRAND_INFO.leadDeveloper}.`;
   }
 
-  // 10. Citas y Visitas
-  if (
-    query.includes('cita') ||
-    query.includes('visita') ||
-    query.includes('contacto') ||
-    query.includes('reunion') ||
-    query.includes('ver') ||
-    query.includes('visit') ||
-    query.includes('appointment') ||
-    query.includes('schedule')
-  ) {
-    if (locale === 'en') {
-      return `Private advisory is conducted under strict confidentiality by appointment only (${BRAND_INFO.contactEmail}). You may request accreditation directly through this portal.`;
-    }
-    return `La atención se brinda bajo estricto protocolo de confidencialidad y bajo la modalidad de visitas con cita (${BRAND_INFO.contactEmail}). Puede solicitar su acreditación privada a través de nuestro portal.`;
-  }
-
-  // 11. Saludos
+  // 10. Saludos
   if (
     query.includes('hola') ||
     query.includes('buenos') ||
@@ -271,18 +253,18 @@ export function getDomainFallbackReply(
     query.includes('good morning')
   ) {
     if (locale === 'en') {
-      return 'Welcome to Residencias Caroní · Altamira. I can share verified technical specs, unit areas, pre-sale reference pricing, and private viewing details even offline. How may I assist you?';
+      return 'Welcome to Residencias Caroní · Altamira. I can share technical specs, floor areas and private viewing details even offline. How may I assist you?';
     }
     return 'Bienvenido a Residencias Caroní · Altamira. Estoy a su disposición para detallar las ocho residencias, memorias técnicas, planos arquitectónicos y condiciones de preventa. Visitas con cita.';
   }
 
-  // 12. Respuesta sobria contextual
+  // 11. Respuesta sobria contextual
   if (matchedUnit) {
     return formatUnitSummary(matchedUnit, locale);
   }
 
   if (locale === 'en') {
-    return 'Residencias Caroní: eight authored residences conceived as a single sculptural volume at the foot of El Ávila in Altamira, Caracas. Ask about available units, floor areas, pre-sale pricing, or private appointments.';
+    return 'Residencias Caroní: eight residences at the foot of El Ávila in Altamira, Caracas. Ask about floor areas, finishes or private appointments.';
   }
-  return 'Residencias Caroní: ocho residencias de autor concebidas como un solo volumen escultórico al pie del Ávila en Altamira, Caracas. Puede consultar disponibilidad, metrajes, precios referenciales o especificaciones técnicas.';
+  return 'Residencias Caroní: ocho residencias de autor al pie del Ávila en Altamira, Caracas. Puede consultar metrajes, acabados o visitas privadas.';
 }

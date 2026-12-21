@@ -1,8 +1,11 @@
 import React, { useState, useEffect, useRef, Suspense, lazy } from 'react';
-import { motion, useReducedMotion } from 'motion/react';
 import { useIntl } from 'react-intl';
-import { ExperienceHeader, NavSection } from './components/layout/ExperienceHeader';
+import { ExperienceHeader, NAV_SECTIONS, NavSection } from './components/layout/ExperienceHeader';
+import { ResidenceCatalog } from './components/sections/ResidenceCatalog';
 import { ResidenceHero } from './components/sections/ResidenceHero';
+import { ProjectStory } from './components/sections/ProjectStory';
+import { GardenPassage } from './components/sections/GardenPassage';
+import { useStoryMotion } from './components/sections/StoryMotion';
 import VisitModal from './components/modals/VisitModal';
 import { HorizontalGallery } from './components/sections/HorizontalGallery';
 import { InteractiveElevationViewer } from './components/sections/InteractiveElevationViewer';
@@ -41,17 +44,16 @@ function MainAppContent() {
   const { openAuthModal, isAccredited, isAuthModalOpen } = useConfidentiality();
   const { isInRecoveryMode, reason, latencyMs, dismissBanner, recheckNow } = useServiceRecoveryMonitor();
   const [activeSection, setActiveSection] = useState<NavSection>('obra');
-  const [selectedUnit, setSelectedUnit] = useState<UnitData>(UNITS_DATA[0]);
+  const [chosenUnit, setSelectedUnit] = useState<UnitData>();
+  const selectedUnit = chosenUnit ?? UNITS_DATA[0];
   const [is3DModalOpen, setIs3DModalOpen] = useState<boolean>(false);
-  const [isLeadGateOpen, setIsLeadGateOpen] = useState<boolean>(false);
-  const [isVoiceAdvisorOpen, setIsVoiceAdvisorOpen] = useState<boolean>(false);
-  const [modalInitialViewMode, setModalInitialViewMode] = useState<'assembled' | 'maps3d'>(
-    import.meta.env.PROD ? 'maps3d' : 'assembled'
-  );
+  const [leadGate, setLeadGate] = useState<{ unit?: UnitData } | null>(null);
+  const [advisorRequest, setAdvisorRequest] = useState<{ unit?: UnitData; sequence: number } | null>(null);
+  const [modalInitialViewMode, setModalInitialViewMode] = useState<'assembled' | 'maps3d'>('assembled');
   const [visit, setVisit] = useState<{ unit?: UnitData } | null>(null);
   const [gmpQuotaExceeded, setGmpQuotaExceeded] = useState<boolean>(false);
   const lastTrackedSectionRef = useRef<NavSection>('obra');
-  const reducedMotion = useReducedMotion();
+  const storyMotion = useStoryMotion();
 
   useEffect(() => {
     const handleQuotaExceeded = () => setGmpQuotaExceeded(true);
@@ -76,44 +78,40 @@ function MainAppContent() {
     const elem = document.getElementById(section);
     if (elem) {
       elem.focus({ preventScroll: true });
-      // Galería y Planimetría incluyen compensación superior interna para el header fijo
       const headerHeight = document.querySelector('header')?.getBoundingClientRect().height || 64;
-      const yOffset = section === 'galeria' || section === 'elevacion' || section === 'obra' ? 0 : -headerHeight;
+      const yOffset = ['obra', 'proyecto', 'residencias'].includes(section) ? 0 : -headerHeight;
       const y = elem.getBoundingClientRect().top + window.pageYOffset + yOffset;
-      window.scrollTo({ top: Math.max(0, y), behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+      window.scrollTo({ top: Math.max(0, y), behavior: storyMotion.reduced ? 'instant' : 'smooth' });
     }
   };
 
   // Lead Gate / 3D Access Funnel Trigger
-  const handleOpen3DOrGate = (mode?: string | unknown) => {
-    const validModes: Array<'assembled' | 'maps3d'> = [
-      'assembled',
-      'maps3d',
-    ];
-    const safeMode: 'assembled' | 'maps3d' = import.meta.env.PROD
-      ? 'maps3d'
-      : typeof mode === 'string' && (validModes as string[]).includes(mode)
-        ? (mode as 'assembled' | 'maps3d')
-        : 'assembled';
+  const handleOpen3DOrGate = (unit?: UnitData, mode: 'assembled' | 'maps3d' = 'assembled') => {
+    if (unit) setSelectedUnit(unit);
+    setAdvisorRequest(null);
+    setModalInitialViewMode(mode);
+    trackConversionEvent(isAccredited ? 'model_3d_open' : 'lead_gate_open', {
+      mode, unitId: unit?.id,
+    });
+    if (isAccredited) setIs3DModalOpen(true);
+    else setLeadGate({ unit });
+  };
 
-    setModalInitialViewMode(safeMode);
-    if (isAccredited) {
-      trackConversionEvent('model_3d_open', { mode: safeMode, unitId: selectedUnit.id });
-      setIs3DModalOpen(true);
-    } else {
-      trackConversionEvent('lead_gate_open', { mode: safeMode, unitId: selectedUnit.id });
-      setIsLeadGateOpen(true);
-    }
+  const handleOpenAdvisor = (unit = chosenUnit) => {
+    if (unit) setSelectedUnit(unit);
+    trackConversionEvent('advisor_open', { unitId: unit?.id });
+    setAdvisorRequest(request => ({ unit, sequence: (request?.sequence ?? 0) + 1 }));
   };
 
   const handleRequestVisit = (unit?: UnitData) => {
+    setAdvisorRequest(null);
     if (unit) setSelectedUnit(unit);
     setVisit({ unit });
   };
 
   // High-precision viewport-based ScrollSpy
   useEffect(() => {
-    const sections: NavSection[] = ['obra', 'galeria', 'elevacion', 'contacto'];
+    const sections = ['obra', ...NAV_SECTIONS] as const;
 
     const handleScrollObserver = () => {
       // Trigger when section reaches top 35% of the viewport
@@ -141,18 +139,6 @@ function MainAppContent() {
 
     return () => window.removeEventListener('scroll', handleScrollObserver);
   }, []);
-
-  const sectionVariants = {
-    hidden: { opacity: 0, y: 32 },
-    visible: {
-      opacity: 1,
-      y: 0,
-      transition: {
-        duration: 0.65,
-        ease: [0.16, 1, 0.3, 1] as const,
-      },
-    },
-  };
 
   return (
     <div className="min-h-screen flex flex-col bg-[#EFEBE0] text-[#1B1813] font-sans antialiased selection:bg-[#695333] selection:text-[#EFEBE0]">
@@ -210,18 +196,19 @@ function MainAppContent() {
         onDismiss={dismissBanner}
       />
 
-      {/* Lead Gate Modal (Unlock 3D & Precios Funnel) */}
-      {isLeadGateOpen && (
+      {/* Acceso privado al visor 3D */}
+      {leadGate && (
         <SilentErrorBoundary>
           <Suspense fallback={null}>
             <LeadGateModal
-              isOpen={isLeadGateOpen}
-              onClose={() => setIsLeadGateOpen(false)}
-              onUnlocked={() => {
-                setIsLeadGateOpen(false);
+              isOpen
+              onClose={() => setLeadGate(null)}
+              onUnlocked={(unit) => {
+                if (unit) setSelectedUnit(unit);
+                setLeadGate(null);
                 setIs3DModalOpen(true);
               }}
-              sourceTrigger={selectedUnit.name}
+              selectedUnit={leadGate.unit}
             />
           </Suspense>
         </SilentErrorBoundary>
@@ -246,6 +233,7 @@ function MainAppContent() {
               isOpen={is3DModalOpen}
               onClose={() => setIs3DModalOpen(false)}
               selectedUnit={selectedUnit}
+              restoreUnit={!chosenUnit}
               onSelectUnit={setSelectedUnit}
               initialViewMode={modalInitialViewMode}
               onRequestVisit={(unit) => {
@@ -257,102 +245,87 @@ function MainAppContent() {
         </SilentErrorBoundary>
       )}
 
-      {/* Main Continuous Scroll Narrative with Apple-Style Section Transitions */}
       <main className="flex-1">
         <ResidenceHero
-          onExplore={() => handleNavigate('galeria')}
+          reduced={storyMotion.reduced}
+          onExplore={() => handleNavigate('residencias')}
           onRequestVisit={() => handleRequestVisit()}
         />
 
-        {/* 02. PERSPECTIVAS Y MATERIALIDAD (Galería Arquitectónica por Piso y Orientación) */}
+        <ProjectStory controls={storyMotion} />
+        <GardenPassage {...storyMotion} />
+        <ResidenceCatalog
+          reduced={storyMotion.reduced}
+          unit={selectedUnit}
+          onSelect={setSelectedUnit}
+          onOpen3D={handleOpen3DOrGate}
+          onOpenAdvisor={handleOpenAdvisor}
+          onRequestVisit={handleRequestVisit}
+        />
+
         <HorizontalGallery
-          onOpen3DModal={(unit, mode) => {
-            if (unit) setSelectedUnit(unit);
-            handleOpen3DOrGate(mode || 'assembled');
-          }}
+          reducedMotion={storyMotion.reduced}
+          onOpen3DModal={handleOpen3DOrGate}
           onNavigatePlans={() => handleNavigate('elevacion')}
         />
 
-        {/* 03. FACHADAS & COTAS (Interactive Elevation) */}
-        <motion.div
-          initial={reducedMotion ? false : 'hidden'}
-          whileInView="visible"
-          viewport={{ once: true, margin: '-60px' }}
-          variants={sectionVariants}
-        >
-          <InteractiveElevationViewer
-            selectedUnit={selectedUnit}
-            onSelectUnit={setSelectedUnit}
-            onInspectUnitDetails={(unit) => {
-              setSelectedUnit(unit);
-              handleOpen3DOrGate('assembled');
-            }}
-          />
-        </motion.div>
+        <InteractiveElevationViewer
+          reducedMotion={storyMotion.reduced}
+          onNavigateContact={() => handleNavigate('contacto')}
+          selectedUnit={selectedUnit}
+          onSelectUnit={setSelectedUnit}
+          onInspectUnitDetails={handleOpen3DOrGate}
+        />
 
-        {/* 07. ATENCIÓN PRIVADA & CONTACTO INSTITUCIONAL */}
-        <motion.div
-          initial={reducedMotion ? false : 'hidden'}
-          whileInView="visible"
-          viewport={{ once: true, margin: '-60px' }}
-          variants={sectionVariants}
-        >
-          <PrivateAdvisoryCTA
-            onRequestVisit={() => handleRequestVisit()}
-            onOpenDossier={() => openAuthModal('inversion')}
-          />
-        </motion.div>
+        <PrivateAdvisoryCTA
+          reduced={storyMotion.reduced}
+          onRequestVisit={() => handleRequestVisit()}
+          onOpenDossier={() => openAuthModal('inversion')}
+        />
       </main>
 
-      {/* Floating Luxury AI Advisor Button (Apple-style Translucent Icon Button) */}
-      {!isVoiceAdvisorOpen && (
-        <div className="fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] right-4 sm:bottom-5 sm:right-5 z-40 flex items-center">
+      {!advisorRequest && (
+        <div className="advisor-trigger fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] right-4 sm:bottom-5 sm:right-5 z-40 flex items-center">
           <button
             type="button"
-            onClick={() => {
-              trackConversionEvent('advisor_open', { unitId: selectedUnit.id });
-              setIsVoiceAdvisorOpen(true);
-            }}
-            className="group relative w-12 h-12 sm:w-13 sm:h-13 rounded-full bg-white/90 backdrop-blur-2xl hover:bg-white text-[#1B1813] border border-white/80 shadow-[0_12px_36px_rgba(27,24,19,0.14),0_2px_6px_rgba(0,0,0,0.05)] flex items-center justify-center transition-all duration-300 hover:scale-105 active:scale-95 cursor-pointer select-none"
+            onClick={() => handleOpenAdvisor()}
+            className="btn-apple btn-apple-glass size-12 sm:size-13"
             title={intl.formatMessage({ id: 'advisor.title' })}
             aria-label={intl.formatMessage({ id: 'advisor.aria' })}
           >
-            <MessageSquare className="w-5 h-5 text-[#8C7452] group-hover:scale-105 transition-transform" />
+            <MessageSquare size={20} strokeWidth={1.5} aria-hidden="true" />
           </button>
         </div>
       )}
 
       {/* AIChatbot Modal (Voz en Tiempo Real & Asesoría Inmobiliaria - Lazy loaded with SilentErrorBoundary) */}
-      {isVoiceAdvisorOpen && (
+      {advisorRequest && (
         <SilentErrorBoundary>
           <Suspense fallback={null}>
             <AIChatbot
-              isOpen={isVoiceAdvisorOpen}
-              onClose={() => setIsVoiceAdvisorOpen(false)}
-              selectedUnit={selectedUnit}
+              key={advisorRequest.unit?.id}
+              isOpen
+              openRequest={advisorRequest.sequence}
+              onClose={() => setAdvisorRequest(null)}
+              selectedUnit={advisorRequest.unit}
             />
           </Suspense>
         </SilentErrorBoundary>
       )}
 
-      {/* Slim Minimalist Footer */}
-      <footer className="w-full bg-[#14120E] text-[#8C8678] border-t border-[#FAF9F6]/10 py-6 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-8">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col lg:flex-row items-center justify-between gap-4 text-[10px] font-meta">
-          {/* Left: Brand & Copyright */}
-          <div className="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1">
-            <CaroniIsotype size={20} color="#8C7452" />
-            <span className="text-[#EFEBE0] font-medium tracking-wider whitespace-nowrap">RESIDENCIAS CARONÍ</span>
-            <span className="text-[#8C7452]" aria-hidden="true">·</span>
-            <span className="whitespace-nowrap">© 2026 AÑIL ARQUITECTURA</span>
+      <footer className="bg-[#14120E] text-[#C9C4B5] border-t border-[#8C7452]/50 px-[5vw] pt-10 pb-[calc(5rem+env(safe-area-inset-bottom))] lg:pb-10 lg:pr-24">
+        <div className="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-6">
+          <div className="flex items-center gap-3">
+            <CaroniIsotype size={40} color="#D8C29F" />
+            <span className="text-[#FAF9F6] font-serif text-3xl tracking-tight">Residencias Caroní</span>
           </div>
-
-          {/* Center: Location, Architecture & Engineering Reference (Siempre visible en móvil y escritorio) */}
-          <div className="text-[#8C8678] tracking-[0.16em] text-center leading-relaxed">
-            ALTAMIRA · CARACAS · ARQ. JUAN CARLOS LÁNCARA · <span className="text-[#C9C4B5] whitespace-nowrap">DESARROLLO: ING. LUIS MARTINEZ</span>
+          <div className="text-xs leading-6">
+            <p>© 2026 Añil Arquitectura · Arq. Juan Carlos Láncara</p>
+            <p>{intl.formatMessage({ id: 'footer.engineering' })}: Ing. Luis Martinez</p>
           </div>
 
           {/* Right: Quick Links & Back to Top */}
-          <div className="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 sm:gap-x-5 text-[10px] uppercase tracking-wider">
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 sm:gap-x-5 text-xs">
             <button
               type="button"
               onClick={() => handleNavigate('obra')}
@@ -369,7 +342,7 @@ function MainAppContent() {
             </button>
             <button
               type="button"
-              onClick={() => handleNavigate('elevacion')}
+              onClick={() => handleNavigate('residencias')}
               className="text-[#C9C4B5] hover:text-[#C9A86A] transition-colors cursor-pointer min-h-11 min-w-11 px-1.5 sm:px-0 py-1 inline-flex items-center justify-center whitespace-nowrap"
             >
               {intl.formatMessage({ id: 'footer.residences' })}

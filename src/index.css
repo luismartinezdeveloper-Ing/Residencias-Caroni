@@ -42,11 +42,128 @@
   }
 }
 
-/*
- * Botones estilo Apple, tomados del botón flotante del asesor: cápsula completa, cristal
- * translúcido sobre claro, sombra suave en capas y presión al tocar. Sin cambiar la paleta.
- */
 @layer components {
+  body:has(#obra video) :is(.site-header, .advisor-trigger) {
+    visibility: hidden;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .hero-copy > * { transition: translate 0.3s ease; }
+    .hero-copy[inert] > * { translate: 0 1.5rem; }
+  }
+
+  .hero-shade {
+    background: linear-gradient(to top, #110f0bed, #110f0b9e 32%, transparent 69%);
+  }
+  @media (min-width: 48rem) {
+    .hero-shade {
+      background:
+        linear-gradient(45deg, #100e0ab8, transparent 58%),
+        linear-gradient(to top, #110f0bba, transparent 60%);
+    }
+  }
+  .chapter {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+    font: 500 0.6875rem/1.5 var(--font-sans);
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: #705536;
+  }
+  .chapter::before {
+    content: "";
+    width: 2.5rem;
+    height: 1px;
+    background: currentColor;
+  }
+  .chapter-title {
+    font-size: clamp(2.6rem, 4.5vw, 5.25rem);
+    line-height: 1;
+    letter-spacing: -0.04em;
+  }
+
+  .catalog-facade {
+    left: 50%;
+    translate: -50% 0;
+    height: 100%;
+    aspect-ratio: 1;
+    mask-image: linear-gradient(to right, transparent, black 19% 81%, transparent);
+  }
+
+  .catalog-facade::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(#1b1813, #1b1813a8 26%, transparent 44% 75%, #1b1813 97%);
+  }
+
+  /* Align the four pairs of controls with the terrace slabs in the square render. */
+  .catalog-elevation {
+    display: grid;
+    min-height: clamp(650px, 90svh, 1080px);
+    grid-template-rows: 23fr 8fr 57fr 12fr;
+  }
+  .catalog-markers {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: 16fr 12fr 12fr 17fr;
+  }
+  .catalog-marker {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    height: 100%;
+    cursor: pointer;
+    scroll-margin-block: 6rem;
+    padding-block: 4px;
+  }
+  .catalog-markers li:nth-child(even) .catalog-marker {
+    flex-direction: row-reverse;
+  }
+  .catalog-marker::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: #ffffffbd;
+  }
+  .catalog-marker::before {
+    content: "";
+    order: 1;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: white;
+    box-shadow: 0 0 0 4px #1b181370;
+    margin-inline-end: min(6vw, 14svh);
+  }
+  .catalog-markers li:nth-child(even) .catalog-marker::before {
+    margin-inline: min(6vw, 14svh) 0;
+  }
+  .catalog-label {
+    display: flex;
+    gap: 0.375rem;
+    align-items: center;
+    justify-content: center;
+    width: min(33vw, 14rem);
+    min-height: 3.625rem;
+    line-height: 1.1;
+    padding: 0.5rem 0.375rem;
+    border: 1px solid #ffffff80;
+    border-radius: 3rem;
+    background: #14120ecc;
+    backdrop-filter: blur(16px);
+  }
+  .catalog-marker:is(:hover, :focus-visible, [aria-pressed=true]) .catalog-label {
+    background: #faf9f6;
+    color: #1b1813;
+  }
+  .catalog-marker:focus-visible .catalog-label {
+    outline: 2px solid white;
+    outline-offset: 2px;
+    box-shadow: 0 0 0 6px #1b1813;
+  }
+
   .btn-apple {
     display: inline-flex;
     align-items: center;
@@ -97,12 +214,12 @@
 
   /* Secundario sobre claro: cristal blanco (el del botón flotante) */
   .btn-apple-glass {
-    background-color: rgba(255, 255, 255, 0.85);
+    background-color: rgba(255, 255, 255, 0.76);
     color: #1b1813;
     border: 1px solid rgba(255, 255, 255, 0.8);
     -webkit-backdrop-filter: blur(24px);
     backdrop-filter: blur(24px);
-    box-shadow: 0 12px 36px rgba(27, 24, 19, 0.12), 0 2px 6px rgba(0, 0, 0, 0.04);
+    box-shadow: inset 0 1px 1px #fff, 0 12px 36px rgba(27, 24, 19, 0.12), 0 2px 6px rgba(0, 0, 0, 0.04);
   }
   .btn-apple-glass:hover:not(:disabled) {
     background-color: #ffffff;
@@ -110,14 +227,15 @@
 
   /* Secundario sobre oscuro: cristal ahumado */
   .btn-apple-glass-dark {
-    background-color: rgba(250, 249, 246, 0.07);
-    color: #efebe0;
-    border: 1px solid rgba(250, 249, 246, 0.16);
+    background-color: rgba(22, 20, 16, 0.57);
+    color: #fff;
+    border: 1px solid rgba(250, 249, 246, 0.45);
+    box-shadow: inset 0 1px 1px #ffffff42, 0 6px 20px #0002;
     -webkit-backdrop-filter: blur(20px);
     backdrop-filter: blur(20px);
   }
   .btn-apple-glass-dark:hover:not(:disabled) {
-    background-color: rgba(250, 249, 246, 0.14);
+    background-color: rgba(22, 20, 16, 0.75);
     border-color: rgba(201, 168, 106, 0.55);
   }
 }

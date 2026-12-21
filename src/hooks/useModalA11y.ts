@@ -40,8 +40,12 @@ export function useModalA11y<T extends HTMLElement = HTMLDivElement>(
     const previousOverflow = document.body.style.overflow;
     if (lockScroll) document.body.style.overflow = 'hidden';
 
-    const focusables = (): HTMLElement[] =>
-      panelRef.current ? Array.from(panelRef.current.querySelectorAll<HTMLElement>(FOCUSABLE)) : [];
+    const focusables = (): HTMLElement[] => {
+      if (!panelRef.current) return [];
+      return Array.from(panelRef.current.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
+        item => !item.closest('[inert], [hidden]') && item.checkVisibility?.({ visibilityProperty: true }) !== false
+      );
+    };
 
     // Espera un frame: los modales con animación montan su contenido justo al abrirse
     let frame = 0;

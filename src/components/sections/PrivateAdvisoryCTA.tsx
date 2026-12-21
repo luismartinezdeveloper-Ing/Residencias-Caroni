@@ -1,18 +1,22 @@
-import React from 'react';
+import React, { useRef } from 'react';
+import { motion, useScroll, useTransform } from 'motion/react';
 import { useIntl } from 'react-intl';
-import { Calendar, Mail, MapPin, MessageSquare, ArrowRight, ShieldCheck, Clock } from 'lucide-react';
+import { Mail, MapPin, MessageSquare, ArrowUpRight } from 'lucide-react';
 import { BRAND_INFO } from '../../data/brandData';
-import { CaroniIsotype } from '../ui/CaroniIsotype';
 import { trackConversionEvent } from '../../services/analyticsService';
 import { useConfidentiality } from '../../context/ConfidentialityContext';
 
 interface PrivateAdvisoryCTAProps {
+  reduced: boolean;
   onRequestVisit: () => void;
   onOpenDossier: () => void;
 }
 
-export const PrivateAdvisoryCTA: React.FC<PrivateAdvisoryCTAProps> = ({ onRequestVisit, onOpenDossier }) => {
+export const PrivateAdvisoryCTA: React.FC<PrivateAdvisoryCTAProps> = ({ reduced, onRequestVisit, onOpenDossier }) => {
   const intl = useIntl();
+  const night = useRef<HTMLDivElement>(null);
+  const { scrollYProgress } = useScroll({ target: night, offset: ['start end', 'start 20%'] });
+  const scale = useTransform(scrollYProgress, [0, 1], [1.22, 1]);
   const { isAccredited } = useConfidentiality();
   const number = (import.meta.env.VITE_WHATSAPP_NUMBER ?? BRAND_INFO.contactWhatsApp).trim().replace(/^\+/, '');
   const whatsapp = number && /^[1-9]\d{7,14}$/.test(number)
@@ -20,139 +24,62 @@ export const PrivateAdvisoryCTA: React.FC<PrivateAdvisoryCTAProps> = ({ onReques
     : null;
 
   return (
-    <section id="contacto" tabIndex={-1} className="w-full bg-[#1B1813] text-[#EFEBE0] py-14 sm:py-20 lg:py-24 border-t border-[#8C7452]/40 relative overflow-hidden">
-      {/* Background Architectural Grid Pattern */}
-      <div 
-        className="absolute inset-0 opacity-[0.03] pointer-events-none" 
-        style={{ 
-          backgroundImage: 'radial-gradient(#FAF9F6 1px, transparent 1px)', 
-          backgroundSize: '24px 24px' 
-        }} 
-      />
-
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 sm:gap-10 lg:gap-12 items-center">
-          
-          {/* Left Column: Brand Message & Exclusivity Statement */}
-          <div className="lg:col-span-7 space-y-5 sm:space-y-6">
-            <div className="flex items-center space-x-3">
-              <span className="w-6 h-[1px] bg-[#8C7452]" aria-hidden="true" />
-              <span className="font-meta text-[10px] sm:text-[11px] tracking-[0.22em] text-[#C9A86A] uppercase font-semibold">
-                {intl.formatMessage({ id: 'cta.eyebrow' })}
-              </span>
-            </div>
-
-            <h2 className="font-serif text-3xl sm:text-4xl lg:text-5xl text-[#FAF9F6] font-normal leading-[1.14] tracking-tight [text-wrap:balance]">
-              {intl.formatMessage({ id: 'cta.heading' })}
-            </h2>
-
-            <p className="font-sans text-sm sm:text-[15px] text-[#C9C4B5] leading-relaxed max-w-2xl font-light">
-              {intl.formatMessage({ id: 'cta.bodyPrefix' })}{' '}
-              <strong className="text-white font-medium">Residencias Caroní</strong>{' '}
-              {intl.formatMessage({ id: 'cta.bodyMiddle' })}{' '}
-              <strong className="text-white font-medium">Añil Arquitectura</strong>
-              {intl.formatMessage({ id: 'cta.bodySuffix' })}
-            </p>
-
-            {/* Key Project Facts */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
-              <div className="bg-[#FAF9F6]/5 border border-[#FAF9F6]/10 px-3.5 py-3 rounded-xl flex items-center space-x-3">
-                <ShieldCheck className="w-4 h-4 text-[#C9A86A] shrink-0" aria-hidden="true" />
-                <span className="font-meta text-[10px] text-[#EFEBE0]/90 tracking-[0.14em] uppercase leading-snug">
-                  {intl.formatMessage({ id: 'cta.badge.units' })}
-                </span>
-              </div>
-              <div className="bg-[#FAF9F6]/5 border border-[#FAF9F6]/10 px-3.5 py-3 rounded-xl flex items-center space-x-3">
-                <MapPin className="w-4 h-4 text-[#C9A86A] shrink-0" aria-hidden="true" />
-                <span className="font-meta text-[10px] text-[#EFEBE0]/90 tracking-[0.14em] uppercase leading-snug">
-                  {intl.formatMessage({ id: 'cta.badge.location' })}
-                </span>
-              </div>
-              <div className="bg-[#FAF9F6]/5 border border-[#FAF9F6]/10 px-3.5 py-3 rounded-xl flex items-center space-x-3">
-                <Clock className="w-4 h-4 text-[#C9A86A] shrink-0" aria-hidden="true" />
-                <span className="font-meta text-[10px] text-[#EFEBE0]/90 tracking-[0.14em] uppercase leading-snug">
-                  {intl.formatMessage(
-                    { id: 'cta.badge.delivery' },
-                    { delivery: BRAND_INFO.delivery }
-                  )}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Right Column: Direct Advisory Action Card */}
-          <div className="lg:col-span-5">
-            <div className="bg-[#24201A] border border-[#8C7452]/40 rounded-2xl p-5 sm:p-8 space-y-6 shadow-2xl relative">
-              <div className="flex items-center justify-between gap-3 border-b border-[#FAF9F6]/10 pb-4">
-                <div className="space-y-0.5 min-w-0">
-                  <div className="font-display text-lg sm:text-xl text-[#FAF9F6]">
-                    {intl.formatMessage({ id: 'cta.card.title' })}
-                  </div>
-                  <div className="font-meta text-[10px] text-[#9E9788] tracking-[0.18em] uppercase truncate">
-                    {intl.formatMessage({ id: 'cta.card.subtitle' })}
-                  </div>
-                </div>
-                <CaroniIsotype size={28} color="#8C7452" className="shrink-0" />
-              </div>
-
-              {/* Action Buttons */}
-              <div className="space-y-3">
-                <button
-                  type="button"
-                  onClick={() => {
-                    trackConversionEvent('cta_schedule_click', { section: 'contacto' });
-                    onRequestVisit();
-                  }}
-                  className="btn-apple bg-[#C9A86A] hover:bg-[#DEC38F] text-[#14120E] w-full min-h-[46px] font-meta text-[11px] uppercase tracking-widest py-3.5 px-5 font-bold"
-                >
-                  <Calendar className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>{intl.formatMessage({ id: 'cta.button.schedule' })}</span>
-                  <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                </button>
-
-                {whatsapp && (
-                  <a
-                    href={whatsapp}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={() => trackConversionEvent('cta_whatsapp_click', { section: 'contacto' })}
-                    className="btn-apple btn-apple-glass-dark w-full min-h-[44px] font-meta text-[10.5px] uppercase tracking-wider py-3 px-4"
-                  >
-                    <MessageSquare className="w-4 h-4 text-[#C9A86A] shrink-0" aria-hidden="true" />
-                    <span>{intl.formatMessage({ id: 'cta.button.whatsapp' })}</span>
-                  </a>
-                )}
-                {isAccredited ? (
-                  <p role="status" className="text-center text-sm">{intl.formatMessage({ id: 'dossier.success' })}</p>
-                ) : (
-                  <button type="button" onClick={onOpenDossier} className="w-full min-h-11 cursor-pointer text-sm underline underline-offset-4">
-                    {intl.formatMessage({ id: 'cta.button.dossier' })}
-                  </button>
-                )}
-              </div>
-
-              {/* Direct Institutional Information */}
-              <div className="pt-4 border-t border-[#FAF9F6]/10 space-y-2.5 text-xs font-sans text-[#9E9788]">
-                <div className="flex items-start space-x-2.5">
-                  <MapPin className="w-3.5 h-3.5 text-[#C9A86A] shrink-0 mt-0.5" aria-hidden="true" />
-                  <span className="text-[#C9C4B5] leading-relaxed">{BRAND_INFO.location}</span>
-                </div>
-                <div className="flex items-center space-x-2.5">
-                  <Mail className="w-3.5 h-3.5 text-[#C9A86A] shrink-0" aria-hidden="true" />
-                  <a href={'mailto:' + BRAND_INFO.contactEmail} className="inline-flex items-center min-h-11 text-[#C9C4B5] hover:text-white transition-colors cursor-pointer break-all">
-                    {BRAND_INFO.contactEmail}
-                  </a>
-                </div>
-              </div>
-
-              <div className="text-center pt-1">
-                <span className="font-meta text-[10px] text-[#9E9788] tracking-[0.16em] uppercase leading-relaxed block">
-                  {intl.formatMessage({ id: 'cta.hours' })}
-                </span>
-              </div>
-            </div>
-          </div>
-
+    <section id="contacto" tabIndex={-1} aria-labelledby="contact-title" className="bg-[#1B1813] text-[#FAF9F6]">
+      <div ref={night} className="relative isolate flex flex-col justify-end min-h-[calc(100svh-5rem)] overflow-hidden px-[5vw] pt-[36svh] pb-10 [@media(max-height:620px)]:pt-16 landscape:pt-6 landscape:pb-6 lg:pb-14">
+        <motion.img
+          loading="lazy"
+          src="/imagen/exterior/caroni-noche-800.webp"
+          srcSet="/imagen/exterior/caroni-noche-800.webp 800w, /imagen/exterior/caroni-noche-1600.webp 1600w"
+          sizes="max(100vw, 175svh)"
+          alt={intl.formatMessage({ id: 'project.night' })}
+          className="absolute inset-0 -z-20 size-full object-cover object-[46%_20%]"
+          style={{ scale: reduced ? 1 : scale }}
+        />
+        <div className="absolute inset-0 -z-10 bg-gradient-to-t from-[#1B1813] via-black/45 to-transparent landscape:bg-gradient-to-r landscape:from-black/85 landscape:via-black/40 landscape:to-transparent" />
+        <p className="chapter text-white">06 · {intl.formatMessage({ id: 'header.nav.contacto' })}</p>
+        <h2 id="contact-title" className="mt-4 max-w-[16ch] text-[clamp(2.75rem,min(12vw,11svh),7.5rem)] leading-[0.96] tracking-[-0.04em] max-lg:landscape:max-w-none max-lg:landscape:mt-3 max-lg:landscape:text-4xl">{intl.formatMessage({ id: 'cta.heading' })}</h2>
+        <p className="mt-4 max-w-md text-sm sm:text-base leading-relaxed text-pretty">{intl.formatMessage({ id: 'cta.body' })}</p>
+        <div className="mt-7 max-lg:landscape:mt-4 flex flex-wrap items-center gap-x-6 gap-y-3 text-sm">
+          <button type="button"
+            onClick={() => {
+              trackConversionEvent('cta_schedule_click', { section: 'contacto' });
+              onRequestVisit();
+            }}
+            className="btn-apple btn-apple-glass gap-4 px-6 min-h-13">
+            {intl.formatMessage({ id: 'cta.button.schedule' })} <ArrowUpRight aria-hidden="true" size={17} />
+          </button>
+          {whatsapp && (
+            <a href={whatsapp} target="_blank" rel="noopener noreferrer"
+              onClick={() => trackConversionEvent('cta_whatsapp_click', { section: 'contacto' })}
+              className="btn-apple btn-apple-glass-dark px-5 min-h-13">
+              <MessageSquare aria-hidden="true" size={16} /> {intl.formatMessage({ id: 'cta.button.whatsapp' })}
+            </a>
+          )}
+        </div>
+      </div>
+      <div className="mx-[5vw] border-t border-[#8C7452]/60 py-9 grid gap-6 md:grid-cols-2 md:items-center">
+        <address className="text-sm text-[#EFEBE0] not-italic">
+          <p className="font-serif text-2xl text-white mb-3">Añil Arquitectura</p>
+          <p className="flex items-start gap-3">
+            <MapPin size={16} aria-hidden="true" className="mt-0.5 shrink-0" /> {BRAND_INFO.location}
+          </p>
+          <a href={'mailto:' + BRAND_INFO.contactEmail} className="inline-flex gap-3 items-center min-h-11 hover:text-[#D8C29F]">
+            <Mail size={16} aria-hidden="true" />{BRAND_INFO.contactEmail}
+          </a>
+          <p className="text-xs text-[#C9C4B5]">{intl.formatMessage({ id: 'cta.hours' })}</p>
+        </address>
+        <div className="md:text-right pr-12">
+          <p className="text-xs text-[#D8C29F] leading-relaxed text-balance">
+            {intl.formatMessage({ id: 'cta.badge.units' })} · {intl.formatMessage({ id: 'cta.badge.location' })} ·{' '}
+            {intl.formatMessage({ id: 'cta.badge.delivery' }, { delivery: BRAND_INFO.delivery })}
+          </p>
+          {isAccredited ? (
+            <p role="status" className="mt-3 text-sm">{intl.formatMessage({ id: 'dossier.success' })}</p>
+          ) : (
+            <button type="button" onClick={onOpenDossier} className="btn-apple btn-apple-glass-dark mt-3 min-h-11 px-5 text-sm">
+              {intl.formatMessage({ id: 'cta.button.dossier' })}
+            </button>
+          )}
         </div>
       </div>
     </section>

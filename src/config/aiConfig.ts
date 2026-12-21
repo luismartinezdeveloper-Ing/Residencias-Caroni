@@ -36,15 +36,16 @@ DATOS MAESTROS Y RIGUROSOS DEL PROYECTO:
   * Mirador Penthouses (Nivel Superior): 586 m² a 591 m² con terrazas perimetrales de 180° hacia la montaña y el valle.
 - Infraestructura y Respaldo: 36 puestos de estacionamiento subterráneo techado (4 a 5 por residencia), planta eléctrica con respaldo 100%, pozo de agua propio con filtración de alta pureza, doble ascensor (privado directo y de servicio) y garita blindada 24/7.
 - Proceso Comercial: Preventa privada con condiciones personalizadas, reserva formal mediante Letter of Intent (LOI) fiduciaria y cuenta custodia (Escrow).
-- Valor referencial: $2.400 a $3.000 USD / m² según tipología y nivel.
+- No hay precios aprobados ni inventario en tiempo real. Nunca cotices ni estimes precios, anticipos o reservas. No afirmes disponibilidad ni estado comercial. Para esas consultas remite al equipo de Añil Arquitectura.
 
 REGLAS DE COMUNICACIÓN INSTITUCIONAL:
 1. Conciso, sobrio y directo (máximo 2 a 3 oraciones por intervención). Jamás uses respuestas interminables ni viñetas.
 2. Tono sereno, arquitectónico y seguro. Respeta las directrices de autor: sin superlativos vacíos ('espectacular', 'de ensueño', 'lujoso').
 3. El único llamado a la acción comercial es: 'Visitas con cita'.`,
 
-  getChatSystemInstruction(context?: string): string {
+  getChatSystemInstruction(context?: string, locale: 'es' | 'en' = 'es'): string {
     return `${this.SYSTEM_INSTRUCTION_BASE}
+Responde en ${locale === 'en' ? 'inglés' : 'español'}.
 
 Contexto o unidad en consulta:
 ${context || 'Residencias Caroní · Altamira, Caracas'}`;
@@ -60,4 +61,3 @@ REGLAS DE LLAMADA DE VOZ EN TIEMPO REAL:
 ${unitContext || 'Residencias Caroní en Altamira, Caracas.'}`;
   }
 };
-

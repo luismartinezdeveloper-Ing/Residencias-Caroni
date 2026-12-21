@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { getAIClient } from '../services/aiClient';
 import { AI_MODELS, AI_PROMPTS } from '../../src/config/aiConfig';
-import { getDomainFallbackReply } from '../../src/utils/aiDomainFallback';
+import { getDomainFallbackReply, isCommercialQuestion } from '../../src/utils/aiDomainFallback';
 import { buildProjectContext, findUnitById } from '../../src/config/aiContext';
 import { parseChatHistory, parseUnitId } from '../security/aiInput';
 import { getClientIp } from '../security/http';
@@ -10,6 +10,7 @@ import { rateLimit } from '../security/rateLimit';
 export const chatRouter = Router();
 
 chatRouter.post('/api/chat', async (req, res) => {
+  const locale = req.body?.locale === 'en' ? 'en' : 'es';
   let isClientConnected = true;
   res.on('close', () => {
     if (!res.writableEnded) {
@@ -34,12 +35,13 @@ chatRouter.post('/api/chat', async (req, res) => {
     // Contexto construido en el servidor a partir del id de la unidad
     const unit = findUnitById(parseUnitId(req.body?.unitId));
     const context = unit?.name;
-    const ai = getAIClient();
+    const lastUserMsg = history[history.length - 1].content;
+    const ai = isCommercialQuestion(lastUserMsg) ? null : getAIClient();
 
     let streamResponse: any = null;
 
     if (ai) {
-      const systemInstruction = AI_PROMPTS.getChatSystemInstruction(buildProjectContext(unit));
+      const systemInstruction = AI_PROMPTS.getChatSystemInstruction(buildProjectContext(unit), locale);
       const contents = history.map((msg) => ({
         role: msg.role === 'assistant' ? 'model' : 'user',
         parts: [{ text: msg.content }],
@@ -85,8 +87,7 @@ chatRouter.post('/api/chat', async (req, res) => {
     } else {
       // Local domain concierge stream based on authentic project knowledge
       console.log('Using authentic local domain fallback for /api/chat');
-      const lastUserMsg = history?.[history.length - 1]?.content || '';
-      const fallbackReply = getDomainFallbackReply(lastUserMsg, context);
+      const fallbackReply = getDomainFallbackReply(lastUserMsg, context, locale);
 
       const words = fallbackReply.split(' ');
       for (const word of words) {
@@ -108,7 +109,7 @@ chatRouter.post('/api/chat', async (req, res) => {
         res.setHeader('Cache-Control', 'no-cache, no-transform');
         res.setHeader('Connection', 'keep-alive');
       }
-      const safeReply = getDomainFallbackReply('', '');
+      const safeReply = getDomainFallbackReply('', '', locale);
       res.write(`data: ${JSON.stringify({ text: safeReply })}\n\n`);
       res.write('data: [DONE]\n\n');
       res.end();
