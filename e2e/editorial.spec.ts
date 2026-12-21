@@ -288,6 +288,78 @@ test('la fachada se detiene al elegir y permite volver a cada una de las ocho re
   await expect.poll(scale).toBe(1);
 });
 
+test('ficha: el asesor conserva la selección y no carga la maqueta', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.route('**/api/chat', route => route.fulfill({
+    contentType: 'text/event-stream',
+    body: 'data: {"text":"South Penthouse: 585.5 m²"}\n\ndata: [DONE]\n\n',
+  }));
+  const modelRequests: string[] = [];
+  page.on('request', req => {
+    if (/Architectural3DModal|\.glb\b/.test(req.url())) modelRequests.push(req.url());
+  });
+  await page.goto('/en');
+  await page.addScriptTag({ path: 'node_modules/axe-core/axe.min.js' });
+  await page.locator('#residencias li').getByRole('button', { name: /South Penthouse/ }).click();
+  const sheet = page.locator('#residence-sheet');
+  const advisor = sheet.getByRole('button', { name: 'Ask the advisor' });
+  await advisor.click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('South Penthouse');
+  await expect(dialog.getByRole('link', { name: /Añil/ })).toHaveAttribute('href', /^mailto:.*subject=South%20Penthouse/);
+  await expect(dialog).toHaveCSS('opacity', '1');
+  await audit(page, '[role="dialog"]');
+  await dialog.getByRole('textbox').fill('What is the area?');
+  const chat = page.waitForRequest('**/api/chat');
+  await dialog.getByRole('button', { name: 'Send question' }).click();
+  expect((await chat).postDataJSON()).toMatchObject({ unitId: 'mirador-sur', locale: 'en' });
+  await expect(dialog).toContainText('585.5 m²');
+  await dialog.getByRole('button', { name: 'Minimize advisor' }).click();
+  await expect(dialog).toHaveCount(0);
+  await advisor.click();
+  await expect(dialog).toContainText('585.5 m²');
+  await page.keyboard.press('Escape');
+  await expect(advisor).toBeFocused();
+  const model = sheet.getByRole('button', { name: 'View in 3D' });
+  await model.click();
+  await expect(dialog).toHaveAccessibleName('South Penthouse');
+  await expect(dialog.getByLabel('Full name')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(model).toBeFocused();
+  await expect(sheet).toHaveAccessibleName('South Penthouse');
+  expect(modelRequests).toEqual([]);
+});
+
+test('ficha: la selección prevalece sobre la maqueta guardada tras un registro simulado', async ({ page }) => {
+  test.slow(); // Dos aperturas de WebGL con renderizado por software en CI.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.addInitScript(() => {
+    localStorage.setItem('residencias_caroni_3d_workspace_v1', JSON.stringify({
+      selectedUnitId: 'jardin-norte', activeFloorFilter: 'PB',
+      camera: { rotationX: 1, rotationY: 1, zoom: 1 },
+    }));
+  });
+  await page.route('**/api/leads', route => route.fulfill({ json: { success: true } }));
+  await page.goto('/');
+  await page.locator('#residencias li').getByRole('button', { name: /Mirador Sur/ }).click();
+  const sheet = page.locator('#residence-sheet');
+  await sheet.getByRole('button', { name: 'Ver en 3D' }).click();
+  const gate = page.getByRole('dialog', { name: 'Mirador Sur', exact: true });
+  await gate.getByLabel('Nombre y Apellido').fill('Ana López');
+  await gate.getByLabel('Correo electrónico').fill('ana@visit.test');
+  await gate.getByLabel('WhatsApp / Teléfono').fill('4145551234');
+  const request = page.waitForRequest('**/api/leads');
+  await gate.getByRole('button', { name: 'Abrir visor 3D' }).click();
+  expect((await request).postDataJSON()).toMatchObject({ unitInterest: 'Mirador Sur' });
+  const model = page.getByRole('dialog', { name: /3D.*Mirador Sur/ });
+  await expect(model).toBeVisible({ timeout: 30000 });
+  await model.getByRole('button', { name: 'Cerrar Maqueta 3D' }).click();
+  await expect(sheet).toHaveAccessibleName('Mirador Sur');
+  await page.locator('#residencias li').getByRole('button', { name: /Residencia 03 Norte/ }).click();
+  await sheet.getByRole('button', { name: 'Ver en 3D' }).click();
+  await expect(page.getByRole('dialog', { name: /3D.*Residencia 03 Norte/ })).toBeVisible({ timeout: 30000 });
+});
+
 test('fichas públicas: alzado, lista, planos, medidas y solicitud de una residencia', async ({ page, isMobile }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.route('**/api/leads', route => route.fulfill({ json: { success: true } }));

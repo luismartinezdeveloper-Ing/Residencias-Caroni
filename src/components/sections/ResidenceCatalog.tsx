@@ -6,21 +6,19 @@ import { OptimizedPicture } from '../ui/OptimizedPicture';
 import { UNITS_DATA } from '../../data/brandData';
 import type { UnitData } from '../../types/brand';
 import { trackConversionEvent, trackResidenceStep } from '../../services/analyticsService';
-import { ResidenceSheet } from './ResidenceSheet';
+import { ResidenceSheet, type SheetProps } from './ResidenceSheet';
 
 const levels = ['Superior', 'P3', 'P2', 'PB + 1'];
 const residences = levels.flatMap(level => UNITS_DATA
   .filter(unit => unit.level === level)
   .sort((a, b) => a.orientation.localeCompare(b.orientation)));
 
-interface CatalogProps {
+interface CatalogProps extends SheetProps {
   reduced: boolean;
-  unit: UnitData;
   onSelect: (unit: UnitData) => void;
-  onRequestVisit: (unit: UnitData) => void;
 }
 
-export function ResidenceCatalog({ unit, onSelect, onRequestVisit, reduced }: CatalogProps) {
+export function ResidenceCatalog({ unit, onSelect, reduced, ...actions }: CatalogProps) {
   const { formatMessage, locale } = useIntl();
   const t = (key: string) => formatMessage({ id: 'catalog.' + key });
   const [list, setList] = useState(false);
@@ -157,7 +155,7 @@ export function ResidenceCatalog({ unit, onSelect, onRequestVisit, reduced }: Ca
               trackResidenceStep('residence_engaged', locale, unit.id);
             }
           }}>
-            <ResidenceSheet unit={unit} onRequestVisit={onRequestVisit} />
+            <ResidenceSheet unit={unit} {...actions} />
           </div>
         </article>
       </div>

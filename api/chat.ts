@@ -5,7 +5,7 @@ import { getClientIp, handleCors } from '../server/security/http';
 import { rateLimit } from '../server/security/rateLimit';
 import { AI_MODELS, AI_PROMPTS } from '../src/config/aiConfig';
 import { buildProjectContext, findUnitById } from '../src/config/aiContext';
-import { getDomainFallbackReply } from '../src/utils/aiDomainFallback';
+import { getDomainFallbackReply, isCommercialQuestion } from '../src/utils/aiDomainFallback';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (handleCors(req, res)) return;
@@ -28,6 +28,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   // El contexto se construye en el servidor a partir de datos oficiales, nunca del cliente
   const unit = findUnitById(parseUnitId(req.body?.unitId));
+  const locale = req.body?.locale === 'en' ? 'en' : 'es';
   const lastUserMsg = history[history.length - 1].content;
 
   let clientConnected = true;
@@ -47,11 +48,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   let streamedAnyText = false;
   try {
-    const ai = getAIClient();
+    const ai = isCommercialQuestion(lastUserMsg) ? null : getAIClient();
     let streamResponse: Awaited<ReturnType<NonNullable<typeof ai>['models']['generateContentStream']>> | null = null;
 
     if (ai) {
-      const systemInstruction = AI_PROMPTS.getChatSystemInstruction(buildProjectContext(unit));
+      const systemInstruction = AI_PROMPTS.getChatSystemInstruction(buildProjectContext(unit), locale);
       const contents = history.map((msg) => ({
         role: msg.role === 'assistant' ? 'model' : 'user',
         parts: [{ text: msg.content }],
@@ -81,7 +82,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
     } else {
       // Respaldo local con datos auténticos del proyecto
-      const fallbackReply = getDomainFallbackReply(lastUserMsg, unit?.name);
+      const fallbackReply = getDomainFallbackReply(lastUserMsg, unit?.name, locale);
       for (const word of fallbackReply.split(' ')) {
         if (!clientConnected) break;
         send(word + ' ');
@@ -91,7 +92,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   } catch (error) {
     console.error('Error in Vercel Serverless /api/chat:', (error as Error).message);
     // Solo se envía el respaldo si aún no se había transmitido texto del modelo
-    if (!streamedAnyText) send(getDomainFallbackReply('', ''));
+    if (!streamedAnyText) send(getDomainFallbackReply(lastUserMsg, unit?.name, locale));
   }
 
   if (!res.writableEnded) {

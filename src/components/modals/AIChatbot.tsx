@@ -14,13 +14,15 @@ import { useResponsiveChat } from '../../hooks/useResponsiveChat';
 import { SSEStreamParser } from '../../utils/sseParser';
 import { useModalA11y } from '../../hooks/useModalA11y';
 import { getDomainFallbackReply } from '../../utils/aiDomainFallback';
-import { useLocale } from '../../i18n/I18nProvider';
+import { useIntl } from 'react-intl';
+import { BRAND_INFO } from '../../data/brandData';
 import { trackConversionEvent } from '../../services/analyticsService';
 
 interface AIChatbotProps {
   isOpen: boolean;
   onClose: () => void;
   selectedUnit?: UnitData;
+  openRequest?: number;
 }
 
 interface Message {
@@ -29,9 +31,12 @@ interface Message {
   content: string;
 }
 
-export const AIChatbot: React.FC<AIChatbotProps> = ({ isOpen, onClose, selectedUnit }) => {
+export const AIChatbot: React.FC<AIChatbotProps> = ({ isOpen, onClose, selectedUnit, openRequest }) => {
   const { isMobile } = useResponsiveChat();
-  const { locale } = useLocale();
+  const { formatMessage, locale: language } = useIntl();
+  const locale = language === 'en' ? 'en' : 'es';
+  const en = locale === 'en';
+  const subject = selectedUnit ? formatMessage({ id: 'catalog.name.' + selectedUnit.code }) : BRAND_INFO.name;
   const [isMinimized, setIsMinimized] = useState(false);
   const [isOffline, setIsOffline] = useState<boolean>(
     () => typeof navigator !== 'undefined' && navigator.onLine === false
@@ -42,7 +47,6 @@ export const AIChatbot: React.FC<AIChatbotProps> = ({ isOpen, onClose, selectedU
   const panelRef = useModalA11y<HTMLDivElement>(isOpen && !isMinimized, onClose, {
     trap: isMobile,
     lockScroll: isMobile,
-    autoFocus: false,
   });
 
   // Text Chat State
@@ -68,15 +72,12 @@ export const AIChatbot: React.FC<AIChatbotProps> = ({ isOpen, onClose, selectedU
 
   // Handle modal lifecycle
   useEffect(() => {
-    if (!isOpen) {
-      if (chatAbortControllerRef.current) {
-        chatAbortControllerRef.current.abort();
-      }
-      setIsMinimized(false);
-    } else {
-      setIsMinimized(false);
-    }
+    return () => chatAbortControllerRef.current?.abort();
   }, [isOpen]);
+
+  useEffect(() => {
+    setIsMinimized(false);
+  }, [isOpen, openRequest]);
 
   // Initial welcome message (Apple-style clean greeting, short and precise)
   useEffect(() => {
@@ -85,14 +86,13 @@ export const AIChatbot: React.FC<AIChatbotProps> = ({ isOpen, onClose, selectedU
         {
           id: 'welcome',
           role: 'assistant',
-          content:
-            locale === 'en'
-              ? 'Welcome to Residencias Caroní! I am your Private Advisor, ready to share specifications across our 8 authored residences, technical plans, finishes, financial scenarios, or private viewings. How may I assist you?'
-              : '¡Bienvenido a Residencias Caroní! Soy su Asesor. Estoy a su disposición para brindarle información sobre las 8 residencias de autor, cotas técnicas, acabados de alta gama, simulación financiera o coordinar una visita privada. ¿En qué puedo orientarle hoy?',
+          content: en
+            ? `What would you like to know about ${subject}? I can help with floor plans, areas and finishes.`
+            : `¿Qué le gustaría saber sobre ${subject}? Puedo orientarle sobre planos, superficies y acabados.`,
         },
       ]);
     }
-  }, [isOpen, messages.length, locale]);
+  }, [isOpen, messages.length, en, subject]);
 
   // Auto-scroll chat messages
   useEffect(() => {
@@ -148,6 +148,7 @@ export const AIChatbot: React.FC<AIChatbotProps> = ({ isOpen, onClose, selectedU
         signal: abortController.signal,
         body: JSON.stringify({
           history: newMessages,
+          locale,
           // El servidor construye el contexto a partir del id de la unidad
           unitId: selectedUnit?.id,
         }),
@@ -267,7 +268,7 @@ export const AIChatbot: React.FC<AIChatbotProps> = ({ isOpen, onClose, selectedU
               type="button"
               onClick={() => setIsMinimized(false)}
               className="flex items-center min-h-11 gap-2.5 cursor-pointer hover:bg-white transition-opacity min-w-0"
-              title="Abrir Asesor"
+              title={formatMessage({ id: 'advisor.aria' })}
             >
               <div className="w-8 h-8 rounded-full bg-white shadow-[0_2px_8px_rgba(0,0,0,0.06)] border border-black/[0.04] flex items-center justify-center shrink-0">
                 <MessageSquare className="w-4 h-4 text-[#8C7452]" />
@@ -275,16 +276,16 @@ export const AIChatbot: React.FC<AIChatbotProps> = ({ isOpen, onClose, selectedU
               <div className="flex flex-col text-left min-w-0">
                 <div className="flex items-center gap-2">
                   <span className="font-display font-semibold text-xs sm:text-sm text-[#1B1813]">
-                    Asesor
+                    {en ? 'Advisor' : 'Asesor'}
                   </span>
                   {/* Apple-style pulsing indicator dot */}
-                  <span className="relative flex h-1.5 w-1.5" title="En línea">
+                  <span className="relative flex h-1.5 w-1.5" aria-hidden="true">
                     <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
                     <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-emerald-500" />
                   </span>
                 </div>
                 <span className="font-meta text-[10px] text-[#5A554A] tracking-wider uppercase truncate max-w-[150px] sm:max-w-[200px]">
-                  Residencias Caroní · Abrir
+                  {subject}
                 </span>
               </div>
             </button>
@@ -293,16 +294,14 @@ export const AIChatbot: React.FC<AIChatbotProps> = ({ isOpen, onClose, selectedU
               <button
                 onClick={() => setIsMinimized(false)}
                 className="w-11 h-11 rounded-full bg-black/[0.04] hover:bg-black/[0.08] text-[#5A554A] hover:text-[#1B1813] flex items-center justify-center transition-all cursor-pointer"
-                title="Maximizar"
-                aria-label="Maximizar Asesor"
+                aria-label={en ? 'Expand advisor' : 'Maximizar Asesor'}
               >
                 <Maximize2 className="w-3.5 h-3.5" />
               </button>
               <button
                 onClick={onClose}
                 className="w-11 h-11 rounded-full bg-black/[0.04] hover:bg-rose-700 hover:text-white text-[#5A554A] flex items-center justify-center transition-all cursor-pointer"
-                title="Cerrar"
-                aria-label="Cerrar Asesor"
+                aria-label={en ? 'Close advisor' : 'Cerrar Asesor'}
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -315,7 +314,7 @@ export const AIChatbot: React.FC<AIChatbotProps> = ({ isOpen, onClose, selectedU
             ref={panelRef}
             role="dialog"
             aria-modal={isMobile ? true : undefined}
-            aria-label="Asesor de Residencias Caroní"
+            aria-label={formatMessage({ id: 'advisor.title' })}
             initial={{ opacity: 0, y: 20, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 20, scale: 0.96 }}
@@ -365,7 +364,7 @@ export const AIChatbot: React.FC<AIChatbotProps> = ({ isOpen, onClose, selectedU
                     )}
                   </div>
                   <p className="font-meta text-[10px] text-[#5A554A] tracking-widest uppercase truncate">
-                    Residencias Caroní · Altamira
+                    {subject}
                   </p>
                 </div>
               </div>
@@ -375,16 +374,14 @@ export const AIChatbot: React.FC<AIChatbotProps> = ({ isOpen, onClose, selectedU
                 <button
                   onClick={() => setIsMinimized(true)}
                   className="w-11 h-11 rounded-full bg-black/[0.04] hover:bg-black/[0.08] text-[#5A554A] hover:text-[#1B1813] flex items-center justify-center transition-all cursor-pointer"
-                  title="Minimizar"
-                  aria-label="Minimizar Asesor"
+                  aria-label={en ? 'Minimize advisor' : 'Minimizar Asesor'}
                 >
                   <Minus className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                 </button>
                 <button
                   onClick={onClose}
                   className="w-11 h-11 rounded-full bg-black/[0.04] hover:bg-rose-700 hover:text-white text-[#5A554A] flex items-center justify-center transition-all cursor-pointer shadow-2xs"
-                  title="Cerrar"
-                  aria-label="Cerrar Asesor"
+                  aria-label={en ? 'Close advisor' : 'Cerrar Asesor'}
                 >
                   <X className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                 </button>
@@ -422,7 +419,10 @@ export const AIChatbot: React.FC<AIChatbotProps> = ({ isOpen, onClose, selectedU
               <div ref={messagesEndRef} />
             </div>
 
-            {/* Apple-style Frosted Input Dock */}
+            <a className="px-5 min-h-11 flex items-center text-sm text-[#453A2C] underline underline-offset-4 bg-white/90"
+              href={'mailto:' + BRAND_INFO.contactEmail + '?subject=' + encodeURIComponent(subject)}>
+              {en ? 'Email the Añil team' : 'Escribir al equipo de Añil'}
+            </a>
             <form
               onSubmit={handleFormSubmit}
               className={`p-3.5 bg-white/70 backdrop-blur-2xl border-t border-black/[0.05] shrink-0 sticky bottom-0 z-30 ${
@@ -447,8 +447,7 @@ export const AIChatbot: React.FC<AIChatbotProps> = ({ isOpen, onClose, selectedU
                   type="submit"
                   disabled={!inputValue.trim() || isLoadingText}
                   className="absolute right-0 w-11 h-11 rounded-full bg-[#1B1813] hover:bg-[#705536] text-white disabled:bg-black/10 disabled:text-black/30 flex items-center justify-center transition-all cursor-pointer shadow-sm active:scale-95"
-                  title="Enviar consulta"
-                  aria-label="Enviar consulta"
+                  aria-label={en ? 'Send question' : 'Enviar consulta'}
                 >
                   <Send className="w-3.5 h-3.5" />
                 </button>

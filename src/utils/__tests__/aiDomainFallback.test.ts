@@ -1,21 +1,23 @@
 import { describe, it, expect } from 'vitest';
 import { getDomainFallbackReply } from '../aiDomainFallback';
 import { UNITS_DATA } from '../../data/brandData';
+import { AI_PROMPTS } from '../../config/aiConfig';
+import { buildProjectContext } from '../../config/aiContext';
 
 describe('aiDomainFallback (Catálogo Offline Bilingüe ES/EN)', () => {
-  it('devuelve las unidades disponibles reales de UNITS_DATA en español', () => {
-    const expectedAvailableCount = UNITS_DATA.filter((u) => u.status === 'disponible').length;
+  it('no presenta estados locales como inventario en tiempo real', () => {
     const reply = getDomainFallbackReply('¿Qué unidades están disponibles?', undefined, 'es');
 
-    expect(reply).toContain(`${expectedAvailableCount} unidades disponibles`);
+    expect(reply).toContain('no indica disponibilidad en tiempo real');
+    expect(reply).not.toContain('unidades disponibles');
     expect(reply).toContain('Residencias Caroní');
   });
 
   it('devuelve respuesta en inglés al especificar locale="en"', () => {
     const reply = getDomainFallbackReply('What units are currently available?', undefined, 'en');
 
-    expect(reply).toContain('authored residences');
-    expect(reply).toContain('offline catalog');
+    expect(reply).toContain('does not show live availability');
+    expect(reply).toContain('Añil Arquitectura');
   });
 
   it('detalla ficha verificada de una residencia específica (Mirador Norte)', () => {
@@ -29,13 +31,25 @@ describe('aiDomainFallback (Catálogo Offline Bilingüe ES/EN)', () => {
     expect(replyEn).toContain(String(mirador.parkingSpots));
   });
 
-  it('responde precios referenciales y protocolo LOI sin conectividad', () => {
+  it('remite las consultas comerciales de la residencia a Añil sin cotizar', () => {
     const replyEs = getDomainFallbackReply('¿Cuál es el precio y proceso de reserva?', 'jardin-sur', 'es');
     const replyEn = getDomainFallbackReply('What is the price range and escrow process?', 'jardin-sur', 'en');
 
-    expect(replyEs).toContain('$2.400 a $3.000 USD');
-    expect(replyEs).toContain('Escrow');
-    expect(replyEn).toContain('$2,400 to $3,000 USD');
-    expect(replyEn).toContain('Escrow');
+    expect(replyEs).toContain('Jardín Sur');
+    expect(replyEn).toContain('South Garden');
+    for (const reply of [replyEs, replyEn]) {
+      expect(reply).toContain('Añil Arquitectura');
+      expect(reply).not.toMatch(/\$|USD/);
+    }
+  });
+
+  it.each(UNITS_DATA)('usa las áreas de $name sin estimar precios o estado', unit => {
+    const prompt = AI_PROMPTS.getChatSystemInstruction(buildProjectContext(unit));
+    const reply = getDomainFallbackReply('¿Qué superficie tiene?', unit.id);
+    const en = getDomainFallbackReply('How many bedrooms?', unit.name, 'en');
+    for (const text of [prompt, reply, en]) {
+      expect(text).toContain(String(unit.totalArea));
+      expect(text).not.toMatch(/\$|USD|Estado:|Status:/);
+    }
   });
 });

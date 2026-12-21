@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowLeft, ArrowRight, ArrowUpRight, Images, PanelsTopLeft } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ArrowUpRight, Box, Images, MessageSquare, PanelsTopLeft } from 'lucide-react';
 import { useIntl } from 'react-intl';
 import { RESIDENCE_VIEWS } from '../../data/curatedViews';
 import { trackConversionEvent, trackResidenceStep } from '../../services/analyticsService';
@@ -7,12 +7,14 @@ import type { UnitData } from '../../types/brand';
 import { OptimizedPicture } from '../ui/OptimizedPicture';
 import { FloorPlanSchema } from '../ui/drawings/FloorPlanSchema';
 
-interface SheetProps {
+export interface SheetProps {
   unit: UnitData;
+  onOpen3D: (unit: UnitData) => void;
+  onOpenAdvisor: (unit: UnitData) => void;
   onRequestVisit: (unit: UnitData) => void;
 }
 
-export function ResidenceSheet({ unit, onRequestVisit }: SheetProps) {
+export function ResidenceSheet({ unit, onRequestVisit, onOpen3D, onOpenAdvisor }: SheetProps) {
   const { formatMessage, locale } = useIntl();
   const t = (key: string) => formatMessage({ id: 'catalog.' + key });
 
@@ -27,14 +29,25 @@ export function ResidenceSheet({ unit, onRequestVisit }: SheetProps) {
       <ResidenceMedia key={unit.id} unit={unit} />
       <p className="mt-5 font-serif text-xl lg:text-2xl leading-tight text-[#453A2C]">{t('story.' + unit.code)}</p>
       <ResidenceAreas unit={unit} />
-      <button type="button" className="mt-5 inline-flex items-center justify-center gap-5 min-h-12 bg-[#1B1813] hover:bg-[#544531] text-[#FAF9F6] px-6 text-sm font-medium cursor-pointer"
-        onClick={() => {
-          trackConversionEvent('cta_schedule_click', { section: 'residencias', unitId: unit.id });
-          trackResidenceStep('residence_visit_open', locale, unit.id);
-          onRequestVisit(unit);
-        }}>
-        {formatMessage({ id: 'cta.button.schedule' })}<ArrowUpRight size={17} aria-hidden="true" />
-      </button>
+      <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm font-medium">
+        <button type="button" aria-haspopup="dialog"
+          className="inline-flex w-full sm:w-auto items-center justify-center gap-5 min-h-12 bg-[#1B1813] hover:bg-[#544531] text-[#FAF9F6] px-6 cursor-pointer"
+          onClick={() => {
+            trackConversionEvent('cta_schedule_click', { section: 'residencias', unitId: unit.id });
+            trackResidenceStep('residence_visit_open', locale, unit.id);
+            onRequestVisit(unit);
+          }}>
+          {formatMessage({ id: 'cta.button.schedule' })}<ArrowUpRight size={17} aria-hidden="true" />
+        </button>
+        <button type="button" aria-haspopup="dialog" onClick={() => onOpen3D(unit)}
+          className="inline-flex min-h-11 items-center gap-2 cursor-pointer hover:underline underline-offset-4">
+          <Box size={17} aria-hidden="true" />{t('model')}
+        </button>
+        <button type="button" aria-haspopup="dialog" onClick={() => onOpenAdvisor(unit)}
+          className="inline-flex min-h-11 items-center gap-2 cursor-pointer hover:underline underline-offset-4">
+          <MessageSquare size={17} aria-hidden="true" />{t('advisor')}
+        </button>
+      </div>
     </>
   );
 }

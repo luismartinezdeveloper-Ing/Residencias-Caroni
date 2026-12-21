@@ -5,7 +5,9 @@ import { Lock, Unlock, ShieldCheck, X, Sparkles, CheckCircle2, Building, Send, K
 import { useConfidentiality } from '../../context/ConfidentialityContext';
 import { submitLeadToGoogleSheets } from '../../services/leadService';
 import { CaroniIsotype } from '../ui/CaroniIsotype';
-import { BRAND_INFO, UNITS_DATA } from '../../data/brandData';
+import { useIntl } from 'react-intl';
+import { UNITS_DATA } from '../../data/brandData';
+import type { UnitData } from '../../types/brand';
 
 import { validateFullName, validateEmailAddress, validatePhoneNumber } from '../../utils/leadValidation';
 import { trackConversionEvent } from '../../services/analyticsService';
@@ -13,10 +15,8 @@ import { trackConversionEvent } from '../../services/analyticsService';
 interface LeadGateModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onUnlocked: () => void;
-  title?: string;
-  subtitle?: string;
-  sourceTrigger?: string;
+  onUnlocked: (unit?: UnitData) => void;
+  selectedUnit?: UnitData;
 }
 
 const COUNTRY_CODES = [
@@ -36,10 +36,11 @@ export const LeadGateModal: React.FC<LeadGateModalProps> = ({
   isOpen,
   onClose,
   onUnlocked,
-  title = 'Desbloquear Visor 3D y Precios de Preventa',
-  subtitle = 'Complete el formulario para acceder de forma inmediata al modelo tridimensional interactivo, la lista de precios oficial por m² y la información técnica de Residencias Caroní.',
-  sourceTrigger = 'Hero Funnel',
+  selectedUnit,
 }) => {
+  const { locale, formatMessage } = useIntl();
+  const en = locale === 'en';
+  const sourceTrigger = selectedUnit?.name ?? 'Visor 3D';
   const { unlockWithLead, authenticate } = useConfidentiality();
 
   // Mode: 'register' | 'code' | 'settings'
@@ -51,7 +52,7 @@ export const LeadGateModal: React.FC<LeadGateModalProps> = ({
   const [countryCode, setCountryCode] = useState('+58');
   const [phone, setPhone] = useState('');
   const [interestType, setInterestType] = useState<'inversion' | 'vivienda' | 'family_office' | 'otro'>('inversion');
-  const [preferredUnit, setPreferredUnit] = useState<string>('Todas / Por Definir');
+  const [preferredUnit, setPreferredUnit] = useState(selectedUnit?.name ?? 'Todas / Por Definir');
   const [vipCode, setVipCode] = useState('');
 
   // Honeypot anti-bot (invisible para humanos)
@@ -67,6 +68,15 @@ export const LeadGateModal: React.FC<LeadGateModalProps> = ({
   const reducedMotion = useReducedMotion();
   const panelRef = useModalA11y<HTMLDivElement>(isOpen, onClose);
 
+  React.useEffect(() => {
+    if (!isOpen || !isSuccess) return;
+    const timer = window.setTimeout(() => {
+      if (botHoneypot.trim()) onClose();
+      else onUnlocked(UNITS_DATA.find(unit => unit.name === preferredUnit));
+    }, 800);
+    return () => window.clearTimeout(timer);
+  }, [isOpen, isSuccess, botHoneypot, preferredUnit, onUnlocked, onClose]);
+
   if (!isOpen) return null;
 
   const handleSubmitLead = async (e: React.FormEvent) => {
@@ -76,37 +86,28 @@ export const LeadGateModal: React.FC<LeadGateModalProps> = ({
     // 1. Detección silenciosa de robots (Honeypot Trap)
     if (botHoneypot.trim()) {
       // Simular éxito sin almacenar spam ni gastar cuota de red
-      setIsSubmitting(true);
-      setTimeout(() => {
-        setIsSubmitting(false);
-        setIsSuccess(true);
-        setTimeout(() => {
-          setIsSuccess(false);
-          onClose();
-          onUnlocked();
-        }, 800);
-      }, 500);
+      setIsSuccess(true);
       return;
     }
 
     // 2. Validación de Nombre Completo
     const nameValidation = validateFullName(fullName);
     if (!nameValidation.isValid) {
-      setErrorMsg(nameValidation.error || 'Por favor ingrese su nombre y apellido.');
+      setErrorMsg(formatMessage({ id: 'dialog.invalidName' }));
       return;
     }
 
     // 3. Validación de Email y Bloqueo de Correos Desechables
     const emailValidation = validateEmailAddress(email);
     if (!emailValidation.isValid) {
-      setErrorMsg(emailValidation.error || 'Por favor ingrese una dirección de correo válida.');
+      setErrorMsg(formatMessage({ id: 'visit.invalidEmail' }));
       return;
     }
 
     // 4. Validación Estricta de Teléfono y Prefijos por País
     const phoneValidation = validatePhoneNumber(phone, countryCode);
     if (!phoneValidation.isValid) {
-      setErrorMsg(phoneValidation.error || 'Por favor ingrese un número de teléfono de contacto válido.');
+      setErrorMsg(formatMessage({ id: 'visit.invalidPhone' }));
       return;
     }
 
@@ -125,7 +126,7 @@ export const LeadGateModal: React.FC<LeadGateModalProps> = ({
       });
 
       if (!result.success) {
-        setErrorMsg('No pudimos validar sus datos. Verifique su correo y teléfono e intente nuevamente.');
+        setErrorMsg(en ? 'Please check your email and phone number and try again.' : 'No pudimos validar sus datos. Verifique su correo y teléfono e intente nuevamente.');
         setIsSubmitting(false);
         return;
       }
@@ -138,16 +139,9 @@ export const LeadGateModal: React.FC<LeadGateModalProps> = ({
       });
       setIsSuccess(true);
 
-      // Smooth delay so the user feels the luxury unlock experience
-      setTimeout(() => {
-        setIsSuccess(false);
-        setIsSubmitting(false);
-        onClose();
-        onUnlocked();
-      }, 1000);
     } catch (err: any) {
       console.error(err);
-      setErrorMsg('Ocurrió un inconveniente al registrar sus datos. Intente nuevamente.');
+      setErrorMsg(en ? 'Registration failed. Please try again.' : 'Ocurrió un inconveniente al registrar sus datos. Intente nuevamente.');
       setIsSubmitting(false);
     }
   };
@@ -156,7 +150,7 @@ export const LeadGateModal: React.FC<LeadGateModalProps> = ({
     e.preventDefault();
     setErrorMsg(null);
     if (!vipCode.trim()) {
-      setErrorMsg('Ingrese un código de invitación válido.');
+      setErrorMsg(en ? 'Enter a valid invitation code.' : 'Ingrese un código de invitación válido.');
       return;
     }
 
@@ -166,13 +160,8 @@ export const LeadGateModal: React.FC<LeadGateModalProps> = ({
         source: sourceTrigger,
       });
       setIsSuccess(true);
-      setTimeout(() => {
-        setIsSuccess(false);
-        onClose();
-        onUnlocked();
-      }, 700);
     } else {
-      setErrorMsg('Código no reconocido. Puede registrar sus datos en la pestaña principal para solicitar acceso.');
+      setErrorMsg(en ? 'Code not recognized. Use the registration tab to request access.' : 'Código no reconocido. Puede registrar sus datos en la pestaña principal para solicitar acceso.');
     }
   };
 
@@ -183,17 +172,12 @@ export const LeadGateModal: React.FC<LeadGateModalProps> = ({
       phone: '4140000000',
       countryCode: '+58',
       interestType: 'inversion' as const,
-      preferredUnit: 'Residencia 03 Norte',
+      preferredUnit,
       source: 'Pase Rápido Demo',
     };
     submitLeadToGoogleSheets(demoLead).then((res) => {
       unlockWithLead(res.lead);
       setIsSuccess(true);
-      setTimeout(() => {
-        setIsSuccess(false);
-        onClose();
-        onUnlocked();
-      }, 500);
     });
   };
 
@@ -208,7 +192,7 @@ export const LeadGateModal: React.FC<LeadGateModalProps> = ({
         <motion.div
           ref={panelRef}
           role="dialog"
-          lang="es"
+          lang={locale}
           aria-modal="true"
           aria-labelledby={titleId}
           tabIndex={-1}
@@ -226,8 +210,7 @@ export const LeadGateModal: React.FC<LeadGateModalProps> = ({
             type="button"
             onClick={onClose}
             className="absolute top-3.5 right-3.5 w-11 h-11 flex items-center justify-center text-[#A6A092] hover:text-[#EFEBE0] hover:bg-[#FAF9F6]/10 rounded-full transition-colors cursor-pointer z-20"
-            title="Cerrar modal"
-            aria-label="Cerrar modal"
+            aria-label={formatMessage({ id: 'dialog.close' })}
           >
             <X className="w-5 h-5" />
           </button>
@@ -239,16 +222,16 @@ export const LeadGateModal: React.FC<LeadGateModalProps> = ({
                 <CaroniIsotype size={18} color="#8C7452" />
               </div>
               <span className="font-meta text-[10px] tracking-[0.24em] text-[#C9A86A] uppercase font-semibold">
-                ACCESO PRIVADO
+                {en ? 'Private access' : 'Acceso privado'}
               </span>
             </div>
 
             <h2 id={titleId} className="font-display text-3xl sm:text-4xl text-[#FAF9F6] tracking-tight leading-none pr-6">
-              {title}
+              {selectedUnit ? formatMessage({ id: 'catalog.name.' + selectedUnit.code }) : 'Residencias Caroní'}
             </h2>
 
             <p className="font-serif italic text-xs sm:text-[13px] text-[#A6A092] mt-1.5 leading-relaxed">
-              {subtitle}
+              {en ? 'Complete the form or enter your invitation code to explore Caroní in 3D.' : 'Complete el formulario o ingrese su código de invitación para explorar Caroní en 3D.'}
             </p>
 
             {/* Switch Tabs (Registro vs Código VIP vs Google Sheets Config) */}
@@ -264,7 +247,7 @@ export const LeadGateModal: React.FC<LeadGateModalProps> = ({
                       : 'text-[#A6A092] hover:text-[#EFEBE0]'
                   }`}
                 >
-                  Formulario Rápido
+                  {en ? 'Registration' : 'Formulario rápido'}
                 </button>
                 <button
                   type="button"
@@ -277,7 +260,7 @@ export const LeadGateModal: React.FC<LeadGateModalProps> = ({
                   }`}
                 >
                   <KeyRound className="w-3 h-3" />
-                  <span>Código de Invitación</span>
+                  <span>{en ? 'Invitation code' : 'Código de invitación'}</span>
                 </button>
               </div>
 
@@ -306,15 +289,11 @@ export const LeadGateModal: React.FC<LeadGateModalProps> = ({
                   <CheckCircle2 className="w-8 h-8" />
                 </div>
                 <h4 className="font-display text-2xl text-[#EFEBE0]">
-                  ¡Acceso Desbloqueado Exitosamente!
+                  {en ? 'Access granted' : 'Acceso concedido'}
                 </h4>
                 <p className="font-serif italic text-sm text-[#A6A092] max-w-md mx-auto">
-                  Sus datos han sido acreditados de forma confidencial. Inicializando el visor 3D interactivo y la información privada de disponibilidad...
+                  {en ? 'Opening the 3D viewer…' : 'Abriendo el visor 3D…'}
                 </p>
-                <div className="flex justify-center items-center space-x-2 text-[#C9A86A] font-meta text-[11px] uppercase tracking-widest pt-2">
-                  <Sparkles className="w-4 h-4 animate-spin" />
-                  <span>Cargando escena y cotizaciones...</span>
-                </div>
               </motion.div>
             ) : activeTab === 'settings' ? (
               /* System Architecture Status Drawer (DEV only) */
@@ -350,13 +329,13 @@ export const LeadGateModal: React.FC<LeadGateModalProps> = ({
               <form onSubmit={handleVipCodeSubmit} className="space-y-4">
                 <div>
                   <label htmlFor={titleId + "-code"} className="block font-meta text-[10px] uppercase tracking-wider text-[#A6A092] mb-1">
-                    Código de Invitación VIP o Acceso Directo
+                    {en ? 'Invitation code' : 'Código de invitación'}
                   </label>
                   <input id={titleId + "-code"}
                     type="text"
                     value={vipCode}
                     onChange={(e) => setVipCode(e.target.value)}
-                    placeholder="Ingrese su código de invitación"
+                    placeholder={en ? 'Enter your code' : 'Ingrese su código de invitación'}
                     className="w-full min-h-[44px] bg-[#1C1813] border border-[#FAF9F6]/15 rounded-xl px-4 py-3 text-base sm:text-sm text-[#EFEBE0] font-mono uppercase tracking-widest focus:outline-hidden focus:border-[#8C7452] transition-colors"
                   />
                 </div>
@@ -373,7 +352,7 @@ export const LeadGateModal: React.FC<LeadGateModalProps> = ({
                     className="btn-apple btn-apple-bronze flex-1 min-h-[46px] font-meta font-bold text-xs py-3 px-6"
                   >
                     <Unlock className="w-4 h-4" />
-                    <span>Validar Código y Desbloquear</span>
+                    <span>{en ? 'Verify code' : 'Validar código'}</span>
                   </button>
                   {import.meta.env.DEV && (
                     <button
@@ -408,14 +387,14 @@ export const LeadGateModal: React.FC<LeadGateModalProps> = ({
                 <div>
                   <label htmlFor={titleId + "-name"} className="block font-meta text-[10px] uppercase tracking-wider text-[#C9C4B5] mb-1.5 flex items-center space-x-1.5">
                     <User className="w-3 h-3 text-[#C9A86A]" />
-                    <span>Nombre y Apellido *</span>
+                    <span>{en ? 'Full name' : 'Nombre y Apellido'} *</span>
                   </label>
                   <input id={titleId + "-name"}
                     type="text"
                     required
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
-                    placeholder="Ej. Dr. Carlos Mendoza Arria"
+                    placeholder="Carlos Mendoza Arria"
                     className="w-full min-h-[44px] bg-[#1C1813] border border-[#FAF9F6]/15 rounded-xl px-3.5 py-2.5 text-base sm:text-xs text-[#EFEBE0] focus:outline-hidden focus:border-[#8C7452] transition-colors placeholder:text-[#A6A092]"
                   />
                 </div>
@@ -425,7 +404,7 @@ export const LeadGateModal: React.FC<LeadGateModalProps> = ({
                   <div className="sm:col-span-6">
                     <label htmlFor={titleId + "-email"} className="block font-meta text-[10px] uppercase tracking-wider text-[#C9C4B5] mb-1.5 flex items-center space-x-1.5">
                       <Mail className="w-3 h-3 text-[#C9A86A]" />
-                      <span>Email Corporativo / Personal *</span>
+                      <span>{formatMessage({ id: 'visit.email' })} *</span>
                     </label>
                     <input id={titleId + "-email"}
                       type="email"
@@ -440,11 +419,11 @@ export const LeadGateModal: React.FC<LeadGateModalProps> = ({
                   <div className="sm:col-span-6">
                     <label htmlFor={titleId + "-phone"} className="block font-meta text-[10px] uppercase tracking-wider text-[#C9C4B5] mb-1.5 flex items-center space-x-1.5">
                       <Smartphone className="w-3 h-3 text-[#C9A86A]" />
-                      <span>WhatsApp / Teléfono *</span>
+                      <span>WhatsApp / {formatMessage({ id: 'visit.phone' })} *</span>
                     </label>
                     <div className="flex gap-1.5">
                       <select
-                        aria-label="Código de país del teléfono"
+                        aria-label={formatMessage({ id: 'visit.code' })}
                         value={countryCode}
                         onChange={(e) => setCountryCode(e.target.value)}
                         className="min-h-[44px] bg-[#1C1813] border border-[#FAF9F6]/15 rounded-xl px-2 py-2.5 text-base sm:text-xs text-[#EFEBE0] focus:outline-hidden focus:border-[#8C7452] cursor-pointer shrink-0"
@@ -470,13 +449,13 @@ export const LeadGateModal: React.FC<LeadGateModalProps> = ({
                 {/* Profile / Interest Type */}
                 <fieldset>
                   <legend className="block font-meta text-[10px] uppercase tracking-wider text-[#C9C4B5] mb-1.5">
-                    Perfil de Interés
+                    {en ? 'Interest' : 'Perfil de interés'}
                   </legend>
                   <div className="grid grid-cols-1 min-[380px]:grid-cols-3 gap-2">
                     {[
-                      { id: 'inversion', label: 'Inversión', desc: 'Patrimonio & Renta' },
-                      { id: 'vivienda', label: 'Vivienda', desc: 'Residencia Propia' },
-                      { id: 'family_office', label: 'Family Office', desc: 'Fondo o Grupo' },
+                      { id: 'inversion', label: en ? 'Investment' : 'Inversión', desc: en ? 'Assets & income' : 'Patrimonio y renta' },
+                      { id: 'vivienda', label: en ? 'Home' : 'Vivienda', desc: en ? 'Personal use' : 'Residencia propia' },
+                      { id: 'family_office', label: 'Family Office', desc: en ? 'Fund or group' : 'Fondo o grupo' },
                     ].map((p) => {
                       const isActive = interestType === p.id;
                       return (
@@ -492,29 +471,30 @@ export const LeadGateModal: React.FC<LeadGateModalProps> = ({
                           }`}
                         >
                           <div className="font-meta text-[10px] font-semibold">{p.label}</div>
-                          <div className="text-[10px] text-[#C9C4B5] truncate">{p.desc}</div>
+                          <div className="text-[10px] text-[#C9C4B5]">{p.desc}</div>
                         </button>
                       );
                     })}
                   </div>
                 </fieldset>
 
-                {/* Preferred Typology */}
-                <div>
-                  <label htmlFor={titleId + "-unit"} className="block font-meta text-[10px] uppercase tracking-wider text-[#C9C4B5] mb-1.5">
-                    Tipología de Preferencia (Opcional)
-                  </label>
-                  <select id={titleId + "-unit"}
-                    value={preferredUnit}
-                    onChange={(e) => setPreferredUnit(e.target.value)}
-                    className="w-full min-h-[44px] bg-[#1C1813] border border-[#FAF9F6]/15 rounded-xl px-3.5 py-2.5 text-base sm:text-xs text-[#EFEBE0] focus:outline-hidden focus:border-[#8C7452] cursor-pointer"
-                  >
-                    <option value="Todas / Por Definir">Todas las residencias (Deseo evaluar el portafolio completo)</option>
-                    <option value="Jardines PB (930 - 1.030 m²)">Jardines PB — Dúplex con jardín privado (930 - 1.030 m²)</option>
-                    <option value="Plantas Tipo P2 / P3 (415 m²)">Residencias Tipo P2 / P3 — Frente al Ávila (415 m²)</option>
-                    <option value="Miradores P4 (780 - 810 m²)">Miradores P4 — Terrazas panorámicas y piscina (780 - 810 m²)</option>
-                  </select>
-                </div>
+                {!selectedUnit && (
+                  <div>
+                    <label htmlFor={titleId + "-unit"} className="block font-meta text-[10px] uppercase tracking-wider text-[#C9C4B5] mb-1.5">
+                      {en ? 'Preferred residence (optional)' : 'Residencia de preferencia (opcional)'}
+                    </label>
+                    <select id={titleId + "-unit"}
+                      value={preferredUnit}
+                      onChange={(e) => setPreferredUnit(e.target.value)}
+                      className="w-full min-h-[44px] bg-[#1C1813] border border-[#FAF9F6]/15 rounded-xl px-3.5 py-2.5 text-base sm:text-xs text-[#EFEBE0] focus:outline-hidden focus:border-[#8C7452] cursor-pointer"
+                    >
+                      <option value="Todas / Por Definir">{en ? 'All residences' : 'Todas las residencias'}</option>
+                      {UNITS_DATA.map(unit => (
+                        <option key={unit.id} value={unit.name}>{formatMessage({ id: 'catalog.name.' + unit.code })}</option>
+                      ))}
+                    </select>
+                  </div>
+                )}
 
                 {/* Error Box */}
                 {errorMsg && (
@@ -533,12 +513,12 @@ export const LeadGateModal: React.FC<LeadGateModalProps> = ({
                     {isSubmitting ? (
                       <>
                         <Sparkles className="w-4 h-4 animate-spin text-[#14120E]" />
-                        <span>Acreditando acceso privado...</span>
+                        <span>{en ? 'Checking access…' : 'Acreditando acceso privado…'}</span>
                       </>
                     ) : (
                       <>
                         <Unlock className="w-4 h-4 text-[#14120E]" />
-                        <span>DESBLOQUEAR VISOR 3D Y PRECIOS AHORA</span>
+                        <span>{en ? 'Open 3D viewer' : 'Abrir visor 3D'}</span>
                         <span>→</span>
                       </>
                     )}
@@ -547,7 +527,7 @@ export const LeadGateModal: React.FC<LeadGateModalProps> = ({
                   <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-meta text-[#A6A092] pt-1">
                     <span className="flex items-center space-x-1">
                        <ShieldCheck className="w-3.5 h-3.5 text-[#C9A86A] shrink-0" />
-                       <span>Privacidad estricta · Sin intermediarios</span>
+                       <span>{en ? 'Private · No intermediaries' : 'Privacidad estricta · Sin intermediarios'}</span>
                     </span>
                     {import.meta.env.DEV && (
                       <button
@@ -568,7 +548,7 @@ export const LeadGateModal: React.FC<LeadGateModalProps> = ({
           {/* Footer note */}
           <div className="bg-[#0E0C0A] px-5 sm:px-6 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-[#FAF9F6]/10 flex flex-col sm:flex-row items-center justify-between text-[10px] font-meta text-[#A6A092] gap-1 text-center sm:text-left">
             <span>Añil Arquitectura · Fideicomiso Residencias Caroní MMXXVIII</span>
-            <span className="text-[#C9A86A]">Acreditación Privada Activa</span>
+            <span className="text-[#C9A86A]">{en ? 'Private access' : 'Acceso privado'}</span>
           </div>
         </motion.div>
       </div>

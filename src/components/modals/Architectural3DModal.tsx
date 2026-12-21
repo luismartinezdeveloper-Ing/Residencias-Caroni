@@ -20,6 +20,7 @@ import { Studio3DHeader } from './3d/Studio3DHeader';
 import { Studio3DViewportOverlays } from './3d/Studio3DOverlays';
 import { FacadeLoadingBackdrop } from './3d/FacadeLoadingBackdrop';
 import {
+  getUnitFloorFilter,
   loadSavedStudioWorkspace,
   SavedStudioWorkspace,
   StudioPrimaryViewMode,
@@ -41,6 +42,7 @@ interface Architectural3DModalProps {
   isOpen: boolean;
   onClose: () => void;
   selectedUnit: UnitData;
+  restoreUnit?: boolean;
   onSelectUnit: (unit: UnitData) => void;
   initialViewMode?: StudioPrimaryViewMode;
   onRequestVisit?: (unit: UnitData) => void;
@@ -51,6 +53,7 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
   isOpen,
   onClose,
   selectedUnit,
+  restoreUnit = true,
   onSelectUnit,
   initialViewMode = 'assembled',
   onRequestVisit,
@@ -60,7 +63,13 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
   // Foco atrapado, devolución del foco y scroll bloqueado (en prod solo Entorno 3D gestiona Escape aquí)
   const dialogRef = useModalA11y<HTMLDivElement>(isOpen, onClose, { escape: onlyMaps3D });
 
-  const initialSavedRef = useRef<SavedStudioWorkspace | null>(loadSavedStudioWorkspace());
+  const [initialSaved] = useState<SavedStudioWorkspace | null>(() => {
+    const saved = loadSavedStudioWorkspace();
+    // Una cámara o un filtro de otro piso pueden ocultar la residencia elegida.
+    if (!saved || restoreUnit) return saved;
+    const compatible = saved.activeFloorFilter === 'ALL' || saved.activeFloorFilter === getUnitFloorFilter(selectedUnit);
+    return saved.selectedUnitId === selectedUnit.id && compatible ? saved : null;
+  });
   const sanitizedInitial: StudioPrimaryViewMode = onlyMaps3D
     ? 'maps3d'
     : typeof initialViewMode === 'string' &&
@@ -71,7 +80,7 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
   const [viewMode, setViewMode] = useState<StudioViewMode>(() => {
     if (onlyMaps3D) return 'maps3d';
     if (sanitizedInitial !== 'assembled') return sanitizedInitial;
-    return initialSavedRef.current?.viewMode ?? sanitizedInitial;
+    return initialSaved?.viewMode ?? sanitizedInitial;
   });
   const effectiveViewMode: StudioViewMode = onlyMaps3D ? 'maps3d' : viewMode;
 
@@ -112,7 +121,7 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
     onSelectUnit,
     viewMode: effectiveViewMode,
     setViewMode,
-    initialSaved: initialSavedRef.current,
+    initialSaved,
     onUserInteract: dismissGestureHint,
   });
 
@@ -143,7 +152,7 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
   const { restoreControlsFromSaved, getStudioCameraSnapshot } = engine;
   useEffect(() => {
     if (!isOpen) return;
-    const saved = loadSavedStudioWorkspace();
+    const saved = initialSaved;
     if (onlyMaps3D) {
       setViewMode('maps3d');
     } else if (sanitizedInitial !== 'assembled') {
@@ -158,7 +167,7 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
         if (restoredUnit) onSelectUnitRef.current(restoredUnit);
       }
     }
-  }, [isOpen, onlyMaps3D, sanitizedInitial, restoreControlsFromSaved]);
+  }, [isOpen, onlyMaps3D, sanitizedInitial, restoreControlsFromSaved, initialSaved]);
 
   // Capturar ángulo actual al entrar en Maps 3D y registrar analítica
   useEffect(() => {
@@ -310,7 +319,7 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
             ref={dialogRef}
             role="dialog"
             aria-modal="true"
-            aria-label={intl.formatMessage({ id: 'studio3d.dialogLabel' })}
+            aria-label={intl.formatMessage({ id: 'studio3d.dialogLabel' }) + ' · ' + intl.formatMessage({ id: 'catalog.name.' + selectedUnit.code })}
             tabIndex={-1}
             initial={{ opacity: 0, scale: 0.96, y: 14 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -323,6 +332,7 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
             }`}
           >
             <Studio3DHeader
+              unitName={intl.formatMessage({ id: 'catalog.name.' + selectedUnit.code })}
               viewMode={effectiveViewMode}
               onSelectViewMode={(mode) => {
                 if (!onlyMaps3D) setViewMode(mode);

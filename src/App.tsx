@@ -44,10 +44,11 @@ function MainAppContent() {
   const { openAuthModal, isAccredited, isAuthModalOpen } = useConfidentiality();
   const { isInRecoveryMode, reason, latencyMs, dismissBanner, recheckNow } = useServiceRecoveryMonitor();
   const [activeSection, setActiveSection] = useState<NavSection>('obra');
-  const [selectedUnit, setSelectedUnit] = useState<UnitData>(UNITS_DATA[0]);
+  const [chosenUnit, setSelectedUnit] = useState<UnitData>();
+  const selectedUnit = chosenUnit ?? UNITS_DATA[0];
   const [is3DModalOpen, setIs3DModalOpen] = useState<boolean>(false);
   const [isLeadGateOpen, setIsLeadGateOpen] = useState<boolean>(false);
-  const [isVoiceAdvisorOpen, setIsVoiceAdvisorOpen] = useState<boolean>(false);
+  const [advisorRequest, setAdvisorRequest] = useState(0);
   const [modalInitialViewMode, setModalInitialViewMode] = useState<'assembled' | 'maps3d'>(
     import.meta.env.PROD ? 'maps3d' : 'assembled'
   );
@@ -87,28 +88,26 @@ function MainAppContent() {
   };
 
   // Lead Gate / 3D Access Funnel Trigger
-  const handleOpen3DOrGate = (mode?: string | unknown) => {
-    const validModes: Array<'assembled' | 'maps3d'> = [
-      'assembled',
-      'maps3d',
-    ];
-    const safeMode: 'assembled' | 'maps3d' = import.meta.env.PROD
-      ? 'maps3d'
-      : typeof mode === 'string' && (validModes as string[]).includes(mode)
-        ? (mode as 'assembled' | 'maps3d')
-        : 'assembled';
-
+  const handleOpen3DOrGate = (unit?: UnitData, mode: 'assembled' | 'maps3d' = 'assembled') => {
+    const safeMode = import.meta.env.PROD ? 'maps3d' : mode;
+    if (unit) setSelectedUnit(unit);
+    setAdvisorRequest(0);
     setModalInitialViewMode(safeMode);
-    if (isAccredited) {
-      trackConversionEvent('model_3d_open', { mode: safeMode, unitId: selectedUnit.id });
-      setIs3DModalOpen(true);
-    } else {
-      trackConversionEvent('lead_gate_open', { mode: safeMode, unitId: selectedUnit.id });
-      setIsLeadGateOpen(true);
-    }
+    trackConversionEvent(isAccredited ? 'model_3d_open' : 'lead_gate_open', {
+      mode: safeMode, unitId: (unit ?? selectedUnit).id,
+    });
+    if (isAccredited) setIs3DModalOpen(true);
+    else setIsLeadGateOpen(true);
+  };
+
+  const handleOpenAdvisor = (unit?: UnitData) => {
+    if (unit) setSelectedUnit(unit);
+    trackConversionEvent('advisor_open', { unitId: (unit ?? selectedUnit).id });
+    setAdvisorRequest(request => request + 1);
   };
 
   const handleRequestVisit = (unit?: UnitData) => {
+    setAdvisorRequest(0);
     if (unit) setSelectedUnit(unit);
     setVisit({ unit });
   };
@@ -200,18 +199,19 @@ function MainAppContent() {
         onDismiss={dismissBanner}
       />
 
-      {/* Lead Gate Modal (Unlock 3D & Precios Funnel) */}
+      {/* Acceso privado al visor 3D */}
       {isLeadGateOpen && (
         <SilentErrorBoundary>
           <Suspense fallback={null}>
             <LeadGateModal
               isOpen={isLeadGateOpen}
               onClose={() => setIsLeadGateOpen(false)}
-              onUnlocked={() => {
+              onUnlocked={(unit) => {
+                if (unit) setSelectedUnit(unit);
                 setIsLeadGateOpen(false);
                 setIs3DModalOpen(true);
               }}
-              sourceTrigger={selectedUnit.name}
+              selectedUnit={chosenUnit}
             />
           </Suspense>
         </SilentErrorBoundary>
@@ -236,6 +236,7 @@ function MainAppContent() {
               isOpen={is3DModalOpen}
               onClose={() => setIs3DModalOpen(false)}
               selectedUnit={selectedUnit}
+              restoreUnit={!chosenUnit}
               onSelectUnit={setSelectedUnit}
               initialViewMode={modalInitialViewMode}
               onRequestVisit={(unit) => {
@@ -260,15 +261,14 @@ function MainAppContent() {
           reduced={storyMotion.reduced}
           unit={selectedUnit}
           onSelect={setSelectedUnit}
+          onOpen3D={handleOpen3DOrGate}
+          onOpenAdvisor={handleOpenAdvisor}
           onRequestVisit={handleRequestVisit}
         />
 
         <HorizontalGallery
           reducedMotion={storyMotion.reduced}
-          onOpen3DModal={(unit, mode) => {
-            if (unit) setSelectedUnit(unit);
-            handleOpen3DOrGate(mode || 'assembled');
-          }}
+          onOpen3DModal={handleOpen3DOrGate}
           onNavigatePlans={() => handleNavigate('elevacion')}
         />
 
@@ -277,10 +277,7 @@ function MainAppContent() {
           onNavigateContact={() => handleNavigate('contacto')}
           selectedUnit={selectedUnit}
           onSelectUnit={setSelectedUnit}
-          onInspectUnitDetails={(unit) => {
-            setSelectedUnit(unit);
-            handleOpen3DOrGate('assembled');
-          }}
+          onInspectUnitDetails={handleOpen3DOrGate}
         />
 
         <PrivateAdvisoryCTA
@@ -290,14 +287,11 @@ function MainAppContent() {
         />
       </main>
 
-      {!isVoiceAdvisorOpen && (
+      {!advisorRequest && (
         <div className="advisor-trigger fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] right-4 sm:bottom-5 sm:right-5 z-40 flex items-center">
           <button
             type="button"
-            onClick={() => {
-              trackConversionEvent('advisor_open', { unitId: selectedUnit.id });
-              setIsVoiceAdvisorOpen(true);
-            }}
+            onClick={() => handleOpenAdvisor()}
             className="btn-apple btn-apple-glass size-12 sm:size-13"
             title={intl.formatMessage({ id: 'advisor.title' })}
             aria-label={intl.formatMessage({ id: 'advisor.aria' })}
@@ -308,13 +302,15 @@ function MainAppContent() {
       )}
 
       {/* AIChatbot Modal (Voz en Tiempo Real & Asesoría Inmobiliaria - Lazy loaded with SilentErrorBoundary) */}
-      {isVoiceAdvisorOpen && (
+      {advisorRequest > 0 && (
         <SilentErrorBoundary>
           <Suspense fallback={null}>
             <AIChatbot
-              isOpen={isVoiceAdvisorOpen}
-              onClose={() => setIsVoiceAdvisorOpen(false)}
-              selectedUnit={selectedUnit}
+              key={chosenUnit?.id}
+              isOpen
+              openRequest={advisorRequest}
+              onClose={() => setAdvisorRequest(0)}
+              selectedUnit={chosenUnit}
             />
           </Suspense>
         </SilentErrorBoundary>

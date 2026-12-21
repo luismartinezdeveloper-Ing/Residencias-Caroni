@@ -21,6 +21,7 @@ interface Studio3DHeaderProps {
   onToggleFullscreen: () => void;
   onClose: () => void;
   onlyMaps3D?: boolean;
+  unitName?: string;
 }
 
 const VIEW_TABS: ReadonlyArray<{
@@ -59,6 +60,7 @@ export const Studio3DHeader: React.FC<Studio3DHeaderProps> = ({
   onToggleFullscreen,
   onClose,
   onlyMaps3D = import.meta.env.PROD,
+  unitName,
 }) => {
   const intl = useIntl();
   const visibleTabs = onlyMaps3D ? VIEW_TABS.filter((tab) => tab.id === 'maps3d') : VIEW_TABS;
@@ -69,9 +71,9 @@ export const Studio3DHeader: React.FC<Studio3DHeaderProps> = ({
     >
       <div className="flex items-center space-x-2 min-w-0 shrink">
         <CaroniIsotype size={24} color="#C9A86A" className="shrink-0 drop-shadow-sm" />
-        <div className="min-w-0 hidden min-[480px]:block">
+        <div className={onlyMaps3D ? 'min-w-0' : 'min-w-0 hidden min-[480px]:block'}>
           <div className="font-display text-base sm:text-lg text-[#FAF9F6] leading-none truncate [text-shadow:0_1px_12px_rgba(0,0,0,0.65)]">
-            {intl.formatMessage({ id: 'studio3d.header.title' })}
+            {unitName ?? intl.formatMessage({ id: 'studio3d.header.title' })}
           </div>
         </div>
       </div>
@@ -147,4 +149,3 @@ export const Studio3DHeader: React.FC<Studio3DHeaderProps> = ({
     </div>
   );
 };
-
