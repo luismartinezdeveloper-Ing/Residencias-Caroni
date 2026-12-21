@@ -57,6 +57,41 @@ async function audit(page: Page, selector: string) {
   expect(violations).toEqual([]);
 }
 
+test('Altamira: el paisaje da paso a la terraza y reaparece al retroceder', async ({ page }) => {
+  await page.goto('/');
+  const story = page.locator('#proyecto');
+  const landscape = story.locator('section').first();
+  const terraces = story.locator('section').last();
+  const scroll = (fraction: number) => story.evaluate((el, fraction) => {
+    window.scrollBy(0, el.getBoundingClientRect().top + (el.offsetHeight - innerHeight) * fraction);
+  }, fraction);
+  const caption = story.getByText(/Panorámica ilustrativa/);
+  const opacity = () => caption.evaluate(el => Number(getComputedStyle(el.parentElement!).opacity));
+  await scroll(0);
+  await expect(landscape).toHaveCSS('position', 'sticky');
+  await expect(caption).toBeInViewport();
+  await expect.poll(opacity).toBeGreaterThan(0.98);
+  await page.addScriptTag({ path: 'node_modules/axe-core/axe.min.js' });
+  await audit(page, '#proyecto');
+  await scroll(0.45);
+  await expect.poll(opacity).toBe(0);
+  await expect(landscape).toBeInViewport({ ratio: 0.99 });
+  await expect(terraces).toBeInViewport({ ratio: 0.4 });
+  await expect.poll(() => terraces.evaluate(el => parseFloat(getComputedStyle(el).borderTopLeftRadius)))
+    .toBeGreaterThan(35);
+  await scroll(1);
+  await expect(terraces.getByText('Arq. Juan Carlos Láncara')).toBeInViewport();
+  await expect.poll(() => terraces.locator('img').evaluate((img) => img.naturalWidth)).toBeGreaterThan(0);
+  await scroll(0);
+  await expect.poll(opacity).toBeGreaterThan(0.98);
+  await story.getByRole('button', { name: 'Reducir movimiento' }).click();
+  await expect(landscape).toHaveCSS('position', 'relative');
+  await expect(page.locator('#jardin-norte button').first()).toHaveAttribute('aria-pressed', 'true');
+  await scroll(0.45);
+  await expect.poll(opacity).toBe(1);
+  await expect(terraces).toHaveCSS('border-top-left-radius', '0px');
+});
+
 test('Jardín Norte: la curva se abre con el scroll y el botón permite volver', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));

@@ -1,15 +1,17 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowUpRight, Play, X } from 'lucide-react';
+import { motion, useScroll, useTransform } from 'motion/react';
 import { useIntl } from 'react-intl';
 import { getMediaAssetUrl } from '../../config/mediaConfig';
 import { trackConversionEvent } from '../../services/analyticsService';
 
 interface ResidenceHeroProps {
+  reduced?: boolean;
   onExplore?: () => void;
   onRequestVisit?: () => void;
 }
 
-export function ResidenceHero({ onExplore, onRequestVisit }: ResidenceHeroProps) {
+export function ResidenceHero({ onExplore, onRequestVisit, reduced = true }: ResidenceHeroProps) {
   const { formatMessage } = useIntl();
   const [film, setFilm] = useState<string | null>(null);
   const Explore = onExplore ? 'button' : 'a';
@@ -17,6 +19,9 @@ export function ResidenceHero({ onExplore, onRequestVisit }: ResidenceHeroProps)
   const player = useRef<HTMLVideoElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const restoreFocus = useRef(false);
+  const hero = useRef<HTMLElement>(null);
+  const { scrollYProgress } = useScroll({ target: hero, offset: ['start start', 'end start'] });
+  const drift = useTransform(scrollYProgress, [0, 1], ['0%', '32%']);
 
   function close() {
     restoreFocus.current = true;
@@ -54,9 +59,9 @@ export function ResidenceHero({ onExplore, onRequestVisit }: ResidenceHeroProps)
   }
 
   return (
-    <section id="obra" tabIndex={-1} className="relative isolate flex min-h-svh flex-col justify-end bg-[#1B1813] text-[#FAF9F6] pt-[calc(4rem+env(safe-area-inset-top))] lg:pt-[calc(5rem+env(safe-area-inset-top))] has-[video]:h-dvh has-[video]:overflow-clip">
-      <div className="absolute inset-0 -z-10" aria-hidden={Boolean(film)}>
-        <picture>
+    <section ref={hero} id="obra" tabIndex={-1} className="relative isolate flex min-h-svh flex-col justify-end bg-[#1B1813] text-[#FAF9F6] pt-[calc(4rem+env(safe-area-inset-top))] lg:pt-[calc(5rem+env(safe-area-inset-top))] has-[video]:h-dvh has-[video]:overflow-clip">
+      <div className="absolute inset-0 -z-10 overflow-hidden" aria-hidden={Boolean(film)}>
+        <motion.picture className="block size-full" style={{ y: reduced || film ? 0 : drift }}>
           <source media="(max-aspect-ratio: 2/3)" sizes="67svh"
             srcSet="/imagen/exterior/caroni-vertical-800.webp 800w, /imagen/exterior/caroni-vertical-1600.webp 1600w" />
           <img
@@ -69,7 +74,7 @@ export function ResidenceHero({ onExplore, onRequestVisit }: ResidenceHeroProps)
             height="800"
             className="size-full object-cover object-[50%_16%]"
           />
-        </picture>
+        </motion.picture>
         <div className="hero-shade absolute inset-0" />
       </div>
 

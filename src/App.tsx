@@ -6,6 +6,7 @@ import { ResidenceCatalog } from './components/sections/ResidenceCatalog';
 import { ResidenceHero } from './components/sections/ResidenceHero';
 import { ProjectStory } from './components/sections/ProjectStory';
 import { GardenPassage } from './components/sections/GardenPassage';
+import { useStoryMotion } from './components/sections/StoryMotion';
 import VisitModal from './components/modals/VisitModal';
 import { HorizontalGallery } from './components/sections/HorizontalGallery';
 import { InteractiveElevationViewer } from './components/sections/InteractiveElevationViewer';
@@ -55,6 +56,7 @@ function MainAppContent() {
   const [gmpQuotaExceeded, setGmpQuotaExceeded] = useState<boolean>(false);
   const lastTrackedSectionRef = useRef<NavSection>('obra');
   const reducedMotion = useReducedMotion();
+  const storyMotion = useStoryMotion();
 
   useEffect(() => {
     const handleQuotaExceeded = () => setGmpQuotaExceeded(true);
@@ -80,9 +82,9 @@ function MainAppContent() {
     if (elem) {
       elem.focus({ preventScroll: true });
       const headerHeight = document.querySelector('header')?.getBoundingClientRect().height || 64;
-      const yOffset = section === 'obra' ? 0 : -headerHeight;
+      const yOffset = section === 'obra' || section === 'proyecto' ? 0 : -headerHeight;
       const y = elem.getBoundingClientRect().top + window.pageYOffset + yOffset;
-      window.scrollTo({ top: Math.max(0, y), behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+      window.scrollTo({ top: Math.max(0, y), behavior: storyMotion.reduced ? 'instant' : 'smooth' });
     }
   };
 
@@ -261,13 +263,13 @@ function MainAppContent() {
 
       <main className="flex-1">
         <ResidenceHero
+          reduced={storyMotion.reduced}
           onExplore={() => handleNavigate('residencias')}
           onRequestVisit={() => handleRequestVisit()}
         />
 
-        <ProjectStory>
-          <GardenPassage />
-        </ProjectStory>
+        <ProjectStory controls={storyMotion} />
+        <GardenPassage {...storyMotion} />
         <ResidenceCatalog
           unit={selectedUnit}
           onSelect={setSelectedUnit}

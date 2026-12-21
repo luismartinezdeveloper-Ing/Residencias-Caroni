@@ -1,62 +1,82 @@
-import React from 'react';
+import React, { useRef } from 'react';
+import { motion, useScroll, useTransform } from 'motion/react';
 import { useIntl } from 'react-intl';
 import { BRAND_INFO } from '../../data/brandData';
+import { OptimizedPicture } from '../ui/OptimizedPicture';
+import { StoryMotionToggle, type StoryMotion } from './StoryMotion';
 
-function FilmStill({ scene, alt }: { scene: 'avila' | 'terrazas'; alt: string }) {
-  const base = '/imagen/exterior/caroni-' + scene;
+function Panorama({ alt }: { alt: string }) {
+  const base = '/imagen/exterior/caroni-avila';
   return (
-    <picture className="block bg-[#EFEBE0]">
+    <picture className="block size-full">
       <source
         type="image/webp"
         srcSet={`${base}-800.webp 800w, ${base}-1600.webp 1600w`}
-        sizes="(min-width: 768px) min(50vw, 800px), 90vw"
+        sizes="max(100vw, 178svh)"
       />
       <img
         src={base + '.jpg'} alt={alt} width="1200" height="675" loading="lazy" decoding="async"
-        className="w-full aspect-[3/2] md:aspect-[5/4] xl:aspect-[3/2] object-cover"
+        className="size-full object-cover object-[56%_0%]"
       />
     </picture>
   );
 }
 
-export function ProjectStory({ children }: React.PropsWithChildren) {
+export function ProjectStory({ controls }: { controls?: StoryMotion }) {
   const { formatMessage } = useIntl();
   const t = (id: string) => formatMessage({ id: 'project.' + id });
+  const track = useRef<HTMLDivElement>(null);
+  const { scrollYProgress } = useScroll({ target: track, offset: ['start start', 'end end'] });
+  const animate = controls && !controls.reduced;
+  const pullBack = useTransform(scrollYProgress, [0, 1], [1.07, 1]);
+  const fade = useTransform(scrollYProgress, [0, 0.22, 1], [1, 0, 0]);
+  const curve = useTransform(scrollYProgress, [0, 0.45, 1], ['0% 0%', '44% 19%', '0% 0%']);
+  const rise = useTransform(scrollYProgress, [0, 1], ['-28%', '0%']);
+  const scene = 'isolate flex min-h-dvh flex-col justify-end overflow-hidden px-[5vw] pt-32 pb-[max(2rem,7svh)]';
+  const title = 'mt-4 max-w-[16ch] text-balance text-[clamp(2.5rem,min(10.8vw,10svh),7rem)] tracking-[-0.04em] leading-[0.98]';
   return (
-    <div className="bg-[#FAF9F6] px-[5vw]">
-      <section id="proyecto" tabIndex={-1} aria-labelledby="project-title"
-        className="mx-auto max-w-[1440px] grid md:grid-cols-[55%_1fr] gap-7 md:gap-[7%] items-center py-12 lg:py-[6vw]">
-        <div className="md:order-last">
-          <p className="chapter">01 · Altamira</p>
-          <h2 id="project-title" className="chapter-title mt-5 text-balance">{t('title')}</h2>
-          <p className="mt-5 text-[#524A3F] text-[15px] lg:text-base leading-relaxed max-w-md">{t('body')}</p>
-          <dl className="grid grid-cols-2 gap-3 mt-7 pt-4 border-t border-[#8C7452]/40">
+    <div ref={track} id="proyecto" tabIndex={-1} className="relative isolate bg-[#1B1813] text-white">
+      {controls && (
+        <div className="sticky top-0 h-dvh -mb-[100dvh] z-10 pointer-events-none [&>button]:pointer-events-auto">
+          <StoryMotionToggle {...controls} />
+        </div>
+      )}
+      <section aria-labelledby="project-title" className={`${scene} ${animate ? 'sticky top-0' : 'relative'}`}>
+        <motion.div className="absolute inset-0 origin-top -z-20" style={{ scale: animate ? pullBack : 1 }}>
+          <Panorama alt={t('alt')} />
+        </motion.div>
+        <div className="absolute inset-0 -z-10 bg-gradient-to-t from-black/90 via-black/35 to-transparent" />
+        <motion.div style={{ opacity: animate ? fade : 1 }}>
+          <p className="chapter text-white">01 · Altamira</p>
+          <h2 id="project-title" className={title}>{t('title')}</h2>
+          <p className={animate ? 'sr-only' : 'mt-5 max-w-xl text-sm leading-relaxed'}>{t('body')}</p>
+          <dl className="mt-[4svh] flex gap-[6vw]">
             {['north', 'south'].map(direction => (
               <div key={direction}>
-                <dt className="font-meta text-[11px] text-[#705536]">{t(direction)}</dt>
-                <dd className="font-serif text-xl lg:text-2xl leading-tight mt-1">{t(direction + '.view')}</dd>
+                <dt className="font-meta text-[11px]">{t(direction)}</dt>
+                <dd className="mt-1 font-serif text-xl md:text-3xl">{t(direction + '.view')}</dd>
               </div>
             ))}
           </dl>
-        </div>
-        <figure>
-          <FilmStill scene="avila" alt={t('alt')} />
-          <figcaption className="mt-3 text-xs text-[#645A4E]">{t('caption')}</figcaption>
-        </figure>
+          <p className="mt-[3svh] mr-16 text-xs text-balance">{t('caption')}</p>
+        </motion.div>
       </section>
-
-      <section aria-labelledby="architecture-title">
-        <div className="mx-auto max-w-[1440px] text-center py-12 lg:py-[5vw] border-t border-[#8C7452]/40">
-          <p className="chapter">02 · {formatMessage({ id: 'hero.architecture' })}</p>
-          <h2 id="architecture-title" className="chapter-title mt-5 text-balance">{t('architecture.title')}</h2>
-          <p className="mx-auto mt-5 text-[#524A3F] text-[15px] lg:text-base leading-relaxed max-w-xl text-pretty">{t('architecture.body')}</p>
-          <div className="mt-6">
-            <p className="font-serif text-2xl">{BRAND_INFO.architectShort}</p>
-            <p className="text-sm text-[#524A3F]">{t('architect')}</p>
-          </div>
+      <motion.section aria-labelledby="architecture-title" className={`relative ${scene} bg-[#1B1813]`}
+        style={{ borderTopLeftRadius: animate ? curve : 0 }}>
+        <motion.div className="absolute inset-0 -z-20" style={{ y: animate ? rise : 0 }}>
+          <OptimizedPicture src="/imagen/exterior/RC-exterior.calle-acceso.jpeg" alt={t('architecture.alt')}
+            disableWrapper={!controls} rootMargin="500px 0px" sizes="max(132vw, 150svh)"
+            className="size-full object-cover object-[42%_47%] scale-150 landscape:scale-[1.32]" />
+        </motion.div>
+        <div className="absolute inset-0 -z-10 hero-shade" />
+        <p className="chapter text-white">02 · {formatMessage({ id: 'hero.architecture' })}</p>
+        <h2 id="architecture-title" className={title}>{t('architecture.title')}</h2>
+        <p className={animate ? 'sr-only' : 'mt-5 max-w-xl text-sm leading-relaxed'}>{t('architecture.body')}</p>
+        <div className="mt-[4svh] mr-16 border-l border-white/60 pl-4">
+          <p className="font-serif text-2xl md:text-3xl">{BRAND_INFO.architectShort}</p>
+          <p className="text-sm">{t('architect')}</p>
         </div>
-        {children ?? <div className="mx-auto max-w-3xl pb-12"><FilmStill scene="terrazas" alt={t('architecture.alt')} /></div>}
-      </section>
+      </motion.section>
     </div>
   );
 }
