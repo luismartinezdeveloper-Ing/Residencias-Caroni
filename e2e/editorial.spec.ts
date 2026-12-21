@@ -69,6 +69,8 @@ test('Altamira: el paisaje da paso a la terraza y reaparece al retroceder', asyn
   const opacity = () => caption.evaluate(el => Number(getComputedStyle(el.parentElement!).opacity));
   await scroll(0);
   await expect(landscape).toHaveCSS('position', 'sticky');
+  await expect(landscape.getByText(/octava transversal/)).toHaveCSS('position', 'static');
+  await expect(landscape.getByText(/octava transversal/)).toBeInViewport({ ratio: 1 });
   await expect(caption).toBeInViewport();
   await expect.poll(opacity).toBeGreaterThan(0.98);
   await page.addScriptTag({ path: 'node_modules/axe-core/axe.min.js' });
@@ -80,6 +82,8 @@ test('Altamira: el paisaje da paso a la terraza y reaparece al retroceder', asyn
   await expect.poll(() => terraces.evaluate(el => parseFloat(getComputedStyle(el).borderTopLeftRadius)))
     .toBeGreaterThan(35);
   await scroll(1);
+  await expect(terraces.getByText(/techo de madera/)).toHaveCSS('position', 'static');
+  await expect(terraces.getByText(/techo de madera/)).toBeInViewport({ ratio: 1 });
   await expect(terraces.getByText('Arq. Juan Carlos Láncara')).toBeInViewport();
   await expect.poll(() => terraces.locator('img').evaluate((img) => img.naturalWidth)).toBeGreaterThan(0);
   await scroll(0);
