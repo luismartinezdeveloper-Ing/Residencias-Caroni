@@ -49,12 +49,14 @@ describe('aiDomainFallback (Catálogo Offline Bilingüe ES/EN)', () => {
     'How much covered outdoor space fits my budget?',
     '¿Cuánta terraza cubierta obtendría por un millón de dólares?',
     '¿Qué superficie tiene una residencia de 1000000 USD?',
+    '¿Qué superficie corresponde a cada dólar?',
   ])('prioriza el presupuesto sobre la superficie: %s', question => {
     expect(getDomainFallbackReply(question, 'mirador-sur')).toContain('Añil Arquitectura');
   });
 
   it('distingue la superficie de una terraza de su precio', () => {
     const ask = (question: string) => getDomainFallbackReply(question, 'mirador-sur', 'en');
+    expect(ask('¿Ves la terraza?')).toContain('Terrace: 175.3 m²');
     expect(ask('How much terrace area does it have?')).toContain('Terrace: 175.3 m²');
     expect(ask('How much covered terrace area does it have?')).toContain('does not specify the covered portion');
     expect(ask('How much is a covered parking space?')).toContain('Añil Arquitectura');
