@@ -9,7 +9,7 @@ function views(...ids: string[]) {
 }
 
 export const GALLERY_TOUR = views(
-  'ext-urbana', 'ext-acceso', 'pbn-salon', 'pbs-terraza',
+  'ext-frontal', 'ext-acceso', 'pbn-salon', 'pbs-terraza',
   'p23n-terraza-comedor', 'p23s-suite', 'ph-norte-salon', 'ph-sur-terraza',
 );
 

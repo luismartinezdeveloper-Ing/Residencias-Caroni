@@ -1,9 +1,10 @@
 import React, { useRef, useState, useMemo, useEffect, useCallback } from 'react';
-import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
+import { motion, AnimatePresence } from 'motion/react';
 import { useIntl } from 'react-intl';
 import {
   ChevronLeft,
   ChevronRight,
+  ArrowDown,
   Maximize2,
   X,
   ZoomIn,
@@ -46,6 +47,7 @@ const THUMB_GROUP_FLOOR_CODE: Record<GalleryFloorId, string> = {
 };
 
 export interface HorizontalGalleryProps {
+  reducedMotion: boolean;
   onOpen3DModal?: (
     unit?: UnitData,
     mode?: 'assembled' | 'maps3d'
@@ -54,6 +56,8 @@ export interface HorizontalGalleryProps {
 }
 
 interface CircularLoupeStageProps {
+  reducedMotion: boolean;
+  cover?: boolean;
   src: string;
   alt: string;
   zoomAlt: string;
@@ -67,6 +71,8 @@ interface CircularLoupeStageProps {
 }
 
 const CircularLoupeStage: React.FC<CircularLoupeStageProps> = ({
+  reducedMotion,
+  cover = false,
   src,
   alt,
   zoomAlt,
@@ -78,7 +84,6 @@ const CircularLoupeStage: React.FC<CircularLoupeStageProps> = ({
   onLoupeChange,
   children,
 }) => {
-  const reducedMotion = useReducedMotion();
   const imageRef = useRef<HTMLImageElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
@@ -194,11 +199,11 @@ const CircularLoupeStage: React.FC<CircularLoupeStageProps> = ({
             src={src}
             imgRef={(node) => { if (node) imageRef.current = node; }}
             alt={alt}
-            sizes={fullscreen ? "(min-width: 1680px) 1680px, 100vw" : "(min-width: 768px) min(50vw, 68vh, 760px), 100vw"}
+            sizes={fullscreen ? "(min-width: 1680px) 1680px, 100vw" : "(min-width: 1600px) 1440px, 100vw"}
             priority={fullscreen}
             rootMargin="0px"
             wrapperClassName="absolute inset-0 w-full h-full"
-            className="block w-full h-full object-contain object-center contrast-[1.02] saturate-[1.03]"
+            className={`block size-full object-center contrast-[1.02] saturate-[1.03] ${cover ? 'object-cover' : 'object-contain'}`}
           />
         </motion.div>
       </AnimatePresence>
@@ -242,7 +247,7 @@ const CircularLoupeStage: React.FC<CircularLoupeStageProps> = ({
               height: `${dimensions.height * ZOOM_FACTOR}px`,
               left: `${LENS_RADIUS - coords.x * ZOOM_FACTOR}px`,
               top: `${LENS_RADIUS - coords.y * ZOOM_FACTOR}px`,
-              objectFit: 'contain',
+              objectFit: cover ? 'cover' : 'contain',
               objectPosition: 'center',
             }}
           />
@@ -274,11 +279,11 @@ const CircularLoupeStage: React.FC<CircularLoupeStageProps> = ({
 };
 
 export const HorizontalGallery: React.FC<HorizontalGalleryProps> = ({
+  reducedMotion,
   onOpen3DModal,
   onNavigatePlans,
 }) => {
   const intl = useIntl();
-  const reducedMotion = useReducedMotion();
   const thumbnailStripRef = useRef<HTMLDivElement>(null);
   const lightboxStripRef = useRef<HTMLDivElement>(null);
 
@@ -437,7 +442,7 @@ export const HorizontalGallery: React.FC<HorizontalGalleryProps> = ({
         }
       }}
       aria-label={intl.formatMessage({ id: 'gallery.heading', defaultMessage: 'Galería Arquitectónica' })}
-      className="relative w-full bg-[#FAF9F6] text-[#1B1813] py-12 lg:py-16 px-[5vw] scroll-mt-20"
+      className="relative w-full bg-[#FAF9F6] text-[#1B1813] py-8 lg:py-12 px-[5vw] scroll-mt-20"
     >
       <div className="w-full max-w-[1440px] mx-auto flex flex-col gap-4">
         <div className="flex flex-wrap items-end justify-between gap-5 pb-2">
@@ -548,9 +553,11 @@ export const HorizontalGallery: React.FC<HorizontalGalleryProps> = ({
         {/* ── 2. VISOR PROTAGONISTA DOMINANTE (LA IMAGEN ES EL CENTRO TOTAL) ── */}
         {activeSlide ? (
           <>
-            <div className="grid md:grid-cols-[min(50vw,68vh,760px)_1fr] bg-[#1B1813] text-[#FAF9F6]">
-              <div className="relative aspect-square overflow-hidden">
+            <div className="relative bg-[#1B1813] text-[#FAF9F6]">
+              <div className="relative h-[clamp(360px,58svh,820px)] overflow-hidden">
                 <CircularLoupeStage
+                  reducedMotion={reducedMotion}
+                  cover={selectedFloor === 'story'}
                   src={activeSlide.image}
                   alt={activeTitle}
                   zoomAlt={intl.formatMessage({ id: 'gallery.zoomAlt' }, { title: activeTitle })}
@@ -595,7 +602,9 @@ export const HorizontalGallery: React.FC<HorizontalGalleryProps> = ({
                 )}
 
               </div>
-              <div className="flex flex-col-reverse justify-center gap-2 p-4 pr-14 md:p-[5vw] md:gap-7">
+              <div className={`pointer-events-none flex flex-col-reverse gap-2 px-5 pr-14 pb-5 sm:px-8 sm:pb-8 lg:px-12 lg:pb-12 ${selectedFloor === 'story'
+                ? 'absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/95 via-black/65 to-transparent pt-16'
+                : 'pt-5'} ${selectedFloor === 'story' && isLoupeActive ? 'opacity-0' : ''}`}>
                 <div className="min-w-0">
                   {activeSlide.illustrative && (
                     <span className="mb-1.5 inline-flex items-center rounded-full bg-[#FAF9F6]/90 px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#5E4B30]">
@@ -603,13 +612,13 @@ export const HorizontalGallery: React.FC<HorizontalGalleryProps> = ({
                       <span className="hidden sm:inline">{intl.formatMessage({ id: 'gallery.illustrativeNote' })}</span>
                     </span>
                   )}
-                  <h3 aria-live="polite" className="font-display text-xl md:text-[clamp(1.75rem,3.3vw,4rem)] leading-[1.08] tracking-tight text-balance">
+                  <h3 aria-live="polite" className="max-w-[36ch] font-display text-xl md:text-[clamp(1.75rem,3vw,3.25rem)] leading-[1.08] tracking-tight text-balance">
                     {caption}
                   </h3>
                 </div>
                 <span
                   aria-live="polite"
-                  className="chapter text-[#D8C29F] tabular-nums"
+                  className="chapter text-white tabular-nums"
                 >
                   {String(safeIndex + 1).padStart(2, '0')} / {String(currentSlides.length).padStart(2, '0')}
                 </span>
@@ -706,6 +715,9 @@ export const HorizontalGallery: React.FC<HorizontalGalleryProps> = ({
                 </div>
               </div>
             </div>
+            <button type="button" onClick={handleGoToPlans} className="btn-apple btn-apple-glass self-center px-5 min-h-12 text-sm">
+              {intl.formatMessage({ id: 'gallery.ctaPlans' })}<ArrowDown aria-hidden="true" size={16} />
+            </button>
           </>
         ) : (
           /* ── ESTADO SOBRIO "PRÓXIMAMENTE" (MINIMALISTA, SIN BLOQUES DE TEXTO) ── */
@@ -809,6 +821,7 @@ export const HorizontalGallery: React.FC<HorizontalGalleryProps> = ({
                   loupeHint={intl.formatMessage({ id: 'gallery.loupeHint' })}
                   loupeActiveHint={intl.formatMessage({ id: 'gallery.loupeActiveHint' })}
                   fullscreen
+                  reducedMotion={reducedMotion}
                   onSwipeLeft={handleNextSlide}
                   onSwipeRight={handlePrevSlide}
                 />

@@ -66,7 +66,7 @@ export const MESSAGES: Record<SupportedLocale, Record<string, string>> = {
     'catalog.planDescription': 'Acceso al salón, comedor y cocina. Terraza hacia {view}.',
     'catalog.planPrivate': 'Suite principal y {count} habitaciones adicionales.',
     'gallery.floor.story.label': 'Recorrido',
-    'gallery.story.ext-urbana': 'Desde la calle, el edificio se asoma entre los árboles de Altamira.',
+    'gallery.story.ext-frontal': 'Desde la calle, las terrazas parecen flotar sobre el jardín.',
     'gallery.story.ext-acceso': 'El pórtico marca el paso de la calle al interior.',
     'gallery.story.pbn-salon': 'En planta baja, el salón gana una segunda altura.',
     'gallery.story.pbs-terraza': 'Al sur, la terraza lleva la vida de la casa al jardín.',
@@ -150,6 +150,7 @@ export const MESSAGES: Record<SupportedLocale, Record<string, string>> = {
     'gallery.comingSoonBadge': 'PRÓXIMAMENTE · RENDERS INTERIORES EN PREPARACIÓN',
     'gallery.comingSoonNote': 'Los renders finales de interiores de este nivel se incorporarán en los próximos lotes. Mientras tanto, puedes revisar la distribución y volumetría oficial.',
     'gallery.ctaPlans': 'Ver Planos Técnicos',
+    'elevation.contact': 'Planificar una visita',
     'gallery.cta3D': 'Explorar en Maqueta 3D',
     'gallery.meta.total': 'Superficie total',
     'gallery.meta.interior': 'Interior',
@@ -524,7 +525,7 @@ export const MESSAGES: Record<SupportedLocale, Record<string, string>> = {
 
     // Private Advisory CTA
     'cta.heading': 'Conozca Caroní en privado',
-    'cta.body': 'El equipo de Añil Arquitectura le acompañará para revisar los planos, comparar las orientaciones y consultar la disponibilidad.',
+    'cta.body': 'Revise los planos, compare las vistas y consulte la disponibilidad con Añil Arquitectura.',
     'cta.badge.units': '8 Residencias de Autor',
     'cta.badge.location': 'Altamira, Caracas',
     'cta.badge.delivery': 'Entrega estimada en {delivery}',
@@ -822,7 +823,7 @@ export const MESSAGES: Record<SupportedLocale, Record<string, string>> = {
     'catalog.planDescription': 'Entry to the living room, dining room and kitchen. Terrace facing {view}.',
     'catalog.planPrivate': 'Main suite and {count} additional bedrooms.',
     'gallery.floor.story.label': 'Tour',
-    'gallery.story.ext-urbana': 'From the street, the building emerges through the trees of Altamira.',
+    'gallery.story.ext-frontal': 'From the street, the terraces seem to float above the garden.',
     'gallery.story.ext-acceso': 'The portico marks the transition from street to home.',
     'gallery.story.pbn-salon': 'On the ground floor, the living room rises two storeys.',
     'gallery.story.pbs-terraza': 'To the south, the terrace draws daily life into the garden.',
@@ -906,6 +907,7 @@ export const MESSAGES: Record<SupportedLocale, Record<string, string>> = {
     'gallery.comingSoonBadge': 'COMING SOON · INTERIOR RENDERS IN PREPARATION',
     'gallery.comingSoonNote': 'Final interior renders for this level will be added in upcoming releases. In the meantime, you can inspect the official layout and architectural volume.',
     'gallery.ctaPlans': 'View Technical Plans',
+    'elevation.contact': 'Plan a visit',
     'gallery.cta3D': 'Explore in 3D Model',
     'gallery.meta.total': 'Total area',
     'gallery.meta.interior': 'Interior',
@@ -1280,7 +1282,7 @@ export const MESSAGES: Record<SupportedLocale, Record<string, string>> = {
 
     // Private Advisory CTA
     'cta.heading': 'A private introduction to Caroní',
-    'cta.body': 'The team at Añil Arquitectura will walk you through the floor plans, compare the two orientations and confirm availability.',
+    'cta.body': 'Review floor plans, compare views and check availability with Añil Arquitectura.',
     'cta.badge.units': '8 residences',
     'cta.badge.location': 'Altamira, Caracas',
     'cta.badge.delivery': 'Estimated completion in {delivery}',

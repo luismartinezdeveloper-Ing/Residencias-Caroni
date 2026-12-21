@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
+import { motion, AnimatePresence } from 'motion/react';
 import { useIntl } from 'react-intl';
-import { ChevronLeft, ChevronRight, Maximize2, X } from 'lucide-react';
+import { ArrowDown, ChevronLeft, ChevronRight, Maximize2, X } from 'lucide-react';
 import { UnitData } from '../../types/brand';
 import { LoupeControl } from '../ui/LoupeControl';
 import { LIQUID_GLASS_DOCK_SURFACE } from '../modals/3d/liquidGlassTokens';
@@ -17,6 +17,8 @@ import { OptimizedPicture } from '../ui/OptimizedPicture';
  */
 
 interface InteractiveElevationViewerProps {
+  reducedMotion: boolean;
+  onNavigateContact: () => void;
   selectedUnit?: UnitData;
   onSelectUnit?: (unit: UnitData) => void;
   onInspectUnitDetails?: (unit: UnitData) => void;
@@ -197,6 +199,7 @@ const ARCHITECTURAL_CATEGORIES: ArchitecturalCategory[] = [
 ];
 
 interface PlateCanvasWithLoupeProps {
+  reducedMotion: boolean;
   src: string;
   alt: string;
   zoomAlt: string;
@@ -209,6 +212,7 @@ interface PlateCanvasWithLoupeProps {
 }
 
 const PlateCanvasWithLoupe: React.FC<PlateCanvasWithLoupeProps> = ({
+  reducedMotion,
   src,
   alt,
   zoomAlt,
@@ -219,7 +223,6 @@ const PlateCanvasWithLoupe: React.FC<PlateCanvasWithLoupeProps> = ({
   topRightExtra,
   className = '',
 }) => {
-  const reducedMotion = useReducedMotion();
   const imageRef = useRef<HTMLImageElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
@@ -327,7 +330,7 @@ const PlateCanvasWithLoupe: React.FC<PlateCanvasWithLoupeProps> = ({
               imgRef={imageRef}
               alt={alt}
               sizes={topRightExtra
-                ? '(min-width: 1280px) min(78vh, 880px), min(94vw, 72vh, 760px)'
+                ? 'min(90vw, clamp(300px, 63svh, 880px))'
                 : 'min(94vw, 82vh, 1100px)'}
               priority
               wrapperClassName="absolute inset-0 w-full h-full"
@@ -419,9 +422,8 @@ const PlateCanvasWithLoupe: React.FC<PlateCanvasWithLoupeProps> = ({
   );
 };
 
-export const InteractiveElevationViewer: React.FC<InteractiveElevationViewerProps> = () => {
+export const InteractiveElevationViewer: React.FC<InteractiveElevationViewerProps> = ({ reducedMotion, onNavigateContact }) => {
   const intl = useIntl();
-  const reducedMotion = useReducedMotion();
   const [activeCategory, setActiveCategory] = useState<ViewCategoryId>('elevacion');
   const [activeVariantIndex, setActiveVariantIndex] = useState<number>(0);
   const [isFullscreenOpen, setIsFullscreenOpen] = useState<boolean>(false);
@@ -531,10 +533,33 @@ export const InteractiveElevationViewer: React.FC<InteractiveElevationViewerProp
         <h2 className="chapter-title mt-5">{intl.formatMessage({ id: 'elevation.title' })}</h2>
       </div>
 
-      {/* ── ESCENARIO PRINCIPAL MONOGRÁFICO 2K (LÁMINA PROTAGÓNICA DE GRAN FORMATO) ── */}
-      <div className="relative z-10 flex-1 w-full max-w-[1720px] mx-auto flex flex-col xl:flex-row items-center justify-center gap-5 sm:gap-6 xl:gap-10">
-        {/* Columna Editorial Monográfica (Compacta en escritorio · Bajo la lámina en móvil/tablet) */}
-        <div className="w-full max-w-2xl xl:max-w-none xl:w-[310px] 2xl:w-[350px] shrink-0 flex flex-col justify-center space-y-2.5 sm:space-y-3.5 text-left order-2 xl:order-1 px-1 sm:px-0">
+      <div className="relative z-10 mx-auto w-full max-w-[1440px] flex flex-col gap-5">
+        <div className="flex justify-center border-y border-[#8C7452]/30 bg-[#FAF9F6] py-3">
+          <PlateCanvasWithLoupe
+            reducedMotion={reducedMotion}
+            src={currentVariant.image}
+            alt={currentTag}
+            zoomAlt={zoomAlt}
+            loupeBadge={loupeBadge}
+            isSectionNearViewport={isSectionNearViewport}
+            onSwipeLeft={handleNextVariant}
+            onSwipeRight={handlePrevVariant}
+            className="w-full max-w-[min(90vw,clamp(300px,63svh,880px))]"
+            topRightExtra={
+              <button
+                type="button"
+                onClick={() => setIsFullscreenOpen(true)}
+                aria-label={intl.formatMessage({ id: 'elevation.expand' })}
+                title={intl.formatMessage({ id: 'elevation.expand' })}
+                className="w-11 h-11 rounded-full bg-[#1B1813]/70 hover:bg-[#1B1813] backdrop-blur-md border border-white/25 text-[#FAF9F6] flex items-center justify-center shadow-sm transition-colors active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9A86A]"
+              >
+                <Maximize2 className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+              </button>
+            }
+          />
+        </div>
+
+        <div className="grid gap-3 md:grid-cols-[1fr_auto] items-center">
           <div className="flex items-center gap-2 font-mono text-[10px] tracking-[0.2em] uppercase text-[#5A554A]">
             <span className="text-[#75603F] font-semibold tabular-nums">
               {currentVariant.number} / {String(currentCategoryConfig.variants.length).padStart(2, '0')}
@@ -555,7 +580,7 @@ export const InteractiveElevationViewer: React.FC<InteractiveElevationViewerProp
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -6 }}
               transition={{ duration: reducedMotion ? 0 : 0.24, ease: 'easeOut' }}
-              className="space-y-2"
+              className="space-y-2 md:row-start-2 md:max-w-3xl"
             >
               <h3 className="font-display text-2xl sm:text-3xl xl:text-[2.1rem] text-[#1B1813] leading-[1.12] tracking-tight [text-wrap:balance]">
                 {currentTag}
@@ -567,7 +592,7 @@ export const InteractiveElevationViewer: React.FC<InteractiveElevationViewerProp
           </AnimatePresence>
 
           {/* Navegación Rápida + Indicación de Lupa */}
-          <div className="pt-1.5 flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3 md:row-span-2 md:col-start-2 md:row-start-1">
             <div className="inline-flex items-center gap-1.5">
               <button
                 type="button"
@@ -593,31 +618,6 @@ export const InteractiveElevationViewer: React.FC<InteractiveElevationViewerProp
               {intl.formatMessage({ id: 'gallery.loupeHint' })}
             </span>
           </div>
-        </div>
-
-        {/* Marco Cuadrado 2K de Gran Escala (Hasta 880×880px en escritorio · 100% ancho útil en móvil/tablet) */}
-        <div className="w-full xl:flex-1 flex items-center justify-center order-1 xl:order-2">
-          <PlateCanvasWithLoupe
-            src={currentVariant.image}
-            alt={currentTag}
-            zoomAlt={zoomAlt}
-            loupeBadge={loupeBadge}
-            isSectionNearViewport={isSectionNearViewport}
-            onSwipeLeft={handleNextVariant}
-            onSwipeRight={handlePrevVariant}
-            className="w-full max-w-[min(94vw,72dvh,760px)] xl:w-[min(100%,78dvh,880px)] xl:max-w-[880px]"
-            topRightExtra={
-              <button
-                type="button"
-                onClick={() => setIsFullscreenOpen(true)}
-                aria-label={intl.formatMessage({ id: 'elevation.expand' })}
-                title={intl.formatMessage({ id: 'elevation.expand' })}
-                className="w-11 h-11 rounded-full bg-[#1B1813]/70 hover:bg-[#1B1813] backdrop-blur-md border border-white/25 text-[#FAF9F6] flex items-center justify-center shadow-sm transition-colors active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9A86A]"
-              >
-                <Maximize2 className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
-              </button>
-            }
-          />
         </div>
       </div>
 
@@ -683,6 +683,10 @@ export const InteractiveElevationViewer: React.FC<InteractiveElevationViewerProp
         </div>
       </div>
 
+      <button type="button" onClick={onNavigateContact} className="btn-apple btn-apple-glass self-center px-5 min-h-12 text-sm">
+        {intl.formatMessage({ id: 'elevation.contact' })}<ArrowDown size={16} aria-hidden="true" />
+      </button>
+
       {/* ── VISOR AMPLIADO A PANTALLA COMPLETA (CON LUPA 2× ACTIVA) ── */}
       <AnimatePresence>
         {isFullscreenOpen && (
@@ -742,6 +746,7 @@ export const InteractiveElevationViewer: React.FC<InteractiveElevationViewerProp
             {/* Lámina 2K al máximo tamaño posible del viewport */}
             <div className="flex-1 min-h-0 w-full flex items-center justify-center">
               <PlateCanvasWithLoupe
+                reducedMotion={reducedMotion}
                 src={currentVariant.image}
                 alt={currentTag}
                 zoomAlt={zoomAlt}

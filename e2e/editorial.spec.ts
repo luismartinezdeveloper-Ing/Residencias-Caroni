@@ -222,6 +222,34 @@ test('axe en la portada, galería, planos, contacto y acceso privado', async ({ 
   expect(heavy).toEqual([]);
 });
 
+test('de la galería a los planos y la visita al anochecer', async ({ page }) => {
+  await page.goto('/');
+  const gallery = page.locator('#galeria');
+  const plans = page.locator('#elevacion');
+  const contact = page.locator('#contacto');
+  const night = contact.getByRole('img');
+  const scale = () => night.evaluate(el => new DOMMatrix(getComputedStyle(el).transform).a);
+  await gallery.getByRole('button', { name: 'Ver Planos Técnicos' }).click();
+  await expect(plans).toBeFocused();
+  await expect(plans.locator('h2')).toBeInViewport({ ratio: 1 });
+  const expand = plans.getByRole('button', { name: 'Ver a pantalla completa' });
+  await expand.click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(expand).toBeFocused();
+  await plans.getByRole('button', { name: 'Planificar una visita' }).click();
+  await expect(contact).toBeFocused();
+  await expect(contact.getByRole('button', { name: 'Solicitar visita privada' })).toBeInViewport({ ratio: 1 });
+  await expect(contact.getByRole('link', { name: /WhatsApp/ })).toHaveAttribute('href', /^https:\/\/wa\.me\//);
+  await expect(contact.getByRole('link', { name: /@/ })).toHaveAttribute('href', /^mailto:/);
+  await expect.poll(() => night.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  await expect.poll(scale).toBe(1);
+  await contact.evaluate(el => scrollBy(0, el.getBoundingClientRect().top - innerHeight * 0.6));
+  await expect.poll(scale).toBeGreaterThan(1.05);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect.poll(scale).toBe(1);
+});
+
 test('la fachada se detiene al elegir y permite volver a cada una de las ocho residencias', async ({ page }) => {
   await page.goto('/');
   const catalog = page.locator('#residencias');

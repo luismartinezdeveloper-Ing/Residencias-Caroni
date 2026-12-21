@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useRef, Suspense, lazy } from 'react';
-import { motion, useReducedMotion } from 'motion/react';
 import { useIntl } from 'react-intl';
 import { ExperienceHeader, NAV_SECTIONS, NavSection } from './components/layout/ExperienceHeader';
 import { ResidenceCatalog } from './components/sections/ResidenceCatalog';
@@ -55,7 +54,6 @@ function MainAppContent() {
   const [visit, setVisit] = useState<{ unit?: UnitData } | null>(null);
   const [gmpQuotaExceeded, setGmpQuotaExceeded] = useState<boolean>(false);
   const lastTrackedSectionRef = useRef<NavSection>('obra');
-  const reducedMotion = useReducedMotion();
   const storyMotion = useStoryMotion();
 
   useEffect(() => {
@@ -145,18 +143,6 @@ function MainAppContent() {
 
     return () => window.removeEventListener('scroll', handleScrollObserver);
   }, []);
-
-  const sectionVariants = {
-    hidden: { opacity: 0, y: 32 },
-    visible: {
-      opacity: 1,
-      y: 0,
-      transition: {
-        duration: 0.65,
-        ease: [0.16, 1, 0.3, 1] as const,
-      },
-    },
-  };
 
   return (
     <div className="min-h-screen flex flex-col bg-[#EFEBE0] text-[#1B1813] font-sans antialiased selection:bg-[#695333] selection:text-[#EFEBE0]">
@@ -278,6 +264,7 @@ function MainAppContent() {
         />
 
         <HorizontalGallery
+          reducedMotion={storyMotion.reduced}
           onOpen3DModal={(unit, mode) => {
             if (unit) setSelectedUnit(unit);
             handleOpen3DOrGate(mode || 'assembled');
@@ -285,33 +272,22 @@ function MainAppContent() {
           onNavigatePlans={() => handleNavigate('elevacion')}
         />
 
-        <motion.div
-          initial={reducedMotion ? false : 'hidden'}
-          whileInView="visible"
-          viewport={{ once: true, margin: '-60px' }}
-          variants={sectionVariants}
-        >
-          <InteractiveElevationViewer
-            selectedUnit={selectedUnit}
-            onSelectUnit={setSelectedUnit}
-            onInspectUnitDetails={(unit) => {
-              setSelectedUnit(unit);
-              handleOpen3DOrGate('assembled');
-            }}
-          />
-        </motion.div>
+        <InteractiveElevationViewer
+          reducedMotion={storyMotion.reduced}
+          onNavigateContact={() => handleNavigate('contacto')}
+          selectedUnit={selectedUnit}
+          onSelectUnit={setSelectedUnit}
+          onInspectUnitDetails={(unit) => {
+            setSelectedUnit(unit);
+            handleOpen3DOrGate('assembled');
+          }}
+        />
 
-        <motion.div
-          initial={reducedMotion ? false : 'hidden'}
-          whileInView="visible"
-          viewport={{ once: true, margin: '-60px' }}
-          variants={sectionVariants}
-        >
-          <PrivateAdvisoryCTA
-            onRequestVisit={() => handleRequestVisit()}
-            onOpenDossier={() => openAuthModal('inversion')}
-          />
-        </motion.div>
+        <PrivateAdvisoryCTA
+          reduced={storyMotion.reduced}
+          onRequestVisit={() => handleRequestVisit()}
+          onOpenDossier={() => openAuthModal('inversion')}
+        />
       </main>
 
       {!isVoiceAdvisorOpen && (
