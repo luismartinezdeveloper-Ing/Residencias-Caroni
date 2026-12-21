@@ -4,6 +4,7 @@ import { describe, it, expect, beforeAll, afterEach, vi } from 'vitest';
 import { render, cleanup, act, fireEvent, screen } from '@testing-library/react';
 import axe from 'axe-core';
 import App from '../App';
+import { useModalA11y } from '../hooks/useModalA11y';
 
 /**
  * Auditoría de accesibilidad del diseño actual con axe-core (WCAG 2.2 AA y buenas prácticas).
@@ -128,6 +129,24 @@ describe('diseño actual · axe-core', () => {
     expect(document.querySelector('[role="dialog"]')).toBeNull();
     expect(document.body.style.overflow).toBe('');
     expect(document.activeElement).toBe(open);
+  });
+
+  it('Tab y Mayús+Tab ignoran los controles de la vista inerte', () => {
+    function Viewer() {
+      const ref = useModalA11y<HTMLDivElement>(true, vi.fn());
+      return <div ref={ref}>
+        <button>Vista general</button>
+        <button>Entorno 3D</button>
+        <div inert><button>Girar</button></div>
+      </div>;
+    }
+    render(<Viewer />);
+    const [first, last] = screen.getAllByRole('button');
+    last.focus();
+    fireEvent.keyDown(last, { key: 'Tab' });
+    expect(document.activeElement).toBe(first);
+    fireEvent.keyDown(first, { key: 'Tab', shiftKey: true });
+    expect(document.activeElement).toBe(last);
   });
 
   it('asesor (chat) abierto', async () => {
