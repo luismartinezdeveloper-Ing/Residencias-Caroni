@@ -23,12 +23,27 @@ test.describe('Residencias Caroní · Plataforma Institucional E2E', () => {
       await expect(heroSection.getByRole('button', { name })).toBeInViewport({ ratio: 1 });
     }
     expect(films).toEqual([]);
-    await heroSection.getByRole('button', { name: /Ver película/ }).click();
+    const play = heroSection.getByRole('button', { name: /Ver película/ });
+    await play.click();
     const video = heroSection.locator('video');
     await expect(video).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(video).toBeFocused();
+    await expect(video).toHaveJSProperty('controls', true);
+    await expect(video).toHaveJSProperty('playsInline', true);
+    await expect.poll(() => films.length).toBeGreaterThan(0);
     await expect(video).toHaveAttribute('src', isMobile ? /film_mobile\.mp4/ : /film\.mp4/);
+    expect(await video.boundingBox()).toEqual({ x: 0, y: 0, ...page.viewportSize() });
+    await expect(page.getByRole('banner')).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Abrir Asesor' })).toBeHidden();
+    await expect(heroSection.getByRole('heading')).toBeHidden();
+    await expect(heroSection.getByRole('button')).toHaveCount(1);
+    await expect(heroSection.getByRole('button', { name: 'Cerrar' })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(video).toHaveCount(0);
+    await expect(play).toBeFocused();
+    await expect(page.getByRole('banner')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Abrir Asesor' })).toBeVisible();
     await heroSection.getByRole('button', { name: 'Explorar residencias' }).click();
     await expect(page.locator('#catalog-title')).toBeInViewport({ ratio: 1 });
 
@@ -37,6 +52,28 @@ test.describe('Residencias Caroní · Plataforma Institucional E2E', () => {
     await expect(footer).toContainText(/RESIDENCIAS CARONÍ/i);
     await expect(footer).toContainText(/AÑIL ARQUITECTURA/i);
     await expect(footer).toContainText(/ING. LUIS MARTINEZ/i);
+  });
+
+  test('película en horizontal: cerrar, terminar o seguir al proyecto', async ({ page }) => {
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/en');
+    const hero = page.locator('#obra');
+    const play = hero.getByRole('button', { name: /Watch film/ });
+    const film = hero.locator('video');
+    await play.click();
+    await expect(film).toHaveAccessibleName('Watch film');
+    expect(await film.boundingBox()).toEqual({ x: 0, y: 0, ...page.viewportSize() });
+    await hero.getByRole('button', { name: 'Close' }).click();
+    await expect(play).toBeFocused();
+    await play.click();
+    await film.dispatchEvent('ended');
+    await expect(play).toBeFocused();
+    await play.click();
+    await expect(film).toBeFocused();
+    await page.locator('#project-title').scrollIntoViewIfNeeded();
+    await expect(film).toHaveCount(0);
+    await expect(page.getByRole('banner')).toBeVisible();
   });
 
   test('cambia idioma ES ↔ EN en el encabezado y persiste tras recargar', async ({ page }) => {

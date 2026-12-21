@@ -44,7 +44,7 @@ export const PrivateAdvisoryCTA: React.FC<PrivateAdvisoryCTAProps> = ({ onReques
               trackConversionEvent('cta_schedule_click', { section: 'contacto' });
               onRequestVisit();
             }}
-            className="flex items-center justify-center gap-4 px-6 min-h-13 bg-[#FAF9F6] text-[#1B1813] cursor-pointer hover:bg-[#EFEBE0] font-medium">
+            className="btn-apple btn-apple-glass gap-4 px-6 min-h-13">
             {intl.formatMessage({ id: 'cta.button.schedule' })} <ArrowUpRight aria-hidden="true" size={17} />
           </button>
           {whatsapp && (
@@ -68,7 +68,7 @@ export const PrivateAdvisoryCTA: React.FC<PrivateAdvisoryCTAProps> = ({ onReques
         {isAccredited ? (
           <p role="status" className="mt-3 text-sm">{intl.formatMessage({ id: 'dossier.success' })}</p>
         ) : (
-          <button type="button" onClick={onOpenDossier} className="mt-3 min-h-11 cursor-pointer text-sm underline underline-offset-4 hover:text-[#D8C29F]">
+          <button type="button" onClick={onOpenDossier} className="btn-apple btn-apple-glass-dark mt-3 min-h-11 px-5 text-sm">
             {intl.formatMessage({ id: 'cta.button.dossier' })}
           </button>
         )}

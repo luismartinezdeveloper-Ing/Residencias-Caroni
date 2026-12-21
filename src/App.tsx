@@ -309,14 +309,14 @@ function MainAppContent() {
       </main>
 
       {!isVoiceAdvisorOpen && (
-        <div className="fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] right-4 sm:bottom-5 sm:right-5 z-40 flex items-center">
+        <div className="advisor-trigger fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] right-4 sm:bottom-5 sm:right-5 z-40 flex items-center">
           <button
             type="button"
             onClick={() => {
               trackConversionEvent('advisor_open', { unitId: selectedUnit.id });
               setIsVoiceAdvisorOpen(true);
             }}
-            className="size-12 sm:size-13 rounded-full bg-[#1B1813] hover:bg-[#705536] text-[#FAF9F6] border border-[#D8C29F] shadow-lg grid place-items-center transition-colors cursor-pointer"
+            className="btn-apple btn-apple-glass size-12 sm:size-13"
             title={intl.formatMessage({ id: 'advisor.title' })}
             aria-label={intl.formatMessage({ id: 'advisor.aria' })}
           >

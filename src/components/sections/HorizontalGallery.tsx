@@ -451,7 +451,7 @@ export const HorizontalGallery: React.FC<HorizontalGalleryProps> = ({
               id: 'gallery.heading',
               defaultMessage: 'Recorrido por Piso y Orientación',
             })}
-            className={`${LIQUID_GLASS_DOCK_SURFACE} p-1 flex flex-wrap items-center gap-0.5 max-w-full [&>button]:rounded-none [&>button]:px-2.5 sm:[&>button]:px-4`}
+            className={`${LIQUID_GLASS_DOCK_SURFACE} rounded-3xl p-1 flex flex-wrap items-center gap-0.5 max-w-full [&>button]:px-2.5 sm:[&>button]:px-4`}
           >
             {(['story', 'todas'] as const).map(mode => (
               <button key={mode} type="button" aria-pressed={selectedFloor === mode}
@@ -496,7 +496,7 @@ export const HorizontalGallery: React.FC<HorizontalGalleryProps> = ({
                 id: 'gallery.orient.aria',
                 defaultMessage: 'Orientación',
               })}
-              className={`${LIQUID_GLASS_DOCK_SURFACE} p-1 flex items-center gap-0.5 shrink-0 [&>button]:rounded-none`}
+              className={`${LIQUID_GLASS_DOCK_SURFACE} rounded-full p-1 flex items-center gap-0.5 shrink-0`}
             >
                 <button
                   type="button"

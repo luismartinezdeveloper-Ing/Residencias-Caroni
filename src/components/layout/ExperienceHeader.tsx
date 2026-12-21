@@ -29,7 +29,7 @@ export const ExperienceHeader: React.FC<ExperienceHeaderProps> = ({
 
   return (
     <header
-      className="fixed top-0 inset-x-0 z-50 pt-[env(safe-area-inset-top)] bg-[#FAF9F6]/98 border-b border-[#1B1813]/15"
+      className="site-header fixed top-0 inset-x-0 z-50 pt-[env(safe-area-inset-top)] bg-white/80 backdrop-blur-2xl backdrop-saturate-150 border-b border-white/70 shadow-sm"
       onKeyDown={(e) => { if (e.key === 'Escape') closeMenu(); }}
       onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setExpanded(false); }}
     >
@@ -51,7 +51,7 @@ export const ExperienceHeader: React.FC<ExperienceHeaderProps> = ({
                 key={lang}
                 type="button"
                 aria-pressed={locale === lang}
-                className="cursor-pointer min-h-11 min-w-11 font-meta text-xs tracking-wider text-[#716C62] aria-pressed:text-[#1B1813] aria-pressed:font-semibold aria-pressed:underline underline-offset-6"
+                className="cursor-pointer min-h-11 min-w-11 font-meta text-xs tracking-wider text-[#50493E] aria-pressed:text-[#1B1813] aria-pressed:font-semibold aria-pressed:underline underline-offset-6"
                 onClick={() => {
                   setLocale(lang);
                   trackConversionEvent('locale_change', { locale: lang });
@@ -76,7 +76,7 @@ export const ExperienceHeader: React.FC<ExperienceHeaderProps> = ({
 
         <nav
           id="main-nav"
-          className={`${expanded ? 'flex' : 'hidden'} absolute top-full inset-x-0 flex-col px-[5vw] py-4 shadow-md bg-[#FAF9F6] max-lg:max-h-[calc(100dvh-4rem-env(safe-area-inset-top))] max-lg:overflow-y-auto lg:static lg:flex lg:flex-row lg:items-center lg:gap-[1.25vw] xl:gap-[2vw] lg:p-0 lg:shadow-none font-meta text-[11px] tracking-[0.15em] lg:max-xl:tracking-[0.08em]`}
+          className={`${expanded ? 'flex' : 'hidden'} absolute top-full inset-x-0 flex-col px-[5vw] py-4 shadow-md max-lg:bg-[#FAF9F6] max-lg:max-h-[calc(100dvh-4rem-env(safe-area-inset-top))] max-lg:overflow-y-auto lg:static lg:flex lg:flex-row lg:items-center lg:gap-[1.25vw] xl:gap-[2vw] lg:p-0 lg:shadow-none font-meta text-[11px] tracking-[0.15em] lg:max-xl:tracking-[0.08em]`}
         >
           {NAV_SECTIONS.map((section) => (
             <button
@@ -92,7 +92,7 @@ export const ExperienceHeader: React.FC<ExperienceHeaderProps> = ({
           <button
             type="button"
             onClick={() => { closeMenu(); onOpen3DModal(); }}
-            className="flex items-center justify-center gap-2 min-h-11 px-3 xl:px-5 border border-[#8C7452]/60 cursor-pointer hover:bg-[#EFEBE0] transition-colors"
+            className="btn-apple btn-apple-glass min-h-11 px-3 xl:px-5"
             title={intl.formatMessage({ id: 'header.nav.model3d.title' })}
           >
             <Box className="size-4 text-[#775C38]" aria-hidden="true" />

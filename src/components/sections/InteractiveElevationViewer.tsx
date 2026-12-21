@@ -4,6 +4,7 @@ import { useIntl } from 'react-intl';
 import { ChevronLeft, ChevronRight, Maximize2, X } from 'lucide-react';
 import { UnitData } from '../../types/brand';
 import { LoupeControl } from '../ui/LoupeControl';
+import { LIQUID_GLASS_DOCK_SURFACE } from '../modals/3d/liquidGlassTokens';
 import { useModalA11y } from '../../hooks/useModalA11y';
 import { OptimizedPicture } from '../ui/OptimizedPicture';
 
@@ -622,7 +623,7 @@ export const InteractiveElevationViewer: React.FC<InteractiveElevationViewerProp
 
       {/* ── BARRA DE NAVEGACIÓN ARQUITECTÓNICA INFERIOR (UNIFICADA CON LA GALERÍA · CERO COLISIÓN) ── */}
       <div className="relative z-20 shrink-0 w-full flex justify-center pt-1">
-        <div className="flex flex-col items-center gap-1.5 p-2 bg-[#FAF9F6] border border-[#8C7452]/30 w-full max-w-[1440px] [&_button]:rounded-none [&_button]:font-sans [&>div]:flex-wrap [&>div]:justify-center">
+        <div className={`${LIQUID_GLASS_DOCK_SURFACE} rounded-3xl flex flex-col items-center gap-1.5 p-2 w-full max-w-[1440px] [&_button]:font-sans [&>div]:flex-wrap [&>div]:justify-center`}>
           {/* Familias Técnicas */}
           <div className="flex items-center justify-start sm:justify-center gap-1 overflow-x-auto no-scrollbar snap-x snap-mandatory w-full xl:w-auto max-w-full px-0.5">
             {ARCHITECTURAL_CATEGORIES.map((cat) => {
