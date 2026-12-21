@@ -113,7 +113,7 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
     onUserInteract: dismissGestureHint,
   });
   // El motor gestiona Escape solo cuando consigue inicializar WebGL.
-  const dialogRef = useModalA11y<HTMLDivElement>(isOpen, onClose, {
+  const dialogRef = useModalA11y<HTMLDivElement>(isOpen, isChatOpen ? () => setIsChatOpen(false) : onClose, {
     escape: onlyMaps3D || engine.hasWebGLError,
   });
 

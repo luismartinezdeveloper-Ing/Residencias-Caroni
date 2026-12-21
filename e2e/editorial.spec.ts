@@ -365,6 +365,12 @@ test('sin WebGL ofrece el alzado 2D y permite volver a la ficha con Escape', asy
   await expect(model.getByText(/explorar el alzado 2D/)).toBeVisible();
   await expect(model.getByRole('button', { name: /REINTENTAR VISTA 3D/ })).toBeInViewport();
   await audit(page, '[role="dialog"]');
+  await model.getByRole('button', { name: /^Asesor/ }).click();
+  const advisor = model.getByRole('dialog', { name: /Asesor/ });
+  await expect(advisor).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(advisor).toBeHidden();
+  await expect(model).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(model).toBeHidden();
   await expect(sheet).toHaveAccessibleName('Mirador Sur');
