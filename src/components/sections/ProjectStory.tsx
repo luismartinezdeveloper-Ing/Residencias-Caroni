@@ -19,7 +19,7 @@ function FilmStill({ scene, alt }: { scene: 'avila' | 'terrazas'; alt: string })
   );
 }
 
-export function ProjectStory() {
+export function ProjectStory({ children }: React.PropsWithChildren) {
   const { formatMessage } = useIntl();
   const t = (id: string) => formatMessage({ id: 'project.' + id });
   return (
@@ -45,18 +45,17 @@ export function ProjectStory() {
         </figure>
       </section>
 
-      <section aria-labelledby="architecture-title"
-        className="mx-auto max-w-[1440px] grid md:grid-cols-[1fr_55%] gap-7 md:gap-[7%] items-center py-12 lg:py-[6vw] border-t border-[#8C7452]/40">
-        <div>
+      <section aria-labelledby="architecture-title">
+        <div className="mx-auto max-w-[1440px] text-center py-12 lg:py-[5vw] border-t border-[#8C7452]/40">
           <p className="chapter">02 · {formatMessage({ id: 'hero.architecture' })}</p>
           <h2 id="architecture-title" className="chapter-title mt-5 text-balance">{t('architecture.title')}</h2>
-          <p className="mt-5 text-[#524A3F] text-[15px] lg:text-base leading-relaxed max-w-md">{t('architecture.body')}</p>
-          <div className="mt-7 pt-4 border-t border-[#8C7452]/40">
+          <p className="mx-auto mt-5 text-[#524A3F] text-[15px] lg:text-base leading-relaxed max-w-xl text-pretty">{t('architecture.body')}</p>
+          <div className="mt-6">
             <p className="font-serif text-2xl">{BRAND_INFO.architectShort}</p>
             <p className="text-sm text-[#524A3F]">{t('architect')}</p>
           </div>
         </div>
-        <FilmStill scene="terrazas" alt={t('architecture.alt')} />
+        {children ?? <div className="mx-auto max-w-3xl pb-12"><FilmStill scene="terrazas" alt={t('architecture.alt')} /></div>}
       </section>
     </div>
   );

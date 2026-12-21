@@ -57,6 +57,66 @@ async function audit(page: Page, selector: string) {
   expect(violations).toEqual([]);
 }
 
+test('Jardín Norte: la curva se abre con el scroll y el botón permite volver', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('console', message => {
+    if (message.type() === 'error') errors.push(message.text());
+  });
+  await page.goto('/');
+  const passage = page.locator('#jardin-norte');
+  await expect(passage.locator('img')).toHaveCount(2);
+  await expect(passage.locator('img').last()).toHaveAttribute('loading', 'lazy');
+  const title = passage.getByRole('heading');
+  const opacity = () => title.evaluate(el => Number(getComputedStyle(el).opacity));
+  const jump = passage.getByRole('button', { name: 'Entrar al salón' });
+  await passage.evaluate(el => el.scrollIntoView({ block: 'start' }));
+  await expect(title).toContainText('La terraza');
+  await expect(jump).toBeInViewport({ ratio: 1 });
+  await expect.poll(() => passage.locator('img').evaluateAll(images =>
+    images.every(img => img.naturalWidth > 0 && img.currentSrc.includes('.webp'))
+  )).toBe(true);
+  await page.addScriptTag({ path: 'node_modules/axe-core/axe.min.js' });
+  await audit(page, '#jardin-norte');
+
+  await passage.evaluate(el => window.scrollBy(0, (el.offsetHeight - innerHeight) / 2));
+  await expect(title).toHaveCSS('opacity', '0');
+  await expect.poll(() => passage.locator('clipPath path').evaluate(el => (el as SVGPathElement).getBBox().width))
+    .toBeGreaterThan(0.4);
+  await passage.evaluate(el => el.scrollIntoView({ block: 'end' }));
+  await expect.poll(opacity).toBeGreaterThan(0.99);
+  await expect(title).toContainText('El salón');
+  await audit(page, '#jardin-norte');
+  const back = passage.getByRole('button', { name: 'Volver a la terraza' });
+  await back.focus();
+  await page.keyboard.press('Enter');
+  await expect(jump).toBeFocused();
+  await expect.poll(opacity).toBeGreaterThan(0.99);
+  await jump.click();
+  await expect(back).toBeFocused();
+  await expect.poll(opacity).toBeGreaterThan(0.99);
+  await page.locator('#catalog-title').scrollIntoViewIfNeeded();
+  await expect(page.locator('#catalog-title')).toBeInViewport();
+  expect(errors).toEqual([]);
+});
+
+test('North Garden: movimiento reducido y cambio de vista en horizontal', async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/en');
+  const passage = page.locator('#jardin-norte');
+  await passage.evaluate(el => el.scrollIntoView({ block: 'start' }));
+  const reduce = passage.getByRole('button', { name: 'Reduce motion' });
+  await expect(reduce).toHaveAttribute('aria-pressed', 'true');
+  await expect(passage.getByRole('img')).toHaveCount(1);
+  await passage.getByRole('button', { name: 'Enter living room' }).click();
+  await expect(passage.getByRole('heading')).toContainText('The living room');
+  await expect(passage.getByRole('button', { name: 'Back to terrace' })).toBeInViewport({ ratio: 1 });
+  await expect(passage.getByRole('img')).toHaveCount(1);
+  await reduce.click();
+  await expect(reduce).toHaveAttribute('aria-pressed', 'false');
+});
+
 test('axe en la portada, galería, planos, contacto y acceso privado', async ({ page, isMobile }) => {
   test.setTimeout(60000);
   await page.emulateMedia({ reducedMotion: 'reduce' });

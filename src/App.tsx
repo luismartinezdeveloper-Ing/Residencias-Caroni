@@ -5,6 +5,7 @@ import { ExperienceHeader, NAV_SECTIONS, NavSection } from './components/layout/
 import { ResidenceCatalog } from './components/sections/ResidenceCatalog';
 import { ResidenceHero } from './components/sections/ResidenceHero';
 import { ProjectStory } from './components/sections/ProjectStory';
+import { GardenPassage } from './components/sections/GardenPassage';
 import VisitModal from './components/modals/VisitModal';
 import { HorizontalGallery } from './components/sections/HorizontalGallery';
 import { InteractiveElevationViewer } from './components/sections/InteractiveElevationViewer';
@@ -264,7 +265,9 @@ function MainAppContent() {
           onRequestVisit={() => handleRequestVisit()}
         />
 
-        <ProjectStory />
+        <ProjectStory>
+          <GardenPassage />
+        </ProjectStory>
         <ResidenceCatalog
           unit={selectedUnit}
           onSelect={setSelectedUnit}
