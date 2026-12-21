@@ -58,7 +58,10 @@ function formatUnitSummary(unit: UnitData, locale: SupportedLocale): string {
 }
 
 export function isCommercialQuestion(message: string) {
-  return /disponib|availab|inventar|inventory|precio|cuesta|valor|costo|pago|financ|reserva|\bloi\b|price|pricing|cost|escrow|invest|how much/.test(normalizeText(message));
+  const query = normalizeText(message);
+  if (/disponib|availab|inventar|inventory|precio|cuesta|valor|costo|pago|financ|reserva|\bloi\b|price|pricing|cost|escrow|invest|payment|deposit|\bper (?:m²|square)/.test(query)) return true;
+  return /\bhow much\b/.test(query) &&
+    !/\bhow much (?:[a-z]+ )*(?:space|area|square footage)\b/.test(query);
 }
 
 export function getDomainFallbackReply(
