@@ -57,6 +57,10 @@ describe('aiDomainFallback (Catálogo Offline Bilingüe ES/EN)', () => {
     expect(getDomainFallbackReply(question, 'mirador-sur')).toContain('Añil Arquitectura');
   });
 
+  it.each(['¿Puedo visitarla?', '¿Cuándo podemos visitarlos?', 'Quisiera verla.'])('ofrece contacto desde la ficha: %s', question => {
+    expect(getDomainFallbackReply(question, 'mirador-sur')).toContain(BRAND_INFO.contactEmail);
+  });
+
   it('conserva la dirección al coordinar una visita', () => {
     const es = getDomainFallbackReply('¿Cuál es la dirección para mi visita?');
     const en = getDomainFallbackReply('What is the address for my appointment?', 'mirador-sur', 'en');

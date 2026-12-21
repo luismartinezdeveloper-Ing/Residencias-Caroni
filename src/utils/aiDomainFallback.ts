@@ -86,7 +86,8 @@ export function getDomainFallbackReply(
   }
 
   const details = getCatalogDetails(query, matchedUnit, locale);
-  if (!/\b(?:visits?|visitar|visitas?|citas?|agendar|appointments?|contacto|reunion|schedule|ver)\b/.test(query)) return details;
+  const wantsVisit = /\b(?:visit|agend|programar|coordin|concertar|reservar|appointment|schedul)|\b(?:citas?|contacto|reunion|ver(?:l[oa]s?)?)\b/.test(query);
+  if (!wantsVisit) return details;
 
   const contact = locale === 'en'
     ? `To arrange a private visit, contact Añil Arquitectura at ${BRAND_INFO.contactEmail}.`
