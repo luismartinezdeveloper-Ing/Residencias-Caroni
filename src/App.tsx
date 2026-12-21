@@ -49,9 +49,7 @@ function MainAppContent() {
   const [is3DModalOpen, setIs3DModalOpen] = useState<boolean>(false);
   const [leadGate, setLeadGate] = useState<{ unit?: UnitData } | null>(null);
   const [advisorRequest, setAdvisorRequest] = useState<{ unit?: UnitData; sequence: number } | null>(null);
-  const [modalInitialViewMode, setModalInitialViewMode] = useState<'assembled' | 'maps3d'>(
-    import.meta.env.PROD ? 'maps3d' : 'assembled'
-  );
+  const [modalInitialViewMode, setModalInitialViewMode] = useState<'assembled' | 'maps3d'>('assembled');
   const [visit, setVisit] = useState<{ unit?: UnitData } | null>(null);
   const [gmpQuotaExceeded, setGmpQuotaExceeded] = useState<boolean>(false);
   const lastTrackedSectionRef = useRef<NavSection>('obra');
@@ -89,12 +87,11 @@ function MainAppContent() {
 
   // Lead Gate / 3D Access Funnel Trigger
   const handleOpen3DOrGate = (unit?: UnitData, mode: 'assembled' | 'maps3d' = 'assembled') => {
-    const safeMode = import.meta.env.PROD ? 'maps3d' : mode;
     if (unit) setSelectedUnit(unit);
     setAdvisorRequest(null);
-    setModalInitialViewMode(safeMode);
+    setModalInitialViewMode(mode);
     trackConversionEvent(isAccredited ? 'model_3d_open' : 'lead_gate_open', {
-      mode: safeMode, unitId: unit?.id,
+      mode, unitId: unit?.id,
     });
     if (isAccredited) setIs3DModalOpen(true);
     else setLeadGate({ unit });

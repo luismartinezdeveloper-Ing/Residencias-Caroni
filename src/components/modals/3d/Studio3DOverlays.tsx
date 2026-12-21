@@ -182,23 +182,32 @@ export const Studio3DViewportOverlays: React.FC<Studio3DViewportOverlaysProps> =
   const [isHelpOpen, setIsHelpOpen] = useState<boolean>(false);
   const [isBottomDockOpen, setIsBottomDockOpen] = useState<boolean>(false);
   const is3DVisible = viewMode === 'assembled';
-  // Sin WebGL se muestra la elevación 2D de respaldo, que sí necesita los controles.
-  const areControlsVisible = isSceneReady || hasWebGLError;
+  const areControlsVisible = is3DVisible && (isSceneReady || hasWebGLError);
   const localeTag = intl.locale === 'en' ? 'en-US' : 'es-VE';
 
   const stageNum = Math.max(1, Math.min(5, progressiveStage.stageIndex));
   const loaderLabel = intl.formatMessage({ id: `studio3d.loader.stage${stageNum}.label` });
   const loaderDetail = intl.formatMessage({ id: `studio3d.loader.stage${stageNum}.detail` });
   const activeTourStop = isTourActive ? STUDIO_GUIDED_TOUR_STOPS[tourStepIndex] : null;
+  const inspector = (
+    <StudioUnitInspectorCard
+      selectedUnit={selectedUnit}
+      activeFloorFilter={activeFloorFilter}
+      onSelectUnitAndFocus={onSelectUnitAndFocus}
+      onToggleIsolateLevel={onToggleIsolateLevel}
+      onRequestVisit={onRequestVisit}
+    />
+  );
 
   return (
     <div
       className={`absolute inset-0 transition-opacity duration-500 ${
         is3DVisible ? 'opacity-100 z-10' : 'opacity-0 z-0 pointer-events-none'
       }`}
+      inert={!is3DVisible}
     >
       {hasWebGLError ? (
-        <div className="w-full h-full p-4 sm:p-6 flex flex-col justify-between overflow-y-auto bg-transparent">
+        <div className="w-full h-full px-4 sm:px-6 pt-[max(5rem,calc(env(safe-area-inset-top)+4rem))] pb-20 flex flex-col gap-4 overflow-y-auto bg-[#FAF9F6]">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#C9C4B5] pb-2">
             <div className="flex items-center space-x-2">
               <span className="w-2 h-2 rounded-full bg-[#8C7452]" />
@@ -209,15 +218,16 @@ export const Studio3DViewportOverlays: React.FC<Studio3DViewportOverlaysProps> =
             <button
               type="button"
               onClick={onRetryWebGL}
-              className="btn-apple btn-apple-ink font-meta text-[10px] px-3 py-1"
+              className="btn-apple btn-apple-ink font-meta text-[10px] px-3 min-h-11"
             >
               {intl.formatMessage({ id: 'studio3d.fallback.retry' })}
             </button>
           </div>
 
-          <div className="my-auto py-2 flex items-center justify-center">
+          <div className="my-auto flex flex-col lg:flex-row items-center justify-center gap-4">
+            <div className="shrink-0">{inspector}</div>
             <ArchitecturalElevation
-              className="max-h-[300px] sm:max-h-[380px] w-full"
+              className="max-h-[300px] sm:max-h-[380px] w-full min-w-0"
               highlightLevel={activeFloorFilter === 'ALL' ? undefined : activeFloorFilter}
               selectedUnitId={selectedUnit.id}
               onSelectUnitId={(uId) => {
@@ -276,10 +286,10 @@ export const Studio3DViewportOverlays: React.FC<Studio3DViewportOverlaysProps> =
         >
           <div className="flex items-center justify-between gap-3">
             <span className="font-display text-xs text-[#1B1813] font-semibold">
-              {hoverTooltip.unit.name}
+              {intl.formatMessage({ id: 'catalog.name.' + hoverTooltip.unit.code })}
             </span>
             <span className="font-mono text-[10px] text-[#75603F] font-bold">
-              {hoverTooltip.unit.level}
+              {intl.formatMessage({ id: 'catalog.level.' + hoverTooltip.unit.level })}
             </span>
           </div>
           <div className="font-mono text-[10px] tabular-nums text-[#5A554A] font-medium mt-0.5">
@@ -300,6 +310,7 @@ export const Studio3DViewportOverlays: React.FC<Studio3DViewportOverlaysProps> =
         aria-hidden={!areControlsVisible}
         inert={!areControlsVisible}
       >
+      {!hasWebGLError && <>
       {/* Columna izquierda combinada: Ficha Activa + Selector 8 Residencias + Estratos (sin colisión vertical) */}
       <div
         className={`absolute left-3 top-[98px] sm:left-5 sm:top-[68px] z-30 pointer-events-none flex flex-col gap-2 max-h-[calc(100%-10.5rem)] sm:max-h-[calc(100%-8.5rem)] overflow-y-auto no-scrollbar transition-[opacity,translate] duration-300 ${
@@ -307,20 +318,22 @@ export const Studio3DViewportOverlays: React.FC<Studio3DViewportOverlaysProps> =
         }`}
       >
         <div className={is3DVisible ? 'pointer-events-auto' : 'pointer-events-none'}>
-          <StudioUnitInspectorCard
-            selectedUnit={selectedUnit}
-            activeFloorFilter={activeFloorFilter}
-            onSelectUnitAndFocus={onSelectUnitAndFocus}
-            onToggleIsolateLevel={onToggleIsolateLevel}
-            onRequestVisit={onRequestVisit}
-          />
+          {inspector}
         </div>
 
         <nav
           aria-label={intl.formatMessage({ id: 'studio3d.floors.aria' })}
           className={is3DVisible ? 'pointer-events-auto' : 'pointer-events-none'}
         >
-          <div className={`w-[144px] sm:w-[176px] rounded-2xl sm:rounded-3xl p-1.5 ${LIQUID_GLASS_DOCK_SURFACE}`}>
+          <select
+            aria-label={intl.formatMessage({ id: 'studio3d.floors.aria' })}
+            value={activeFloorFilter}
+            onChange={event => onSelectFloorFilter(event.target.value as StudioFloorFilter)}
+            className={`sm:hidden min-h-11 rounded-2xl px-3 text-xs text-[#1B1813] ${LIQUID_GLASS_DOCK_SURFACE}`}
+          >
+            {FLOOR_OPTIONS.map(f => <option key={f.id} value={f.id}>{intl.formatMessage({ id: f.labelId })}</option>)}
+          </select>
+          <div className={`hidden sm:block w-[176px] rounded-3xl p-1.5 ${LIQUID_GLASS_DOCK_SURFACE}`}>
             <h3 className="px-2.5 pt-1 pb-1.5 font-mono text-[10px] tracking-[0.16em] uppercase font-semibold text-[#75603F] leading-none">
               {intl.formatMessage({ id: 'studio3d.floors.title' })}
             </h3>
@@ -758,6 +771,8 @@ export const Studio3DViewportOverlays: React.FC<Studio3DViewportOverlaysProps> =
         </div>
       </div>
 
+      </>}
+
       {/* Asesor flotante (sin punto decorativo pulsante) */}
       <div
         className={`absolute bottom-4 right-3 sm:right-4 z-40 pointer-events-auto transition-opacity duration-300 ${
@@ -769,7 +784,6 @@ export const Studio3DViewportOverlays: React.FC<Studio3DViewportOverlaysProps> =
           onClick={onOpenChat}
           className="bg-white/95 hover:bg-white text-[#1B1813] shadow-[0_12px_36px_rgba(27,24,19,0.2)] border border-white/80 rounded-full px-3 sm:px-4 py-2 flex items-center gap-2 sm:gap-3 transition-all cursor-pointer group hover:scale-102 active:scale-98"
           title={intl.formatMessage({ id: 'studio3d.advisor.title' })}
-          aria-label={intl.formatMessage({ id: 'studio3d.advisor.title' })}
         >
           <div className="w-7 h-7 rounded-full bg-white shadow-[0_2px_6px_rgba(0,0,0,0.06)] border border-black/[0.04] flex items-center justify-center shrink-0">
             <MessageSquare className="w-3.5 h-3.5 text-[#8C7452]" />
@@ -778,8 +792,8 @@ export const Studio3DViewportOverlays: React.FC<Studio3DViewportOverlaysProps> =
             <span className="font-display font-semibold text-xs text-[#1B1813]">
               {intl.formatMessage({ id: 'studio3d.advisor.label' })}
             </span>
-            <span className="font-meta text-[10px] text-[#8C8678] tracking-wider uppercase truncate max-w-[110px]">
-              {selectedUnit.level}
+            <span className="font-meta text-[10px] text-[#5A554A] tracking-wider uppercase truncate max-w-[110px]">
+              {intl.formatMessage({ id: 'catalog.level.' + selectedUnit.level })}
             </span>
           </div>
         </button>
@@ -788,4 +802,3 @@ export const Studio3DViewportOverlays: React.FC<Studio3DViewportOverlaysProps> =
     </div>
   );
 };
-

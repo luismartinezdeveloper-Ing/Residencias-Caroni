@@ -25,7 +25,6 @@ import {
   SavedStudioWorkspace,
   StudioPrimaryViewMode,
   StudioViewMode,
-  VALID_VIEW_MODES,
 } from './3d/studioWorkspace';
 
 const GoogleMaps3DSiteView = lazy(() =>
@@ -55,13 +54,11 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
   selectedUnit,
   restoreUnit = true,
   onSelectUnit,
-  initialViewMode = 'assembled',
+  initialViewMode,
   onRequestVisit,
-  onlyMaps3D = import.meta.env.PROD,
+  onlyMaps3D = false,
 }) => {
   const intl = useIntl();
-  // Foco atrapado, devolución del foco y scroll bloqueado (en prod solo Entorno 3D gestiona Escape aquí)
-  const dialogRef = useModalA11y<HTMLDivElement>(isOpen, onClose, { escape: onlyMaps3D });
 
   const [initialSaved] = useState<SavedStudioWorkspace | null>(() => {
     const saved = loadSavedStudioWorkspace();
@@ -70,19 +67,10 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
     const compatible = saved.activeFloorFilter === 'ALL' || saved.activeFloorFilter === getUnitFloorFilter(selectedUnit);
     return saved.selectedUnitId === selectedUnit.id && compatible ? saved : null;
   });
-  const sanitizedInitial: StudioPrimaryViewMode = onlyMaps3D
-    ? 'maps3d'
-    : typeof initialViewMode === 'string' &&
-        VALID_VIEW_MODES.includes(initialViewMode as StudioPrimaryViewMode)
-      ? initialViewMode
-      : 'assembled';
-
-  const [viewMode, setViewMode] = useState<StudioViewMode>(() => {
-    if (onlyMaps3D) return 'maps3d';
-    if (sanitizedInitial !== 'assembled') return sanitizedInitial;
-    return initialSaved?.viewMode ?? sanitizedInitial;
-  });
-  const effectiveViewMode: StudioViewMode = onlyMaps3D ? 'maps3d' : viewMode;
+  const hasMaps = Boolean(import.meta.env.VITE_GOOGLE_MAPS_API_KEY?.trim());
+  const startingView = initialViewMode ?? initialSaved?.viewMode ?? 'assembled';
+  const [viewMode, setViewMode] = useState<StudioViewMode>(startingView);
+  const effectiveViewMode: StudioViewMode = onlyMaps3D ? 'maps3d' : hasMaps ? viewMode : 'assembled';
 
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [isChatOpen, setIsChatOpen] = useState<boolean>(false);
@@ -124,6 +112,10 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
     initialSaved,
     onUserInteract: dismissGestureHint,
   });
+  // El motor gestiona Escape solo cuando consigue inicializar WebGL.
+  const dialogRef = useModalA11y<HTMLDivElement>(isOpen, onClose, {
+    escape: onlyMaps3D || engine.hasWebGLError,
+  });
 
   useEffect(() => {
     if (!isOpen || onlyMaps3D || !engine.isSceneReady) return;
@@ -153,13 +145,7 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
   useEffect(() => {
     if (!isOpen) return;
     const saved = initialSaved;
-    if (onlyMaps3D) {
-      setViewMode('maps3d');
-    } else if (sanitizedInitial !== 'assembled') {
-      setViewMode(sanitizedInitial);
-    } else if (saved?.viewMode) {
-      setViewMode(saved.viewMode);
-    }
+    setViewMode(startingView);
     if (saved) {
       restoreControlsFromSaved(saved);
       if (saved.selectedUnitId && saved.selectedUnitId !== selectedUnitIdRef.current) {
@@ -167,7 +153,7 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
         if (restoredUnit) onSelectUnitRef.current(restoredUnit);
       }
     }
-  }, [isOpen, onlyMaps3D, sanitizedInitial, restoreControlsFromSaved, initialSaved]);
+  }, [isOpen, startingView, restoreControlsFromSaved, initialSaved]);
 
   // Capturar ángulo actual al entrar en Maps 3D y registrar analítica
   useEffect(() => {
@@ -346,6 +332,7 @@ export const Architectural3DModal: React.FC<Architectural3DModalProps> = ({
               onToggleFullscreen={() => setIsFullscreen((prev) => !prev)}
               onClose={onClose}
               onlyMaps3D={onlyMaps3D}
+              hasMaps={hasMaps}
             />
 
             <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 relative min-h-0 overflow-y-auto lg:overflow-hidden">

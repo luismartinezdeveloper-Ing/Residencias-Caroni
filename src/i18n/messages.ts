@@ -606,7 +606,7 @@ export const MESSAGES: Record<SupportedLocale, Record<string, string>> = {
     'studio3d.loader.stage5.detail': 'Ocho residencias listas para explorar',
     'studio3d.loader.brandFooter': 'AÑIL ARQUITECTURA · ALTAMIRA',
     'studio3d.attribution': 'Topografía: Google · Contexto: © OpenStreetMap contributors',
-    'studio3d.fallback.title': 'ESTUDIO ESTRATIGRÁFICO VECTORIAL',
+    'studio3d.fallback.title': 'No se pudo iniciar la maqueta 3D. Puedes explorar el alzado 2D.',
     'studio3d.fallback.retry': 'REINTENTAR VISTA 3D ↺',
 
     // Studio 3D Floors & Presets & Camera Controls
@@ -1365,7 +1365,7 @@ export const MESSAGES: Record<SupportedLocale, Record<string, string>> = {
     'studio3d.loader.stage5.detail': 'Eight residences ready to explore',
     'studio3d.loader.brandFooter': 'AÑIL ARQUITECTURA · ALTAMIRA',
     'studio3d.attribution': 'Topography: Google · Context: © OpenStreetMap contributors',
-    'studio3d.fallback.title': 'VECTOR STRATIGRAPHIC VIEW',
+    'studio3d.fallback.title': 'The 3D model could not start. You can explore the 2D elevation.',
     'studio3d.fallback.retry': 'RETRY 3D VIEW ↺',
 
     // Studio 3D Floors & Presets & Camera Controls

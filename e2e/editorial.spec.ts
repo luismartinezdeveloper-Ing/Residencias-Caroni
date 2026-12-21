@@ -336,17 +336,11 @@ test('ficha: el asesor conserva la selección y no carga la maqueta', async ({ p
   expect(modelRequests).toEqual([]);
 });
 
-test('ficha: la selección prevalece sobre la maqueta guardada tras un registro simulado', async ({ page }) => {
-  test.slow(); // Dos aperturas de WebGL con renderizado por software en CI.
+async function prepareMiradorSurGate(page: Page) {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.addInitScript(() => {
-    localStorage.setItem('residencias_caroni_3d_workspace_v1', JSON.stringify({
-      selectedUnitId: 'jardin-norte', activeFloorFilter: 'PB',
-      camera: { rotationX: 1, rotationY: 1, zoom: 1 },
-    }));
-  });
   await page.route('**/api/leads', route => route.fulfill({ json: { success: true } }));
   await page.goto('/');
+  await page.addScriptTag({ path: 'node_modules/axe-core/axe.min.js' });
   await page.locator('#residencias li').getByRole('button', { name: /Mirador Sur/ }).click();
   const sheet = page.locator('#residence-sheet');
   await sheet.getByRole('button', { name: 'Ver en 3D' }).click();
@@ -354,11 +348,50 @@ test('ficha: la selección prevalece sobre la maqueta guardada tras un registro 
   await gate.getByLabel('Nombre y Apellido').fill('Ana López');
   await gate.getByLabel('Correo electrónico').fill('ana@visit.test');
   await gate.getByLabel('WhatsApp / Teléfono').fill('4145551234');
+  const model = page.getByRole('dialog', { name: /3D.*Mirador Sur/ });
+  return { gate, sheet, model };
+}
+
+test('sin WebGL ofrece el alzado 2D y permite volver a la ficha con Escape', async ({ page }) => {
+  await page.addInitScript(() => {
+    const canvas = HTMLCanvasElement.prototype;
+    canvas.getContext = new Proxy(canvas.getContext, {
+      apply: (getContext, element, args) =>
+        args[0].startsWith('webgl') ? null : Reflect.apply(getContext, element, args),
+    });
+  });
+  const { gate, sheet, model } = await prepareMiradorSurGate(page);
+  await gate.getByRole('button', { name: 'Abrir visor 3D' }).click();
+  await expect(model.getByText(/explorar el alzado 2D/)).toBeVisible();
+  await expect(model.getByRole('button', { name: /REINTENTAR VISTA 3D/ })).toBeInViewport();
+  await audit(page, '[role="dialog"]');
+  await page.keyboard.press('Escape');
+  await expect(model).toBeHidden();
+  await expect(sheet).toHaveAccessibleName('Mirador Sur');
+});
+
+test('ficha: la selección prevalece sobre la maqueta guardada tras un registro simulado', async ({ page }) => {
+  test.slow(); // Dos aperturas de WebGL con renderizado por software en CI.
+  await page.addInitScript(() => {
+    localStorage.setItem('residencias_caroni_3d_workspace_v1', JSON.stringify({
+      selectedUnitId: 'jardin-norte', activeFloorFilter: 'PB',
+      camera: { rotationX: 1, rotationY: 1, zoom: 1 },
+    }));
+  });
+  const { gate, sheet, model } = await prepareMiradorSurGate(page);
   const request = page.waitForRequest('**/api/leads');
+  const geometry = page.waitForResponse(response =>
+    response.url().includes('/models/residencias_caroni_studio.glb') && response.ok(),
+    { timeout: 30000 }
+  );
   await gate.getByRole('button', { name: 'Abrir visor 3D' }).click();
   expect((await request).postDataJSON()).toMatchObject({ unitInterest: 'Mirador Sur' });
-  const model = page.getByRole('dialog', { name: /3D.*Mirador Sur/ });
   await expect(model).toBeVisible({ timeout: 30000 });
+  await geometry;
+  await expect(model.getByRole('button', { name: 'Vista General' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(model.locator('canvas').first()).toBeVisible({ timeout: 30000 });
+  await expect(model.getByRole('region', { name: 'Residencia activa' })).toBeVisible({ timeout: 30000 });
+  await audit(page, '[role="dialog"]');
   await model.getByRole('button', { name: 'Cerrar Maqueta 3D' }).click();
   await expect(sheet).toHaveAccessibleName('Mirador Sur');
   await page.locator('#residencias li').getByRole('button', { name: /Residencia 03 Norte/ }).click();
