@@ -59,8 +59,11 @@ function formatUnitSummary(unit: UnitData, locale: SupportedLocale): string {
 
 export function isCommercialQuestion(message: string) {
   const query = normalizeText(message);
-  if (/\p{Sc}|\b(?:usd|eur|dollars?|dolar(?:es)?|euros?|budget|presupuesto|afford|buy|comprar|millions?|millon(?:es)?)\b|\d\s*ves\b|\bves\s*\d/u.test(query)) return true;
-  if (/disponib|availab|inventar|inventory|precio|cuesta|valor|costo|pago|financ|reserva|\bloi\b|price|pricing|cost|escrow|invest|payment|deposit|\bper (?:m²|square)/.test(query)) return true;
+  const money = /\p{Sc}|\b(?:usd|eur|dollars?|dolar(?:es)?|euros?|budget|presupuesto|afford|millions?|millon(?:es)?)\b|\d\s*ves\b|\bves\s*\d/u;
+  const terms = /disponib|availab|inventar|inventory|precio|cuesta|valor|costo|pago|financ|reserva|\bloi\b|price|pricing|cost|escrow|invest|payment|deposit|\bper (?:m²|square)/;
+  const charges = /\b(?:fees?|dues|charges?|instalments?|installments?|cuotas?|mensualidades|tarifas?|gastos|expensas|honorarios|impuestos?|taxes)\b/;
+  if (money.test(query) || terms.test(query) || charges.test(query)) return true;
+  if (/\b(?:buy|comprar)\b/.test(query) && !/\b(?:how many|cuantos?|cuantas?)\b/.test(query)) return true;
   const areaQuestion = /^\s*(?:(?:(?:total|living|floor|interior|exterior|indoor|outdoor|covered|uncovered|terrace|garden|usable|private|storage|parking)\s+)*(?:space|area|square footage)|of (?:the |its )?terrace is (?:un)?covered)\b/;
   return query.split(/\bhow much\b/).slice(1).some(subject => !areaQuestion.test(subject));
 }
