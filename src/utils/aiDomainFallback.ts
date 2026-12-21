@@ -60,7 +60,7 @@ function formatUnitSummary(unit: UnitData, locale: SupportedLocale): string {
 export function isCommercialQuestion(message: string) {
   const query = normalizeText(message);
   if (/disponib|availab|inventar|inventory|precio|cuesta|valor|costo|pago|financ|reserva|\bloi\b|price|pricing|cost|escrow|invest|payment|deposit|\bper (?:m²|square)/.test(query)) return true;
-  const areaQuestion = /^\s*(?:(?:total|living|floor|interior|exterior|indoor|outdoor|terrace|garden|usable|private|storage|parking)\s+)*(?:space|area|square footage)\b/;
+  const areaQuestion = /^\s*(?:(?:total|living|floor|interior|exterior|indoor|outdoor|covered|uncovered|terrace|garden|usable|private|storage|parking)\s+)*(?:space|area|square footage)\b/;
   return query.split(/\bhow much\b/).slice(1).some(subject => !areaQuestion.test(subject));
 }
 
@@ -90,7 +90,13 @@ export function getDomainFallbackReply(
     query.includes(normalizeText(localizedName(matchedUnit, 'en'))) ||
     /unidad|unit|ficha|spec|habitaci|dormitorio|cuarto|bedroom|room|suite|puesto|parking|terraza|terrace|metro|m2|m²|tamano|superficie|area|size|square/.test(query)
   )) {
-    return formatUnitSummary(matchedUnit, locale);
+    const summary = formatUnitSummary(matchedUnit, locale);
+    if (/\b(?:un)?covered terrace\b/.test(query)) {
+      return summary + (locale === 'en'
+        ? ' The terrace figure is the total; the catalog does not specify the covered portion.'
+        : ' La terraza se indica en total; el catálogo no especifica la parte cubierta.');
+    }
+    return summary;
   }
 
   // 3. Metrajes, Superficies y Áreas

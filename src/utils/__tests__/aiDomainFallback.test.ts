@@ -46,6 +46,8 @@ describe('aiDomainFallback (Catálogo Offline Bilingüe ES/EN)', () => {
   it('distingue la superficie de una terraza de su precio', () => {
     const ask = (question: string) => getDomainFallbackReply(question, 'mirador-sur', 'en');
     expect(ask('How much terrace area does it have?')).toContain('Terrace: 175.3 m²');
+    expect(ask('How much covered terrace area does it have?')).toContain('does not specify the covered portion');
+    expect(ask('How much is a covered parking space?')).toContain('Añil Arquitectura');
     expect(ask('How much interior space does it have?')).toContain('Interior: 410.2 m²');
     expect(ask('How much is a parking space?')).toContain('Añil Arquitectura');
     expect(ask('How much floor area and how much is a parking space?')).toContain('Añil Arquitectura');
