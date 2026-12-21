@@ -64,8 +64,12 @@ test.describe('Residencias Caroní · Plataforma Institucional E2E', () => {
     await play.click();
     await expect(film).toHaveAccessibleName('Watch film');
     expect(await film.boundingBox()).toEqual({ x: 0, y: 0, ...page.viewportSize() });
-    await hero.getByRole('button', { name: 'Close' }).click();
+    await page.evaluate(() => window.scrollBy(0, 96));
+    const close = hero.getByRole('button', { name: 'Close' });
+    await expect(close).toBeInViewport({ ratio: 1 });
+    await close.click();
     await expect(play).toBeFocused();
+    await expect(play).toBeInViewport({ ratio: 1 });
     await play.click();
     await film.dispatchEvent('ended');
     await expect(play).toBeFocused();

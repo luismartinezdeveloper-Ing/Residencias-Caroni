@@ -26,7 +26,10 @@ export function ResidenceHero({ onExplore, onRequestVisit }: ResidenceHeroProps)
   useEffect(() => {
     const video = player.current;
     if (!video) {
-      if (restoreFocus.current) trigger.current?.focus({ preventScroll: true });
+      if (restoreFocus.current) {
+        trigger.current?.scrollIntoView({ block: 'nearest' });
+        trigger.current?.focus({ preventScroll: true });
+      }
       restoreFocus.current = false;
       return;
     }
@@ -106,7 +109,7 @@ export function ResidenceHero({ onExplore, onRequestVisit }: ResidenceHeroProps)
           ref={trigger}
           type="button"
           onClick={playFilm}
-          className="btn-apple btn-apple-glass-dark absolute right-[5vw] top-[calc(5.25rem+env(safe-area-inset-top))] lg:top-auto lg:right-[max(6rem,5vw)] lg:bottom-[8svh] gap-3 text-left text-xs size-12 lg:w-auto lg:h-14 lg:px-5"
+          className="btn-apple btn-apple-glass-dark absolute scroll-mt-[calc(5.25rem+env(safe-area-inset-top))] right-[5vw] top-[calc(5.25rem+env(safe-area-inset-top))] lg:top-auto lg:right-[max(6rem,5vw)] lg:bottom-[8svh] gap-3 text-left text-xs size-12 lg:w-auto lg:h-14 lg:px-5"
         >
           <Play size={16} fill="currentColor" aria-hidden="true" />
           <span className="sr-only lg:not-sr-only">
@@ -125,7 +128,7 @@ export function ResidenceHero({ onExplore, onRequestVisit }: ResidenceHeroProps)
             aria-describedby="film-description" aria-label={formatMessage({ id: 'hero.film' })}
             className="size-full object-contain" />
           <button type="button" onClick={close} aria-label={formatMessage({ id: 'dialog.close' })}
-            className="btn-apple btn-apple-glass-dark absolute top-[max(1rem,env(safe-area-inset-top))] right-[max(1rem,env(safe-area-inset-right))] size-12">
+            className="btn-apple btn-apple-glass-dark fixed top-[max(1rem,env(safe-area-inset-top))] right-[max(1rem,env(safe-area-inset-right))] size-12">
             <X aria-hidden="true" />
           </button>
           <p id="film-description" className="sr-only">{formatMessage({ id: 'hero.filmDescription' })}</p>
